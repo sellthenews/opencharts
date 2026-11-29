@@ -708,7 +708,7 @@ function fillIntervals(): void {
         return `<button type="button" class="phone-iv${on ? ' is-active' : ''}" data-interval="${escapeAttr(d.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${escapeAttr(t(d.aria))}">${d.label}</button>`;
       })
       .join('');
-    phoneIv.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    phoneIv.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
   const phoneTools = document.querySelector<HTMLElement>('#phone-tools-menu');
   if (phoneTools) {

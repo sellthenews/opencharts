@@ -757,7 +757,7 @@ export class WatchlistPanel {
         return `<button type="button" class="phone-asset${on ? ' is-active' : ''}" data-asset-source="${escapeHtml(item.sourceId)}" data-asset-pair="${escapeHtml(item.pairId)}" data-asset-key="${escapeHtml(itemKey(item))}"><span class="sym">${escapeHtml(sym)}</span><span class="chg${chgClass}">${escapeHtml(chg)}</span></button>`;
       })
       .join('');
-    root.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    root.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   private paintAssetStrip(list: WatchList): void {

@@ -5896,7 +5896,8 @@ html[dir="rtl"] #intro-lang-menu {
 }
 
 /* Narrow phones only. Desktop keeps the floating favorites bar and the side tool rail. */
-.phone-dock {
+.phone-dock,
+.phone-side {
   display: none;
 }
 
@@ -5909,39 +5910,74 @@ html[dir="rtl"] #intro-lang-menu {
     display: none !important;
   }
 
+  #chart-brand {
+    right: 42px;
+    bottom: 142px;
+    gap: 4px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  #chart-brand img {
+    width: 14px;
+    height: 14px;
+  }
+
+  .site-foot {
+    bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+    z-index: 27;
+  }
+
+  .workspace-body {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #charts {
+    order: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  html[dir="rtl"] #charts {
+    order: 1;
+  }
+
+  #phone-side {
+    display: flex;
+    order: 2;
+    flex: 0 0 76px;
+    flex-direction: column;
+    width: 76px;
+    min-height: 0;
+    background: var(--bar);
+    border-left: 1px solid var(--border);
+  }
+
+  html[dir="rtl"] #phone-side {
+    order: -1;
+    border-left: 0;
+    border-right: 1px solid var(--border);
+  }
+
   .phone-dock {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
     position: fixed;
     z-index: 28;
     left: 0;
     right: 0;
     bottom: 0;
+    height: calc(44px + env(safe-area-inset-bottom, 0px));
+    padding: 0 6px env(safe-area-inset-bottom, 0px);
     background: var(--bar);
     border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  html .workspace-body {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  html[data-phone-favs="on"] .workspace-body {
-    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  .phone-asset-row,
-  #phone-intervals,
   #phone-favs {
-    height: 44px;
-    min-height: 44px;
-  }
-
-  .phone-asset-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
+    height: 40px;
+    min-height: 40px;
   }
 
   .phone-tools {
@@ -5951,7 +5987,6 @@ html[dir="rtl"] #intro-lang-menu {
 
   #phone-tools-btn,
   #phone-add-asset {
-    width: 40px;
     min-width: 40px;
     height: 40px;
     min-height: 36px;
@@ -5962,6 +5997,16 @@ html[dir="rtl"] #intro-lang-menu {
     color: var(--text);
     font-size: 22px;
     line-height: 1;
+  }
+
+  #phone-tools-btn {
+    width: 40px;
+  }
+
+  #phone-add-asset {
+    flex: 0 0 auto;
+    width: calc(100% - 8px);
+    margin: 4px;
   }
 
   #phone-tools-btn[aria-expanded="true"],
@@ -6024,15 +6069,38 @@ html[dir="rtl"] #intro-lang-menu {
     display: none;
   }
 
+  .phone-vscroll {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
+    touch-action: pan-y;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px;
+    mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  }
+
+  .phone-vscroll::-webkit-scrollbar {
+    display: none;
+  }
+
   #phone-intervals {
+    flex: 0 1 auto;
+    max-height: 62%;
+  }
+
+  #phone-assets {
+    flex: 1 1 auto;
     border-top: 1px solid var(--border);
-    padding-left: 8px;
-    padding-right: 8px;
   }
 
   #phone-favs {
-    border-bottom: 1px solid var(--border);
-    padding-left: 8px;
+    padding-left: 4px;
     padding-right: 8px;
   }
 
@@ -6053,8 +6121,10 @@ html[dir="rtl"] #intro-lang-menu {
   }
 
   .phone-iv {
-    min-width: 44px;
-    padding: 0 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 4px;
     font-weight: 700;
   }
 
@@ -6063,21 +6133,30 @@ html[dir="rtl"] #intro-lang-menu {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-width: 56px;
-    height: 40px;
-    padding: 2px 8px;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 2px 4px;
     line-height: 1.05;
   }
 
   .phone-asset .sym {
     font-weight: 700;
     font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .phone-asset .chg {
     font-size: 11px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .phone-asset .chg.up {

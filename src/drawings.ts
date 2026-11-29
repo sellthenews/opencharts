@@ -968,7 +968,7 @@ export class DrawingLayer {
     const el = target as HTMLElement | null;
     if (!el) return false;
     return !!el.closest(
-      '#tool-rail, #fav-bar, #phone-dock, #draw-bar, #chart-menu, #rail-flyout, .modal, [data-modal], #ind-hud, #ind-modal, #fib-modal, #sym-modal, #backup-modal, #sidebar, #watchlist, button, a, input, textarea, select, [role="dialog"]',
+      '#tool-rail, #fav-bar, #phone-dock, #phone-side, #draw-bar, #chart-menu, #rail-flyout, .modal, [data-modal], #ind-hud, #ind-modal, #fib-modal, #sym-modal, #backup-modal, #sidebar, #watchlist, button, a, input, textarea, select, [role="dialog"]',
     );
   }
 
