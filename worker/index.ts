@@ -247,6 +247,75 @@ function parseYieldCsv(text: string): Record<string, Array<{ time: number; close
   return series;
 }
 
+const recentVisits = new Map<string, number>();
+
+async function visitResponse(request: Request, env: Env | undefined, origin: string | null): Promise<Response> {
+  const kv = env?.ACCOUNTS;
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  applyCors(headers, origin);
+  let n = 0;
+  if (kv) {
+    const raw = await kv.get('meta:visits');
+    n = Number(raw ?? 0);
+    if (!Number.isFinite(n) || n < 0) n = 0;
+  }
+  if (request.method === 'POST') {
+    const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+    const now = Date.now();
+    const last = recentVisits.get(ip) ?? 0;
+    if (now - last > 10 * 60 * 1000) {
+      recentVisits.set(ip, now);
+      n += 1;
+      if (kv) await kv.put('meta:visits', String(n));
+    }
+  }
+  return new Response(JSON.stringify({ n }), { status: 200, headers });
+}
+
+async function xrpQuoteResponse(origin: string | null): Promise<Response> {
+  const cache = typeof caches !== 'undefined' ? caches.default : undefined;
+  const cacheKey = new Request('https://opencharts-proxy.cache/quotes/xrp');
+  const hit = cache ? await cache.match(cacheKey) : undefined;
+  if (hit) {
+    const headers = new Headers(hit.headers);
+    headers.set('X-Swapwick-Cache', 'HIT');
+    applyCors(headers, origin);
+    return new Response(hit.body, { status: 200, headers });
+  }
+  const read = async (url: string, pick: (data: unknown) => number): Promise<number | null> => {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'Swapwick/0.2 (+https://swapwick.com)' } });
+      if (!res.ok) return null;
+      const value = pick(await res.json());
+      return Number.isFinite(value) ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const [kraken, binance, coinbase, bitstamp] = await Promise.all([
+    read('https://api.kraken.com/0/public/Ticker?pair=XRPUSD', (data) => {
+      const result = (data as { result?: Record<string, { c?: string[] }> }).result ?? {};
+      return Number(Object.values(result)[0]?.c?.[0]);
+    }),
+    read('https://api.binance.com/api/v3/ticker/price?symbol=XRPUSDT', (data) => Number((data as { price?: string }).price)),
+    read('https://api.exchange.coinbase.com/products/XRP-USD/ticker', (data) => Number((data as { price?: string }).price)),
+    read('https://www.bitstamp.net/api/v2/ticker/xrpusd/', (data) => Number((data as { last?: string }).last)),
+  ]);
+  const body = JSON.stringify({
+    quotes: [
+      { id: 'kraken', label: 'Kraken', pair: 'XRP/USD', last: kraken },
+      { id: 'binance', label: 'Binance', pair: 'XRP/USDT', last: binance },
+      { id: 'coinbase', label: 'Coinbase', pair: 'XRP/USD', last: coinbase },
+      { id: 'bitstamp', label: 'Bitstamp', pair: 'XRP/USD', last: bitstamp },
+    ],
+  });
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=15' });
+  if (cache) await cache.put(cacheKey, new Response(body, { headers }));
+  applyCors(headers, origin);
+  headers.set('X-Swapwick-Cache', 'MISS');
+  return new Response(body, { status: 200, headers });
+}
+
 async function treasuryYieldResponse(origin: string | null): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? caches.default : undefined;
   const cacheKey = new Request('https://opencharts-proxy.cache/treasury/yields');
@@ -703,8 +772,21 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     }
   }
 
+  if (url.pathname === '/visits' && (request.method === 'GET' || request.method === 'POST')) {
+    return visitResponse(request, env, origin);
+  }
+
   if (request.method !== 'GET') {
     return jsonError(405, 'Method not allowed', origin);
+  }
+
+  if (url.pathname === '/quotes/xrp' && request.method === 'GET') {
+    try {
+      return await xrpQuoteResponse(origin);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return jsonError(502, `XRP quotes: ${message}`, origin);
+    }
   }
 
   if (url.pathname === '/treasury/yields') {

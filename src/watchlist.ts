@@ -344,7 +344,7 @@ export class WatchlistPanel {
     const menu = document.createElement('div');
     menu.className = 'watch-menu';
     menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<button type="button" role="menuitem" data-watch-action="add-section">${t('watch.addSection')}</button>`;
+    menu.innerHTML = `<button type="button" role="menuitem" data-watch-action="add-section">${t('watch.addSection')}</button><button type="button" role="menuitem" data-watch-action="rename-list">${t('watch.renameList')}</button>`;
     menu.style.left = `${Math.min(x, window.innerWidth - 160)}px`;
     menu.style.top = `${Math.min(y, window.innerHeight - 48)}px`;
     document.body.append(menu);
@@ -354,11 +354,85 @@ export class WatchlistPanel {
       const act = (ev.target as HTMLElement).closest<HTMLElement>('[data-watch-action]')?.dataset.watchAction;
       this.hideMenu();
       if (act === 'add-section') this.addSection();
+      if (act === 'rename-list') this.renameList();
+    });
+  }
+
+  private renameList(): void {
+    const list = this.activeList();
+    const next = window.prompt(t('watch.renameList'), list.name);
+    if (next == null) return;
+    const name = next.trim();
+    if (!name || name === list.name) return;
+    list.name = name;
+    this.persist();
+    this.render();
+  }
+
+  private moveToList(destId: string, kind: 'item' | 'section', id: string, sectionId = ''): void {
+    const src = this.activeList();
+    const dest = this.state.lists.find((l) => l.id === destId);
+    if (!dest || dest.id === src.id) return;
+    if (kind === 'section') {
+      const sec = src.sections.find((s) => s.id === id);
+      if (!sec) return;
+      src.sections = src.sections.filter((s) => s.id !== id);
+      dest.sections.push(sec);
+    } else {
+      const pool = sectionId ? src.sections.find((s) => s.id === sectionId)?.items : src.items;
+      const item = pool?.find((i) => itemKey(i) === id);
+      if (!pool || !item) return;
+      const key = itemKey(item);
+      if (sectionId) {
+        const sec = src.sections.find((s) => s.id === sectionId);
+        if (sec) sec.items = sec.items.filter((i) => itemKey(i) !== key);
+      } else {
+        src.items = src.items.filter((i) => itemKey(i) !== key);
+      }
+      dest.items.push(item);
+    }
+    this.persist();
+    this.render();
+  }
+
+  private showMoveMenu(x: number, y: number, kind: 'item' | 'section', id: string, sectionId = ''): void {
+    const others = this.state.lists.filter((l) => l.id !== this.activeList().id);
+    if (!others.length) {
+      this.showMenu(x, y);
+      return;
+    }
+    this.hideMenu();
+    const menu = document.createElement('div');
+    menu.className = 'watch-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = others
+      .map((l) => `<button type="button" role="menuitem" data-move-list="${l.id}">${t('watch.moveTo', { name: l.name })}</button>`)
+      .join('');
+    menu.style.left = `${Math.min(x, window.innerWidth - 220)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - 48)}px`;
+    document.body.append(menu);
+    this.menu = menu;
+    menu.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const dest = (ev.target as HTMLElement).closest<HTMLElement>('[data-move-list]')?.dataset.moveList;
+      this.hideMenu();
+      if (dest) this.moveToList(dest, kind, id, sectionId);
     });
   }
 
   private onContext(ev: MouseEvent): void {
     ev.preventDefault();
+    const row = (ev.target as HTMLElement).closest<HTMLElement>('.watch-row');
+    const sec = (ev.target as HTMLElement).closest<HTMLElement>('[data-watch-section]');
+    if (row?.dataset.watchKey) {
+      this.showMoveMenu(ev.clientX, ev.clientY, 'item', row.dataset.watchKey, row.dataset.section ?? '');
+      return;
+    }
+    const secId = sec?.getAttribute('data-watch-section');
+    if (secId && (ev.target as HTMLElement).closest('.watch-sec-head')) {
+      this.showMoveMenu(ev.clientX, ev.clientY, 'section', secId);
+      return;
+    }
     this.showMenu(ev.clientX, ev.clientY);
   }
 

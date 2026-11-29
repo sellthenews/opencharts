@@ -32,6 +32,12 @@
           try {
             standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
           } catch (e2) {}
+          try {
+            var theme = localStorage.getItem('opencharts:theme');
+            if (theme === 'dark' || theme === 'dim' || theme === 'light' || theme === 'swapwick') {
+              document.documentElement.dataset.theme = theme;
+            }
+          } catch (eTheme) {}
           var auto = navigator.webdriver === true;
           if (home || (!deep && !entered && !standalone && !auto)) document.documentElement.classList.add('show-intro');
         } catch (e3) {}
@@ -390,6 +396,8 @@
         <span class="site-foot-credit"><span data-i18n="toolbar.dataFrom">Data:</span> <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a></span>
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <span class="site-foot-credit"><a href="https://www.npmjs.com/package/lightweight-charts" target="_blank" rel="noopener noreferrer">lightweight-charts</a></span>
+        <span class="site-foot-sep" id="visit-sep" hidden aria-hidden="true">·</span>
+        <span class="site-foot-credit" id="visit-count" hidden></span>
       </footer>
       </div>
       <div id="sidebar">
