@@ -1262,18 +1262,12 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 #fav-bar {
   position: absolute;
   z-index: 9;
-  left: 8px;
-  right: 108px;
-  bottom: 28px;
-  top: auto;
   display: flex;
   align-items: center;
   gap: 4px;
   height: 38px;
-  width: auto;
-  max-width: none;
-  margin: 0;
-  padding: 0 10px;
+  max-width: calc(100% - 16px);
+  padding: 0 10px 0 8px;
   border-radius: 19px;
   background: color-mix(in srgb, var(--bar) 94%, transparent);
   color: var(--text);
@@ -1281,6 +1275,7 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   backdrop-filter: blur(10px);
   user-select: none;
   overflow-x: auto;
+  touch-action: pan-x;
 }
 
 #fav-bar[hidden] {
@@ -1294,6 +1289,7 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   border: 0;
   background: transparent;
   cursor: grab;
+  touch-action: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: repeat(3, 1fr);
