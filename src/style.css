@@ -5726,6 +5726,12 @@ html[dir="rtl"] #intro-lang-menu {
   font-size: 14px;
 }
 
+.intro-wallet {
+  margin-top: 8px;
+  color: var(--heading);
+  font-weight: 600;
+}
+
 .intro-block {
   padding: 28px 0 8px;
 }
