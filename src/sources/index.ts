@@ -6,6 +6,7 @@ import { binance } from './binance';
 import { coinbase } from './coinbase';
 import { kraken } from './kraken';
 import { yahoo } from './yahoo';
+import { treasury } from './treasury';
 import { dex } from './dex';
 import { calc } from './calc';
 import type { DataSource } from './types';
@@ -14,7 +15,7 @@ import type { DataSource } from './types';
  * Register a new exchange by adding its module and one line here.
  * Only include sources that allow public, key-free browser (CORS) access.
  */
-export const sources: DataSource[] = [kraken, binance, coinbase, bitstamp, yahoo, dex, calc];
+export const sources: DataSource[] = [kraken, binance, coinbase, bitstamp, yahoo, treasury, dex, calc];
 
 export function getSource(id: string): DataSource | undefined {
   return sources.find((s) => s.id === id);

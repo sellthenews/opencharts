@@ -225,6 +225,60 @@ function capMaxAge(cacheControl: string, cap: number): string {
  * Headers for the browser: the shared Cache API keeps the full TTL, but the browser only
  * reuses short-lived data for a short time so polling still sees fresh bars.
  */
+const YIELD_IDS = ['US2Y', 'US10Y', 'US30Y'] as const;
+const YIELD_HEADER: Record<(typeof YIELD_IDS)[number], string> = { US2Y: '2 Yr', US10Y: '10 Yr', US30Y: '30 Yr' };
+
+function parseYieldCsv(text: string): Record<string, Array<{ time: number; close: number }>> {
+  const lines = text.trim().split(/\r?\n/).filter(Boolean);
+  const header = (lines.shift() ?? '').split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+  const index = Object.fromEntries(YIELD_IDS.map((id) => [id, header.indexOf(YIELD_HEADER[id])]));
+  const series: Record<string, Array<{ time: number; close: number }>> = { US2Y: [], US10Y: [], US30Y: [] };
+  for (const line of lines) {
+    const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    const [month, day, year] = (cols[0] ?? '').split('/').map(Number);
+    if (!year || !month || !day) continue;
+    const time = Math.floor(Date.UTC(year, month - 1, day) / 1000);
+    for (const id of YIELD_IDS) {
+      const value = Number(cols[index[id] ?? -1]);
+      if (Number.isFinite(value)) series[id]!.push({ time, close: value });
+    }
+  }
+  for (const id of YIELD_IDS) series[id]!.sort((a, b) => a.time - b.time);
+  return series;
+}
+
+async function treasuryYieldResponse(origin: string | null): Promise<Response> {
+  const cache = typeof caches !== 'undefined' ? caches.default : undefined;
+  const cacheKey = new Request('https://opencharts-proxy.cache/treasury/yields');
+  const hit = cache ? await cache.match(cacheKey) : undefined;
+  if (hit) {
+    const headers = new Headers(hit.headers);
+    headers.set('X-Swapwick-Cache', 'HIT');
+    applyCors(headers, origin);
+    return new Response(hit.body, { status: 200, headers });
+  }
+  const year = new Date().getUTCFullYear();
+  const series: Record<string, Array<{ time: number; close: number }>> = { US2Y: [], US10Y: [], US30Y: [] };
+  for (const y of [year, year - 1]) {
+    const upstream = `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${y}&page&_format=csv`;
+    const res = await fetch(upstream, { headers: { Accept: 'text/csv,text/plain,*/*', 'User-Agent': 'Swapwick/0.2 (+https://swapwick.com)' } });
+    if (!res.ok) continue;
+    const parsed = parseYieldCsv(await res.text());
+    for (const id of YIELD_IDS) series[id]!.push(...parsed[id]!);
+  }
+  for (const id of YIELD_IDS) {
+    const seen = new Set<number>();
+    series[id] = series[id]!.filter((p) => (seen.has(p.time) ? false : (seen.add(p.time), true))).sort((a, b) => a.time - b.time);
+  }
+  if (!series.US10Y!.length) throw new Error('Treasury yield curve CSV was empty');
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=21600' });
+  const body = JSON.stringify({ series, source: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/' });
+  if (cache) await cache.put(cacheKey, new Response(body, { headers }));
+  applyCors(headers, origin);
+  headers.set('X-Swapwick-Cache', 'MISS');
+  return new Response(body, { status: 200, headers });
+}
+
 function marketResponse(result: MarketResult, origin: string | null, clientCap?: number): Response {
   const { res, hit } = result;
   const headers = new Headers();
@@ -651,6 +705,15 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
 
   if (request.method !== 'GET') {
     return jsonError(405, 'Method not allowed', origin);
+  }
+
+  if (url.pathname === '/treasury/yields') {
+    try {
+      return await treasuryYieldResponse(origin);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return jsonError(502, `Treasury: ${message}`, origin);
+    }
   }
 
   if (url.pathname === '/xaman/config') {

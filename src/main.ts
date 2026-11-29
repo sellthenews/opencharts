@@ -719,6 +719,7 @@ function setReady(ready: boolean): void {
 }
 
 function applySelection(nextSource: string, nextPair: PairId, reload = true): void {
+  const symbolChanged = nextSource !== sourceId || nextPair !== pairId;
   sourceId = nextSource;
   pairId = nextPair;
   if (sourceId === 'dex') rememberCurrentDexPair();
@@ -726,6 +727,7 @@ function applySelection(nextSource: string, nextPair: PairId, reload = true): vo
   sourceEl.value = sourceId;
   pairEl.value = pairId;
   syncNetworkField();
+  if (symbolChanged && reload) fitNextLoad = true;
   persistLayout();
   watchlist?.highlight(sourceId, pairId);
   if (document.documentElement.dataset.mode === 'dex' && !isDexLedgerPair(sourceId, pairId)) leavingDexMode?.();
@@ -1330,8 +1332,12 @@ function syncLiveChart(): void {
   else live.setChart(null, null);
 }
 
+let fitNextLoad = false;
+
 async function loadChart(): Promise<void> {
   const seq = ++loadSeq;
+  const resetView = fitNextLoad;
+  fitNextLoad = false;
   resetHistoryPaging();
   syncIndicatorContext();
   indicators.setSession(sourceId === 'yahoo' ? 'us-rth' : 'utc-day');
@@ -1342,7 +1348,7 @@ async function loadChart(): Promise<void> {
   const cached = getCachedCandles(sourceId, pairId, intervalId, variant);
 
   if (cached?.length) {
-    applyPriceData(cached, !hadData);
+    applyPriceData(cached, resetView || !hadData);
     drawings.setContext(src.id, pairId);
     setStatus('');
     setReady(true);
@@ -1359,7 +1365,7 @@ async function loadChart(): Promise<void> {
     if (!fresh.length) throw new Error('No candles in the API response');
     const candles = capHistory(mergeCandleLists(cached ?? [], fresh));
     setCachedCandles(sourceId, pairId, intervalId, candles, variant);
-    applyPriceData(candles, !(cached?.length || hadData));
+    applyPriceData(candles, resetView || !(cached?.length || hadData));
     drawings.setContext(src.id, pairId);
     syncLiveChart();
     feedError = false;
