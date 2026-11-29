@@ -138,6 +138,8 @@ export class WatchlistPanel {
   private quotes = new Map<string, Ticker>();
   private timer: number | null = null;
   private inflight = 0;
+  private highlightSource = '';
+  private highlightPair = '';
   private menu: HTMLElement | null = null;
   private dragging: { kind: 'item' | 'section'; id: string; section?: string } | null = null;
 
@@ -165,6 +167,12 @@ export class WatchlistPanel {
     });
     document.addEventListener('click', () => this.hideMenu());
     this.render();
+    document.querySelector('#asset-strip')?.addEventListener('click', (ev) => {
+      const chip = (ev.target as HTMLElement).closest<HTMLElement>('[data-asset-pair]');
+      const sourceId = chip?.getAttribute('data-asset-source');
+      const pairId = chip?.getAttribute('data-asset-pair');
+      if (sourceId && pairId) this.onOpen(sourceId, pairId as PairId);
+    });
     onLangChange(() => this.render());
     void this.refreshQuotes();
     this.startTimer();
@@ -242,8 +250,13 @@ export class WatchlistPanel {
   }
 
   highlight(sourceId: string, pairId: PairId): void {
+    this.highlightSource = sourceId;
+    this.highlightPair = pairId;
     this.root.querySelectorAll('.watch-row').forEach((el) => {
       el.classList.toggle('is-active', el.getAttribute('data-watch-key') === `${sourceId}:${pairId}`);
+    });
+    document.querySelectorAll<HTMLButtonElement>('#asset-strip [data-asset-pair]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.assetSource === sourceId && btn.dataset.assetPair === pairId);
     });
   }
 
@@ -636,6 +649,20 @@ export class WatchlistPanel {
       <div class="watch-body">${body}</div>
     `;
     hydrateAssetIcons(this.root);
+    this.paintAssetStrip(list);
+  }
+
+  private paintAssetStrip(list: WatchList): void {
+    const root = document.querySelector<HTMLElement>('#asset-strip');
+    if (!root) return;
+    const items = allListItems(list);
+    root.innerHTML = items
+      .map((item) => {
+        const on = item.sourceId === this.highlightSource && item.pairId === this.highlightPair;
+        const label = formatPairLabel(item.sourceId, item.pairId);
+        return `<button type="button" class="strip-chip${on ? ' is-active' : ''}" data-asset-source="${escapeHtml(item.sourceId)}" data-asset-pair="${escapeHtml(item.pairId)}">${escapeHtml(label)}</button>`;
+      })
+      .join('');
   }
 }
 
