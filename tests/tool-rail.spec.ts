@@ -82,39 +82,24 @@ test('group menu, pick tool, favorites persist after drag and reload', async ({ 
   await expect(fav.locator('[data-tool="shortpos"]')).toBeVisible();
 
   const before = await fav.boundingBox();
-  expect(before).toBeTruthy();
-  const handle = page.locator('#fav-handle');
-  const hb = await handle.boundingBox();
-  expect(hb).toBeTruthy();
-  await page.mouse.move(hb!.x + hb!.width / 2, hb!.y + hb!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(hb!.x + 180, hb!.y + 70, { steps: 10 });
-  await page.mouse.up();
-  await page.waitForTimeout(100);
-  const after = await fav.boundingBox();
-  expect(after).toBeTruthy();
-  expect(Math.abs(after!.x - before!.x)).toBeGreaterThan(40);
-  expect(Math.abs(after!.y - before!.y)).toBeGreaterThan(20);
+  const wrap = await page.locator('#chart-wrap').boundingBox();
+  expect(before && wrap).toBeTruthy();
+  expect(before!.y + before!.height).toBeGreaterThan(wrap!.y + wrap!.height - 80);
+  expect(before!.y + before!.height).toBeLessThanOrEqual(wrap!.y + wrap!.height - 8);
 
   await page.screenshot({ path: FAV_SHOT, fullPage: true });
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('opencharts:favorites-v2') ?? 'null'));
   expect(stored?.tools).toEqual(expect.arrayContaining(['trend', 'hline', 'extline', 'shortpos']));
 
-  const afterPos = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>('#fav-bar');
-    return { left: el?.style.left ?? '', top: el?.style.top ?? '' };
-  });
-
   await page.reload();
   await waitReady(page);
   await expect(page.locator('#fav-bar')).toBeVisible();
   await expect(page.locator('#fav-bar [data-tool="trend"]')).toBeVisible();
-  const againPos = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>('#fav-bar');
-    return { left: el?.style.left ?? '', top: el?.style.top ?? '' };
-  });
-  expect(againPos).toEqual(afterPos);
+  const again = await page.locator('#fav-bar').boundingBox();
+  const wrapAgain = await page.locator('#chart-wrap').boundingBox();
+  expect(again && wrapAgain).toBeTruthy();
+  expect(again!.y + again!.height).toBeGreaterThan(wrapAgain!.y + wrapAgain!.height - 80);
 });
 
 test('clean localStorage shows the default favorites bar', async ({ page }) => {
@@ -147,11 +132,10 @@ test('a stored v2 favorites list is left unchanged', async ({ page }) => {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('opencharts:favorites-v2') ?? 'null'));
   expect(stored?.tools).toEqual(['hline']);
   const box = await fav.boundingBox();
-  expect(box).toBeTruthy();
   const wrap = await page.locator('#chart-wrap').boundingBox();
-  expect(wrap).toBeTruthy();
-  expect(Math.abs(box!.x - (wrap!.x + 24))).toBeLessThan(6);
-  expect(Math.abs(box!.y - (wrap!.y + 96))).toBeLessThan(6);
+  expect(box && wrap).toBeTruthy();
+  expect(box!.y + box!.height).toBeGreaterThan(wrap!.y + wrap!.height - 80);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(wrap!.y + wrap!.height - 8);
 });
 
 test('legacy empty favorites list migrates to the default set and shows the bar', async ({ page }) => {
@@ -172,10 +156,8 @@ test('legacy empty favorites list migrates to the default set and shows the bar'
   expect(stored?.tools.length).toBeGreaterThanOrEqual(20);
   const box = await fav.boundingBox();
   const wrap = await page.locator('#chart-wrap').boundingBox();
-  expect(box).toBeTruthy();
-  expect(wrap).toBeTruthy();
-  expect(Math.abs(box!.y - (wrap!.y + 200))).toBeGreaterThan(40);
-  expect(Math.abs(box!.y - (wrap!.y + 72))).toBeLessThan(16);
+  expect(box && wrap).toBeTruthy();
+  expect(box!.y + box!.height).toBeGreaterThan(wrap!.y + wrap!.height - 80);
 });
 
 test('legacy custom favorites list is merged with defaults and stays visible', async ({ page }) => {

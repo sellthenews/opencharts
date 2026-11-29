@@ -383,7 +383,6 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
   const last = { ...Object.fromEntries(RAIL_GROUPS.map((g) => [g.id, g.defaultTool])), ...loadLast() };
   const loadedFav = loadFav();
   let fav = loadedFav.state;
-  let favPlaced = loadedFav.placed;
   let active: Tool = 'cursor';
   let openMenu: string | null = null;
 
@@ -446,19 +445,7 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
   }
 
   function persistFav(): void {
-    favPlaced = true;
     saveFav(fav);
-  }
-
-  function centerFavIfNeeded(): void {
-    if (favPlaced || opts.favBar.hidden || !fav.tools.length) return;
-    const parent = opts.favBar.offsetParent as HTMLElement | null;
-    const pw = parent?.clientWidth ?? opts.favBar.parentElement?.clientWidth ?? window.innerWidth;
-    const maxX = Math.max(0, pw - opts.favBar.offsetWidth);
-    fav.x = Math.min(8, maxX);
-    fav.y = DEFAULT_FAV_TOP;
-    opts.favBar.style.left = `${fav.x}px`;
-    opts.favBar.style.top = `${fav.y}px`;
   }
 
   function renderFav(): void {
@@ -469,37 +456,18 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
       return;
     }
     opts.favBar.hidden = false;
-    if (favPlaced) {
-      opts.favBar.style.left = `${fav.x}px`;
-      opts.favBar.style.top = `${fav.y}px`;
-    }
+    fav.collapsed = false;
+    opts.favBar.style.left = '';
+    opts.favBar.style.top = '';
     const items = fav.tools
       .map((id) => {
         const cls = id === active ? ' is-active' : '';
         return `<button type="button" class="fav-btn${cls}" data-tool="${id}" title="${toolTooltip(id)}" aria-label="${t(`tool.${id}`)}">${icon(id)}</button>`;
       })
       .join('');
-    const collapseLabel = fav.collapsed ? t('draw.expandBar') : t('draw.collapseBar');
-    opts.favBar.classList.toggle('is-collapsed', Boolean(fav.collapsed));
-    opts.favBar.innerHTML = `<button type="button" class="fav-handle" id="fav-handle" title="${t('rail.favDrag')}" aria-label="${t('rail.favDrag')}">
-        <span></span><span></span><span></span><span></span><span></span><span></span>
-      </button><div class="fav-items">${items}</div>
-      <button type="button" class="fav-collapse" id="fav-collapse" title="${collapseLabel}" aria-label="${collapseLabel}" aria-expanded="${fav.collapsed ? 'false' : 'true'}">${fav.collapsed ? '▸' : '▾'}</button>`;
-    if (!favPlaced) requestAnimationFrame(() => centerFavIfNeeded());
-    else requestAnimationFrame(() => clampFav());
+    opts.favBar.classList.remove('is-collapsed');
+    opts.favBar.innerHTML = `<div class="fav-items">${items}</div>`;
     paintPhoneFavs();
-  }
-
-  function clampFav(): void {
-    if (opts.favBar.hidden) return;
-    const parent = opts.favBar.offsetParent as HTMLElement | null;
-    if (!parent) return;
-    const maxX = Math.max(0, parent.clientWidth - opts.favBar.offsetWidth);
-    const maxY = Math.max(0, parent.clientHeight - opts.favBar.offsetHeight);
-    fav.x = Math.min(Math.max(0, fav.x), maxX);
-    fav.y = Math.min(Math.max(0, fav.y), maxY);
-    opts.favBar.style.left = `${fav.x}px`;
-    opts.favBar.style.top = `${fav.y}px`;
   }
 
   function paintPhoneFavs(): void {
@@ -511,8 +479,8 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
       document.documentElement.removeAttribute('data-phone-favs');
       return;
     }
-    root.hidden = false;
-    document.documentElement.dataset.phoneFavs = 'on';
+    root.hidden = true;
+    document.documentElement.removeAttribute('data-phone-favs');
     root.innerHTML = fav.tools
       .map((id) => {
         const cls = id === active ? ' is-active' : '';
@@ -718,46 +686,9 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
   });
 
   opts.favBar.addEventListener('click', (ev) => {
-    if ((ev.target as HTMLElement).closest('#fav-collapse')) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      fav.collapsed = !fav.collapsed;
-      saveFav(fav);
-      renderFav();
-      return;
-    }
-    if ((ev.target as HTMLElement).closest('.fav-handle')) return;
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-tool]');
     const tool = btn?.getAttribute('data-tool') as Tool | null;
     if (tool) pickTool(tool);
-  });
-
-  let drag: { dx: number; dy: number } | null = null;
-  opts.favBar.addEventListener('mousedown', (ev) => {
-    if (!(ev.target as HTMLElement).closest('.fav-handle')) return;
-    ev.preventDefault();
-    const box = opts.favBar.getBoundingClientRect();
-    const parent = opts.favBar.offsetParent as HTMLElement | null;
-    const prect = parent?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    drag = { dx: ev.clientX - box.left + prect.left, dy: ev.clientY - box.top + prect.top };
-    // simpler: store pointer offset within parent
-    drag = { dx: ev.clientX - (prect.left + fav.x), dy: ev.clientY - (prect.top + fav.y) };
-  });
-  window.addEventListener('mousemove', (ev) => {
-    if (!drag) return;
-    const parent = opts.favBar.offsetParent as HTMLElement | null;
-    const prect = parent?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-    const maxX = Math.max(0, (parent?.clientWidth ?? window.innerWidth) - opts.favBar.offsetWidth);
-    const maxY = Math.max(0, (parent?.clientHeight ?? window.innerHeight) - opts.favBar.offsetHeight);
-    fav.x = Math.min(maxX, Math.max(0, ev.clientX - prect.left - drag.dx));
-    fav.y = Math.min(maxY, Math.max(0, ev.clientY - prect.top - drag.dy));
-    opts.favBar.style.left = `${fav.x}px`;
-    opts.favBar.style.top = `${fav.y}px`;
-  });
-  window.addEventListener('mouseup', () => {
-    if (!drag) return;
-    drag = null;
-    persistFav();
   });
 
   document.addEventListener('mousedown', (ev) => {
@@ -774,8 +705,8 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
   });
 
   window.addEventListener('resize', () => {
-    if (!favPlaced) centerFavIfNeeded();
-    else clampFav();
+    opts.favBar.style.left = '';
+    opts.favBar.style.top = '';
   });
 
   renderRail();
