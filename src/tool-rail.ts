@@ -464,6 +464,7 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
     if (!fav.tools.length) {
       opts.favBar.hidden = true;
       opts.favBar.innerHTML = '';
+      paintPhoneFavs();
       return;
     }
     opts.favBar.hidden = false;
@@ -484,6 +485,27 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
       </button><div class="fav-items">${items}</div>
       <button type="button" class="fav-collapse" id="fav-collapse" title="${collapseLabel}" aria-label="${collapseLabel}" aria-expanded="${fav.collapsed ? 'false' : 'true'}">${fav.collapsed ? '▸' : '▾'}</button>`;
     if (!favPlaced) requestAnimationFrame(() => centerFavIfNeeded());
+    paintPhoneFavs();
+  }
+
+  function paintPhoneFavs(): void {
+    const root = document.querySelector<HTMLElement>('#phone-favs');
+    if (!root) return;
+    if (!fav.tools.length) {
+      root.hidden = true;
+      root.innerHTML = '';
+      document.documentElement.removeAttribute('data-phone-favs');
+      return;
+    }
+    root.hidden = false;
+    document.documentElement.dataset.phoneFavs = 'on';
+    root.innerHTML = fav.tools
+      .map((id) => {
+        const cls = id === active ? ' is-active' : '';
+        return `<button type="button" class="phone-fav${cls}" data-tool="${id}" title="${toolTooltip(id)}" aria-label="${t(`tool.${id}`)}">${icon(id)}</button>`;
+      })
+      .join('');
+    root.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   function closeFlyout(): void {
@@ -672,6 +694,12 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
     const row = (ev.target as HTMLElement).closest<HTMLElement>('#rail-flyout [data-tool]');
     if (!row) return;
     const tool = row.getAttribute('data-tool') as Tool | null;
+    if (tool) pickTool(tool);
+  });
+
+  document.querySelector('#phone-favs')?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-tool]');
+    const tool = btn?.getAttribute('data-tool') as Tool | null;
     if (tool) pickTool(tool);
   });
 

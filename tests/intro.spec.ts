@@ -9,7 +9,7 @@ test('the intro is part of the page, then Open app and Support use the existing 
   await page.goto('/?home=1');
   await expect(page.locator('#intro')).toBeVisible();
   await expect(page.locator('#intro-title')).toContainText('See the price');
-  await expect(page.locator('#intro')).toContainText('TradingView');
+  await expect(page.locator('#intro')).toContainText('DEX swap');
   await expect(page.locator('#intro')).toContainText('Completely free');
   await expect(page.locator('html')).toHaveClass(/show-intro/);
 

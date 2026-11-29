@@ -167,12 +167,14 @@ export class WatchlistPanel {
     });
     document.addEventListener('click', () => this.hideMenu());
     this.render();
-    document.querySelector('#asset-strip')?.addEventListener('click', (ev) => {
+    const openFromChip = (ev: Event): void => {
       const chip = (ev.target as HTMLElement).closest<HTMLElement>('[data-asset-pair]');
       const sourceId = chip?.getAttribute('data-asset-source');
       const pairId = chip?.getAttribute('data-asset-pair');
       if (sourceId && pairId) this.onOpen(sourceId, pairId as PairId);
-    });
+    };
+    document.querySelector('#asset-strip')?.addEventListener('click', openFromChip);
+    document.querySelector('#phone-assets')?.addEventListener('click', openFromChip);
     onLangChange(() => this.render());
     void this.refreshQuotes();
     this.startTimer();
@@ -255,7 +257,7 @@ export class WatchlistPanel {
     this.root.querySelectorAll('.watch-row').forEach((el) => {
       el.classList.toggle('is-active', el.getAttribute('data-watch-key') === `${sourceId}:${pairId}`);
     });
-    document.querySelectorAll<HTMLButtonElement>('#asset-strip [data-asset-pair]').forEach((btn) => {
+    document.querySelectorAll<HTMLButtonElement>('#asset-strip [data-asset-pair], #phone-assets [data-asset-pair]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.assetSource === sourceId && btn.dataset.assetPair === pairId);
     });
   }
@@ -293,6 +295,7 @@ export class WatchlistPanel {
           if (seq !== this.inflight) return;
           this.quotes.set(itemKey(item), ticker);
           this.root.querySelectorAll<HTMLElement>(`[data-watch-key="${itemKey(item)}"]`).forEach((row) => this.paintRow(row, ticker));
+          this.paintPhoneChange(item, ticker);
         } catch {
           /* leave last known quote */
         }
@@ -724,6 +727,37 @@ export class WatchlistPanel {
     `;
     hydrateAssetIcons(this.root);
     this.paintAssetStrip(list);
+    this.paintPhoneAssets(list);
+  }
+
+  private paintPhoneChange(item: WatchItem, ticker: Ticker): void {
+    const key = itemKey(item);
+    document.querySelectorAll<HTMLElement>('#phone-assets [data-asset-key]').forEach((chip) => {
+      if (chip.dataset.assetKey !== key) return;
+      const ch = chip.querySelector('.chg');
+      if (!ch) return;
+      ch.textContent = formatPct(ticker.change24hPct);
+      ch.classList.remove('up', 'down');
+      if (ticker.change24hPct !== null && ticker.change24hPct !== 0) ch.classList.add(ticker.change24hPct > 0 ? 'up' : 'down');
+    });
+  }
+
+  private paintPhoneAssets(list: WatchList): void {
+    const root = document.querySelector<HTMLElement>('#phone-assets');
+    if (!root) return;
+    root.innerHTML = allListItems(list)
+      .map((item) => {
+        const quote = this.quotes.get(itemKey(item));
+        const label = formatPairLabel(item.sourceId, item.pairId);
+        const sym = label.split('/')[0] || label;
+        const chg = quote ? formatPct(quote.change24hPct) : '—';
+        const chgClass =
+          quote && quote.change24hPct !== null && quote.change24hPct !== 0 ? (quote.change24hPct > 0 ? ' up' : ' down') : '';
+        const on = item.sourceId === this.highlightSource && item.pairId === this.highlightPair;
+        return `<button type="button" class="phone-asset${on ? ' is-active' : ''}" data-asset-source="${escapeHtml(item.sourceId)}" data-asset-pair="${escapeHtml(item.pairId)}" data-asset-key="${escapeHtml(itemKey(item))}"><span class="sym">${escapeHtml(sym)}</span><span class="chg${chgClass}">${escapeHtml(chg)}</span></button>`;
+      })
+      .join('');
+    root.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   private paintAssetStrip(list: WatchList): void {

@@ -12,7 +12,7 @@ Search for `321` in the indicator window to add it. It is a normal RSI with dive
 
 ## What was not verified
 
-No public settings card, TradingView script, or episode description was found that lists his moving-average lengths, MACD, or other indicator parameters. Those were not added under his name.
+No public settings card, published script, or episode description was found that lists his moving-average lengths, MACD, or other indicator parameters. Those were not added under his name.
 
 Episodes that were checked also discuss gold, oil, and USD/PLN as charts, not as indicator settings. Those symbols were already in the stock list (`GC=F`, `CL=F`, `USDPLN=X`).
 

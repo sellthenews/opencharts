@@ -32,6 +32,7 @@
   --chart-border: #22262f;
   --up: #26a69a;
   --down: #ef5350;
+  --on-accent: #ffffff;
 }
 
 html[data-theme="light"] {
@@ -5891,6 +5892,222 @@ html[dir="rtl"] #intro-lang-menu {
 @media (max-height: 500px) and (orientation: landscape) {
   #asset-strip {
     display: none;
+  }
+}
+
+/* Narrow phones only. Desktop keeps the floating favorites bar and the side tool rail. */
+.phone-dock {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  #asset-strip,
+  #interval-strip,
+  #tools-toggle,
+  #tool-rail,
+  #fav-bar {
+    display: none !important;
+  }
+
+  .phone-dock {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 28;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bar);
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html .workspace-body {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html[data-phone-favs="on"] .workspace-body {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .phone-asset-row,
+  #phone-intervals,
+  #phone-favs {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .phone-asset-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .phone-tools {
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  #phone-tools-btn,
+  #phone-add-asset {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  #phone-tools-btn[aria-expanded="true"],
+  #phone-add-asset:active {
+    background: var(--btn);
+  }
+
+  #phone-tools-menu {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    z-index: 2;
+    min-width: 196px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bar);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--bg) 55%, transparent);
+  }
+
+  #phone-tools-menu[hidden] {
+    display: none;
+  }
+
+  #phone-tools-menu button {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    text-align: start;
+  }
+
+  #phone-tools-menu button:hover,
+  #phone-tools-menu button:focus-visible,
+  #phone-tools-menu button.is-active {
+    background: var(--btn);
+  }
+
+  .phone-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 12px;
+    mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  }
+
+  .phone-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  #phone-intervals {
+    border-top: 1px solid var(--border);
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  #phone-favs {
+    border-bottom: 1px solid var(--border);
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  #phone-favs[hidden] {
+    display: none;
+  }
+
+  .phone-iv,
+  .phone-asset,
+  .phone-fav {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
+    min-height: 36px;
+    border-radius: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .phone-iv {
+    min-width: 44px;
+    padding: 0 10px;
+    font-weight: 700;
+  }
+
+  .phone-asset {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px;
+    height: 40px;
+    padding: 2px 8px;
+    line-height: 1.05;
+  }
+
+  .phone-asset .sym {
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .phone-asset .chg {
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-asset .chg.up {
+    color: var(--up);
+  }
+
+  .phone-asset .chg.down {
+    color: var(--down);
+  }
+
+  .phone-fav {
+    width: 40px;
+    min-width: 40px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .phone-fav svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .phone-iv.is-active,
+  .phone-asset.is-active,
+  .phone-fav.is-active {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 }
 

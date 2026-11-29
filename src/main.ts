@@ -689,6 +689,41 @@ function fillIntervals(): void {
   const customActive = !BUILTIN_INTERVALS.some((d) => d.id === intervalId)
     ? `<div class="interval-row"><button type="button" class="interval-item is-active" data-pick-interval="${escapeAttr(intervalId)}" role="option" aria-selected="true">${escapeAttr(intervalLabel(intervalId))}</button></div>`
     : '';
+  const phoneIntervals: { id: IntervalId; label: string; aria: string }[] = [
+    { id: '1m', label: '1m', aria: 'phone.iv.1m' },
+    { id: '5m', label: '5m', aria: 'phone.iv.5m' },
+    { id: '15m', label: '15m', aria: 'phone.iv.15m' },
+    { id: '30m', label: '30m', aria: 'phone.iv.30m' },
+    { id: '1h', label: 'H1', aria: 'phone.iv.1h' },
+    { id: '4h', label: 'H4', aria: 'phone.iv.4h' },
+    { id: '1D', label: 'D1', aria: 'phone.iv.1D' },
+    { id: '1W', label: 'W1', aria: 'phone.iv.1W' },
+    { id: '1M', label: 'M1', aria: 'phone.iv.1M' },
+  ];
+  const phoneIv = document.querySelector<HTMLElement>('#phone-intervals');
+  if (phoneIv) {
+    phoneIv.innerHTML = phoneIntervals
+      .map((d) => {
+        const on = d.id === intervalId;
+        return `<button type="button" class="phone-iv${on ? ' is-active' : ''}" data-interval="${escapeAttr(d.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${escapeAttr(t(d.aria))}">${d.label}</button>`;
+      })
+      .join('');
+    phoneIv.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+  const phoneTools = document.querySelector<HTMLElement>('#phone-tools-menu');
+  if (phoneTools) {
+    const rows: { id: string; key: string }[] = [
+      { id: 'trend', key: 'tool.trend' },
+      { id: 'hline', key: 'tool.hline' },
+      { id: 'rect', key: 'tool.rect' },
+      { id: 'fib', key: 'tool.fib' },
+      { id: 'text', key: 'tool.text' },
+      { id: 'erase', key: 'phone.eraser' },
+    ];
+    phoneTools.innerHTML = rows
+      .map((row) => `<button type="button" role="menuitem" data-phone-tool="${row.id}">${escapeAttr(t(row.key))}</button>`)
+      .join('');
+  }
   const strip = document.querySelector<HTMLElement>('#interval-strip');
   if (strip) {
     strip.innerHTML = BUILTIN_INTERVALS.map((d) => {
@@ -1519,6 +1554,54 @@ document.querySelector('#interval-strip')?.addEventListener('click', (ev) => {
   const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-interval]');
   if (!pick?.dataset.interval) return;
   setChartInterval(pick.dataset.interval as IntervalId);
+});
+
+document.querySelector('#phone-intervals')?.addEventListener('click', (ev) => {
+  const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-interval]');
+  if (!pick?.dataset.interval) return;
+  setChartInterval(pick.dataset.interval as IntervalId);
+});
+
+function closePhoneTools(): void {
+  const menu = document.querySelector<HTMLElement>('#phone-tools-menu');
+  const btn = document.querySelector('#phone-tools-btn');
+  if (menu) menu.hidden = true;
+  btn?.setAttribute('aria-expanded', 'false');
+}
+
+document.querySelector('#phone-tools-btn')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const menu = document.querySelector<HTMLElement>('#phone-tools-menu');
+  const btn = document.querySelector('#phone-tools-btn');
+  if (!menu || !btn) return;
+  const open = menu.hidden;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+
+document.querySelector('#phone-tools-menu')?.addEventListener('click', (ev) => {
+  const pick = (ev.target as HTMLElement).closest<HTMLElement>('[data-phone-tool]');
+  const tool = pick?.getAttribute('data-phone-tool');
+  closePhoneTools();
+  if (!tool) return;
+  if (tool === 'erase') {
+    if (!drawings.deleteSelected()) setStatus(t('phone.eraserNeed'));
+    return;
+  }
+  activateTool(tool as Tool);
+});
+
+document.addEventListener('click', (ev) => {
+  const menu = document.querySelector<HTMLElement>('#phone-tools-menu');
+  if (!menu || menu.hidden) return;
+  const target = ev.target;
+  if (target instanceof Node && document.querySelector('.phone-tools')?.contains(target)) return;
+  closePhoneTools();
+});
+
+document.querySelector('#phone-add-asset')?.addEventListener('click', () => {
+  closePhoneTools();
+  symbolSearch?.open();
 });
 
 document.querySelector('#tools-toggle')?.addEventListener('click', () => {
