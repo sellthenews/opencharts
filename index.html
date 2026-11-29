@@ -487,14 +487,31 @@
         </div>
       </div>
       <div id="ind-modal" hidden>
-        <div class="ind-modal-backdrop"></div>
-        <div class="ind-modal-box" role="dialog" aria-modal="true" aria-labelledby="ind-modal-title">
-          <div class="ind-modal-head">
+        <div class="ind-modal-backdrop sym-modal-backdrop"></div>
+        <div class="ind-modal-box sym-modal-box" role="dialog" aria-modal="true" aria-labelledby="ind-modal-title">
+          <div class="sym-head">
             <h2 id="ind-modal-title" data-i18n="ind.title">Indicators</h2>
             <button type="button" id="ind-modal-close" aria-label="Close" data-i18n-aria="sym.close">×</button>
           </div>
-          <input id="ind-search" type="search" placeholder="Search indicator" data-i18n-placeholder="ind.search" autocomplete="off" />
-          <div id="ind-catalog"></div>
+          <div class="sym-searchbar">
+            <svg class="sym-search-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+            <input id="ind-search" type="text" role="combobox" aria-controls="ind-catalog" aria-expanded="true" aria-autocomplete="list" placeholder="Name or abbreviation, e.g. rsi or bb" data-i18n-placeholder="ind.cat.placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+            <button type="button" id="ind-clear" hidden aria-label="Clear" data-i18n-aria="sym.clear">×</button>
+          </div>
+          <div class="sym-controls">
+            <div id="ind-cats" class="sym-tabs" role="tablist" aria-label="Indicator category" data-i18n-aria="ind.cat.aria">
+              <button type="button" role="tab" data-ind-cat="all" class="is-active" aria-selected="true" data-i18n="sym.all">All</button>
+              <button type="button" role="tab" data-ind-cat="favorites" aria-selected="false" data-i18n="ind.favorites">Favorites</button>
+              <button type="button" role="tab" data-ind-cat="trend" aria-selected="false" data-i18n="ind.cat.trend">Trend / Moving averages</button>
+              <button type="button" role="tab" data-ind-cat="momentum" aria-selected="false" data-i18n="ind.cat.momentum">Momentum / Oscillators</button>
+              <button type="button" role="tab" data-ind-cat="volatility" aria-selected="false" data-i18n="ind.group.volatility">Volatility</button>
+              <button type="button" role="tab" data-ind-cat="volume" aria-selected="false" data-i18n="ind.group.volume">Volume</button>
+              <button type="button" role="tab" data-ind-cat="bands" aria-selected="false" data-i18n="ind.cat.bands">Bands &amp; channels</button>
+              <button type="button" role="tab" data-ind-cat="custom" aria-selected="false" data-i18n="ind.cat.custom">Custom / 321 Crypto</button>
+            </div>
+          </div>
+          <div id="ind-catalog" class="sym-results" role="listbox"></div>
+          <div class="sym-hint" aria-hidden="true"><span>↑↓</span> <span>Enter</span> <span>Esc</span></div>
         </div>
       </div>
     </div>

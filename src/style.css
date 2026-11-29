@@ -444,17 +444,15 @@ button.interval.is-active:hover,
 
 .ind-modal-box {
   position: relative;
-  width: min(420px, calc(100% - 32px));
-  max-height: min(72vh, 640px);
-  margin: 10vh auto 0;
   display: flex;
   flex-direction: column;
   background: var(--bar);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
   overflow: hidden;
+}
+
+#ind-modal .sym-modal-box {
+  max-height: none;
 }
 
 .ind-modal-head {
@@ -480,26 +478,36 @@ button.interval.is-active:hover,
 }
 
 #ind-search {
-  margin: 10px 12px 6px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--btn);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: var(--text);
   font: inherit;
+  font-size: 17px;
+  outline: none;
 }
 
-#ind-catalog {
-  overflow: auto;
-  padding: 0 8px 12px;
+.ind-group .sym-section h3 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
 }
 
-.ind-group h3 {
-  margin: 10px 4px 4px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+#ind-catalog .ind-add {
+  min-width: 0;
+}
+
+#ind-catalog .sym-type {
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ind-add {
@@ -1544,7 +1552,8 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   outline: none;
 }
 
-#sym-clear {
+#sym-clear,
+#ind-clear {
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
@@ -1562,7 +1571,8 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   cursor: pointer;
 }
 
-#sym-clear[hidden] {
+#sym-clear[hidden],
+#ind-clear[hidden] {
   display: none;
 }
 
@@ -4055,7 +4065,8 @@ html[data-theme="light"] .watch-del {
     min-height: 40px;
   }
 
-  #sym-search {
+  #sym-search,
+  #ind-search {
     font-size: 16px;
   }
 

@@ -18,7 +18,7 @@ async function addIndicator(page: Page, kind: string): Promise<void> {
     await page.locator('#ind-btn').click();
   }
   await expect(page.locator('#ind-modal')).toBeVisible();
-  await page.locator(`#ind-catalog [data-ind-add="${kind}"]`).click();
+  await page.locator(`#ind-catalog [data-ind-add="${kind}"]:not([data-ind-preset])`).click();
 }
 
 test('legend values follow the crosshair; screenshots of interval list and Fib', async ({ page }) => {

@@ -11,9 +11,9 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
   await page.locator('#ind-btn').click();
   await expect(page.locator('#ind-modal')).toBeVisible();
   await page.locator('#ind-search').fill('RSI');
-  await expect(page.locator('[data-ind-add="rsi"]')).toBeVisible();
+  await expect(page.locator('[data-ind-add="rsi"]:not([data-ind-preset])')).toBeVisible();
   await expect(page.locator('[data-ind-add="sma"]')).toHaveCount(0);
-  await page.locator('[data-ind-add="rsi"]').click();
+  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#ind-modal')).toBeHidden();
 
@@ -61,7 +61,7 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   await page.locator('#ind-btn').click();
   await expect(page.locator('#ind-modal')).toBeVisible();
   await expect(page.locator('.ind-group h3').filter({ hasText: 'Trend' })).toBeVisible();
-  await expect(page.locator('[data-ind-add="sma"]')).toBeVisible();
+  await expect(page.locator('[data-ind-add="sma"]:not([data-ind-preset])')).toBeVisible();
   await expect(page.locator('[data-ind-add="vpvr"]')).toBeVisible();
   const rsiFav = page.locator('.ind-group:not(:has-text("Favorites")) [data-ind-fav="rsi"]');
   await rsiFav.click();
@@ -71,10 +71,10 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   fs.mkdirSync('screenshots-test', { recursive: true });
   await page.screenshot({ path: path.resolve('screenshots-test/wskazniki-okno.png'), fullPage: true });
 
-  await page.locator('[data-ind-add="sma"]').first().click();
-  await page.locator('[data-ind-add="bb"]').first().click();
-  await page.locator('[data-ind-add="rsi"]').first().click();
-  await page.locator('[data-ind-add="macd"]').first().click();
+  await page.locator('[data-ind-add="sma"]:not([data-ind-preset])').click();
+  await page.locator('[data-ind-add="bb"]:not([data-ind-preset])').click();
+  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').first().click();
+  await page.locator('[data-ind-add="macd"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#ind-modal')).toBeHidden();
   await expect(page.locator('.ind-label[data-kind="sma"]')).toBeVisible();

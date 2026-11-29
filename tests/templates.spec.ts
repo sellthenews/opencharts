@@ -14,7 +14,7 @@ test('saved template loads onto another chart', async ({ page }) => {
   await ready(page);
 
   await page.locator('#ind-btn').click();
-  await page.locator('[data-ind-add="rsi"]').first().click();
+  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   const rsi = page.locator('.ind-label[data-kind="rsi"]');
   await expect(rsi).toBeVisible();

@@ -7,13 +7,11 @@ import { clampParams, clampStyle, createInstance, loadIndicatorFavorites, toggle
 import {
   CATALOG_BY_KIND,
   INDICATOR_CATALOG,
-  INDICATOR_GROUPS,
   INDICATOR_PRESETS,
   STANDARD_COLOR,
   formatIndicatorLabel,
-  matchesIndicatorQuery,
 } from './types';
-import type { IndicatorInstance, IndicatorKind, IndicatorMeta, IndicatorParams, IndicatorStyle } from './types';
+import type { IndicatorInstance, IndicatorKind, IndicatorParams, IndicatorStyle } from './types';
 import type { PaneMap } from './host';
 
 
@@ -72,41 +70,173 @@ function optionLabel(label: string, value: string): string {
   return label;
 }
 
-function rowHtml(m: IndicatorMeta, favs: Set<string>): string {
-  const on = favs.has(m.kind);
+type BrowseId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'bands' | 'custom';
+type IndTab = 'all' | 'favorites' | BrowseId;
+
+interface IndEntry {
+  kind: IndicatorKind;
+  presetId?: string;
+  short: string;
+  name: string;
+  browse: BrowseId;
+  terms: string[];
+}
+
+const BROWSE_ORDER: BrowseId[] = ['trend', 'momentum', 'volatility', 'volume', 'bands', 'custom'];
+const BAND_KINDS = new Set<IndicatorKind>(['bb', 'keltner', 'donchian']);
+const EXTRA_TERMS: Partial<Record<IndicatorKind, string[]>> = {
+  sma: ['simple moving average', 'moving average'],
+  ema: ['exponential moving average'],
+  wma: ['weighted moving average'],
+  rsi: ['relative strength', 'relative strength index'],
+  macd: ['moving average convergence', 'moving average convergence divergence'],
+  atr: ['average true range'],
+  adx: ['average directional', 'directional movement'],
+  bb: ['bollinger bands'],
+  cci: ['commodity channel', 'commodity channel index'],
+  obv: ['on balance volume', 'on-balance volume'],
+  mfi: ['money flow index'],
+  stoch: ['stochastic oscillator'],
+  sar: ['parabolic sar', 'stop and reverse'],
+};
+
+let indTab: IndTab = 'all';
+let indActive = 0;
+let indVisible: IndEntry[] = [];
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+}
+
+function highlight(text: string, query: string): string {
+  const needle = query.trim();
+  if (!needle) return escapeHtml(text);
+  const at = text.toLowerCase().indexOf(needle.toLowerCase());
+  if (at < 0) return escapeHtml(text);
+  return `${escapeHtml(text.slice(0, at))}<mark>${escapeHtml(text.slice(at, at + needle.length))}</mark>${escapeHtml(text.slice(at + needle.length))}`;
+}
+
+function browseOf(kind: IndicatorKind, presetId?: string): BrowseId {
+  if (presetId === 'crypto321-rsi') return 'custom';
+  if (BAND_KINDS.has(kind)) return 'bands';
+  return CATALOG_BY_KIND[kind].group;
+}
+
+function sectionLabel(id: BrowseId | 'favorites'): string {
+  if (id === 'favorites') return t('ind.favorites');
+  if (id === 'volatility' || id === 'volume') return t(`ind.group.${id}`);
+  return t(`ind.cat.${id}`);
+}
+
+function catalogEntries(): IndEntry[] {
+  const base = INDICATOR_CATALOG.map((meta) => ({
+    kind: meta.kind,
+    short: meta.short,
+    name: meta.name,
+    browse: browseOf(meta.kind),
+    terms: [meta.name, meta.short, meta.kind, ...meta.aliases, ...(EXTRA_TERMS[meta.kind] ?? [])],
+  }));
+  const presets = INDICATOR_PRESETS.map((preset) => ({
+    kind: preset.kind,
+    presetId: preset.id,
+    short: preset.short,
+    name: preset.name,
+    browse: browseOf(preset.kind, preset.id),
+    terms: [preset.name, preset.short, preset.id, preset.kind, ...(preset.aliases ?? []), ...(EXTRA_TERMS[preset.kind] ?? [])],
+  }));
+  return [...base, ...presets];
+}
+
+function matchesEntry(entry: IndEntry, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return entry.terms.some((term) => {
+    const value = term.toLowerCase();
+    if (value === q) return true;
+    if (q.length <= 2) return value.split(/[^a-z0-9%+]+/).includes(q);
+    return value.includes(q);
+  });
+}
+
+function byName(a: IndEntry, b: IndEntry): number {
+  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.short.localeCompare(b.short);
+}
+
+function rowHtml(entry: IndEntry, index: number, query: string, favs: Set<string>): string {
+  const on = !entry.presetId && favs.has(entry.kind);
+  const active = index === indActive ? ' is-active' : '';
+  const preset = entry.presetId ? ` data-ind-preset="${escapeHtml(entry.presetId)}"` : '';
+  const star = entry.presetId
+    ? ''
+    : `<button type="button" class="ind-fav${on ? ' is-on' : ''}" data-ind-fav="${entry.kind}" title="${on ? t('ind.removeFav') : t('ind.addFav')}" aria-label="${on ? t('ind.removeFav') : t('ind.addFav')}" aria-pressed="${on ? 'true' : 'false'}">★</button>`;
+  const full = entry.name.toLowerCase() === entry.short.toLowerCase() ? '' : `<span class="sym-name">${highlight(entry.name, query)}</span>`;
   return (
     `<div class="ind-row">` +
-    `<button type="button" class="ind-add" data-ind-add="${m.kind}"><span class="ind-add-short">${m.short}</span><span class="ind-add-name">${m.name}</span></button>` +
-    `<button type="button" class="ind-fav${on ? ' is-on' : ''}" data-ind-fav="${m.kind}" title="${on ? t('ind.removeFav') : t('ind.addFav')}" aria-label="${on ? t('ind.removeFav') : t('ind.addFav')}" aria-pressed="${on ? 'true' : 'false'}">★</button>` +
-    `</div>`
+    `<button type="button" class="sym-row ind-add${active}" role="option" id="ind-opt-${index}" data-ind-index="${index}" data-ind-add="${entry.kind}"${preset}>` +
+    `<span class="sym-label"><span class="sym-ticker">${highlight(entry.short, query)}</span>${full}</span>` +
+    `<span class="sym-type">${escapeHtml(sectionLabel(entry.browse))}</span>` +
+    `</button>${star}</div>`
   );
+}
+
+function groupBlock(title: string, rows: IndEntry[], query: string, favs: Set<string>, start: number): string {
+  const body = rows.map((entry, i) => rowHtml(entry, start + i, query, favs)).join('');
+  return `<div class="ind-group"><div class="sym-section"><h3>${escapeHtml(title)}</h3></div>${body}</div>`;
 }
 
 export function renderIndicatorCatalog(catalogEl: HTMLElement, query: string, favorites?: IndicatorKind[]): void {
   const favs = new Set(favorites ?? loadIndicatorFavorites());
-  const parts: string[] = [];
-  const favRows = INDICATOR_CATALOG.filter((m) => favs.has(m.kind) && matchesIndicatorQuery(m, query));
-  if (favRows.length) {
-    parts.push(`<div class="ind-group"><h3>${t('ind.favorites')}</h3>${favRows.map((m) => rowHtml(m, favs)).join('')}</div>`);
+  const q = query.trim();
+  const all = catalogEntries().filter((entry) => matchesEntry(entry, q));
+  const inTab = (entry: IndEntry): boolean => {
+    if (indTab === 'all') return true;
+    if (indTab === 'favorites') return !entry.presetId && favs.has(entry.kind);
+    return entry.browse === indTab;
+  };
+  document.querySelectorAll<HTMLButtonElement>('#ind-cats [data-ind-cat]').forEach((btn) => {
+    const on = btn.dataset.indCat === indTab;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const clear = document.querySelector<HTMLButtonElement>('#ind-clear');
+  if (clear) clear.hidden = query.length === 0;
+
+  if (!q && indTab === 'all') {
+    const parts: string[] = [];
+    const favRows = sortFav(all.filter((entry) => !entry.presetId && favs.has(entry.kind)));
+    let count = 0;
+    if (favRows.length) {
+      parts.push(groupBlock(sectionLabel('favorites'), favRows, q, favs, count));
+      count += favRows.length;
+    }
+    for (const id of BROWSE_ORDER) {
+      const rows = all.filter((entry) => entry.browse === id).sort(byName);
+      if (!rows.length) continue;
+      parts.push(groupBlock(sectionLabel(id), rows, q, favs, count));
+      count += rows.length;
+    }
+    indVisible = [
+      ...favRows,
+      ...BROWSE_ORDER.flatMap((id) => all.filter((entry) => entry.browse === id).sort(byName)),
+    ];
+    if (indActive >= indVisible.length) indActive = 0;
+    catalogEl.innerHTML = parts.join('') || `<p class="sym-empty">${escapeHtml(t('ind.noResults'))}</p>`;
+    return;
   }
-  for (const group of INDICATOR_GROUPS) {
-    const presets = INDICATOR_PRESETS.filter((p) => {
-      if (p.group !== group.id) return false;
-      const q = query.trim().toLowerCase();
-      if (!q) return true;
-      return [p.name, p.short, p.id, ...(p.aliases ?? [])].some((s) => s.toLowerCase().includes(q));
-    });
-    const rows = INDICATOR_CATALOG.filter((m) => m.group === group.id && matchesIndicatorQuery(m, query));
-    if (!rows.length && !presets.length) continue;
-    const presetHtml = presets
-      .map(
-        (p) =>
-          `<div class="ind-row"><button type="button" class="ind-add" data-ind-add="${p.kind}" data-ind-preset="${p.id}"><span class="ind-add-short">${p.short}</span><span class="ind-add-name">${p.name}</span></button></div>`,
-      )
-      .join('');
-    parts.push(`<div class="ind-group"><h3>${t(`ind.group.${group.id}`)}</h3>${rows.map((m) => rowHtml(m, favs)).join('')}${presetHtml}</div>`);
+
+  indVisible = all.filter(inTab).sort(byName);
+  if (indActive >= indVisible.length) indActive = 0;
+  if (!indVisible.length) {
+    catalogEl.innerHTML = `<p class="sym-empty">${escapeHtml(t('ind.noResults'))}</p>`;
+    return;
   }
-  catalogEl.innerHTML = parts.join('') || `<p class="ind-empty">${t('ind.noResults')}</p>`;
+  const title = indTab === 'all' ? '' : sectionLabel(indTab === 'favorites' ? 'favorites' : indTab);
+  const rows = indVisible.map((entry, i) => rowHtml(entry, i, q, favs)).join('');
+  catalogEl.innerHTML = title ? `<div class="ind-group"><div class="sym-section"><h3>${escapeHtml(title)}</h3></div>${rows}</div>` : rows;
+}
+
+function sortFav(rows: IndEntry[]): IndEntry[] {
+  return [...rows].sort(byName);
 }
 
 interface IndicatorModalEls {
@@ -120,6 +250,27 @@ let modalEls: IndicatorModalEls | null = null;
 let modalAdd: ((kind: IndicatorKind, presetId?: string) => void) | null = null;
 let modalBound = false;
 
+function paintActive(): void {
+  if (!modalEls) return;
+  modalEls.catalog.querySelectorAll<HTMLElement>('[data-ind-index]').forEach((el, i) => {
+    el.classList.toggle('is-active', i === indActive);
+    if (i === indActive) modalEls?.search.setAttribute('aria-activedescendant', el.id);
+  });
+}
+
+function moveActive(delta: number): void {
+  if (!indVisible.length || !modalEls) return;
+  indActive = (indActive + delta + indVisible.length) % indVisible.length;
+  paintActive();
+  modalEls.catalog.querySelectorAll<HTMLElement>('[data-ind-index]')[indActive]?.scrollIntoView({ block: 'nearest' });
+}
+
+function choose(index = indActive): void {
+  const entry = indVisible[index];
+  if (!entry) return;
+  modalAdd?.(entry.kind, entry.presetId);
+}
+
 export function initIndicatorModal(els: IndicatorModalEls): void {
   modalEls = els;
   if (modalBound) return;
@@ -127,7 +278,23 @@ export function initIndicatorModal(els: IndicatorModalEls): void {
   els.closeBtn.addEventListener('click', closeIndicatorModal);
   els.modal.querySelector('.ind-modal-backdrop')?.addEventListener('click', closeIndicatorModal);
   els.search.addEventListener('input', () => {
+    indActive = 0;
     if (modalEls) renderIndicatorCatalog(modalEls.catalog, modalEls.search.value);
+  });
+  els.search.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      moveActive(1);
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      moveActive(-1);
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      choose();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeIndicatorModal();
+    }
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && modalEls && !modalEls.modal.hidden) {
@@ -137,6 +304,30 @@ export function initIndicatorModal(els: IndicatorModalEls): void {
   });
   onLangChange(() => {
     if (modalEls && !modalEls.modal.hidden) renderIndicatorCatalog(modalEls.catalog, modalEls.search.value);
+  });
+  els.modal.querySelector('#ind-cats')?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-cat]');
+    if (!btn?.dataset.indCat) return;
+    indTab = btn.dataset.indCat as IndTab;
+    indActive = 0;
+    if (modalEls) renderIndicatorCatalog(modalEls.catalog, modalEls.search.value);
+    modalEls?.search.focus();
+  });
+  els.modal.querySelector('#ind-clear')?.addEventListener('click', () => {
+    if (!modalEls) return;
+    modalEls.search.value = '';
+    indActive = 0;
+    renderIndicatorCatalog(modalEls.catalog, '');
+    modalEls.search.focus();
+  });
+  els.catalog.addEventListener('mousemove', (ev) => {
+    const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-ind-index]');
+    if (!row) return;
+    const index = Number(row.dataset.indIndex);
+    if (index !== indActive) {
+      indActive = index;
+      paintActive();
+    }
   });
   els.catalog.addEventListener('click', (ev) => {
     const favBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-fav]');
@@ -148,9 +339,9 @@ export function initIndicatorModal(els: IndicatorModalEls): void {
       renderIndicatorCatalog(els.catalog, els.search.value);
       return;
     }
-    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-add]');
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-index]');
     if (!btn) return;
-    modalAdd?.(btn.dataset.indAdd as IndicatorKind, btn.dataset.indPreset);
+    choose(Number(btn.dataset.indIndex));
   });
 }
 
@@ -162,8 +353,15 @@ export function closeIndicatorModal(): void {
 export function openIndicatorModal(onAdd: (kind: IndicatorKind, presetId?: string) => void): void {
   if (!modalEls) return;
   modalAdd = onAdd;
+  const more = document.querySelector<HTMLElement>('#more-pop');
+  if (more && !more.hidden) {
+    more.hidden = true;
+    document.querySelector('#more-btn')?.setAttribute('aria-expanded', 'false');
+  }
   modalEls.modal.hidden = false;
   modalEls.search.value = '';
+  indTab = 'all';
+  indActive = 0;
   renderIndicatorCatalog(modalEls.catalog, '');
   modalEls.search.focus();
 }

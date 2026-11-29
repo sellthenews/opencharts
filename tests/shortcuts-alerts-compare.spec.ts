@@ -79,7 +79,7 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await expect.poll(async () => page.evaluate(() => window.__opencharts.getTool())).toBe('trend');
 
   await page.locator('#ind-btn').click();
-  await page.locator('[data-ind-add="rsi"]').first().click();
+  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
   await page.locator('#chart-wrap').click({ position: { x: 20, y: 20 } });
