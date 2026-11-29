@@ -329,6 +329,8 @@ type HandleName = string;
 export class DrawingLayer {
   private drawings: Drawing[] = [];
   private selectedId: string | null = null;
+  /** Press on an unselected drawing. A short tap selects it; a drag is left to the chart so it pans. */
+  private pendingSelect: { id: string; x: number; y: number; pointerId: number; touch: boolean } | null = null;
   private tool: Tool = 'cursor';
   private draft: { type: Tool; points: Point[]; current: Point } | null = null;
   private sourceId = 'kraken';
@@ -1073,25 +1075,40 @@ export class DrawingLayer {
     const handle = this.hitHandle(x, y);
     const body = handle ? null : this.hitBody(x, y);
     if (this.tool === 'cursor') {
-      if (!handle && !body) {
-        if (this.isTouchPointer(ev) && ev.isPrimary) {
-          this.clearHoldTimer();
-          this.holdOrigin = { x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
-          this.holdTimer = window.setTimeout(() => {
-            this.holdTimer = null;
-            if (!this.holdOrigin || this.holdOrigin.pointerId !== ev.pointerId) return;
-            this.inspectPointer = ev.pointerId;
-            this.chart.applyOptions({ handleScroll: false, handleScale: false });
-            const point = this.eventPoint(ev, true);
-            if (point) this.syncCrosshair(point.logical);
-          }, LONG_PRESS_MS);
-        }
+      const hitId = handle?.id ?? body;
+      const selectedHit = hitId != null && hitId === this.selectedId;
+      const movable = selectedHit && !this.drawings.find((d) => d.id === hitId)?.style?.locked;
+      if (movable) {
+        this.pendingSelect = null;
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.capturePointer(ev);
+        this.onPointer(ev, 'down');
         return;
       }
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.capturePointer(ev);
-      this.onPointer(ev, 'down');
+      if (hitId) {
+        this.pendingSelect = {
+          id: hitId,
+          x: ev.clientX,
+          y: ev.clientY,
+          pointerId: ev.pointerId,
+          touch: this.isTouchPointer(ev),
+        };
+        return;
+      }
+      this.pendingSelect = null;
+      if (this.isTouchPointer(ev) && ev.isPrimary) {
+        this.clearHoldTimer();
+        this.holdOrigin = { x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
+        this.holdTimer = window.setTimeout(() => {
+          this.holdTimer = null;
+          if (!this.holdOrigin || this.holdOrigin.pointerId !== ev.pointerId) return;
+          this.inspectPointer = ev.pointerId;
+          this.chart.applyOptions({ handleScroll: false, handleScale: false });
+          const point = this.eventPoint(ev, true);
+          if (point) this.syncCrosshair(point.logical);
+        }, LONG_PRESS_MS);
+      }
       return;
     }
     if (!overPlot) return;
@@ -1106,6 +1123,12 @@ export class DrawingLayer {
       const dx = ev.clientX - this.holdOrigin.x;
       const dy = ev.clientY - this.holdOrigin.y;
       if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_PX) this.clearHoldTimer();
+    }
+    if (this.pendingSelect && ev.pointerId === this.pendingSelect.pointerId) {
+      const slop = this.pendingSelect.touch ? 14 : 8;
+      const dx = ev.clientX - this.pendingSelect.x;
+      const dy = ev.clientY - this.pendingSelect.y;
+      if (Math.hypot(dx, dy) > slop) this.pendingSelect = null;
     }
     if (this.inspectPointer !== null && ev.pointerId === this.inspectPointer) {
       ev.preventDefault();
@@ -1128,7 +1151,20 @@ export class DrawingLayer {
     this.onHoverPassthrough(ev);
   };
 
+  private finishPendingSelect(ev: PointerEvent): void {
+    const pending = this.pendingSelect;
+    if (!pending || ev.pointerId !== pending.pointerId) return;
+    this.pendingSelect = null;
+    if (this.tool !== 'cursor' || this.layerHidden) return;
+    const slop = pending.touch ? 14 : 8;
+    if (Math.hypot(ev.clientX - pending.x, ev.clientY - pending.y) > slop) return;
+    this.selectedId = pending.id;
+    this.paintFrame();
+    this.emitSelect();
+  }
+
   private onWinPointerUp = (ev: PointerEvent): void => {
+    this.finishPendingSelect(ev);
     if (this.holdOrigin && ev.pointerId === this.holdOrigin.pointerId) this.clearHoldTimer();
     if (this.inspectPointer !== null && ev.pointerId === this.inspectPointer) {
       this.endInspect();
