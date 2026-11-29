@@ -693,6 +693,13 @@ function fillIntervals(): void {
   const customActive = !BUILTIN_INTERVALS.some((d) => d.id === intervalId)
     ? `<div class="interval-row"><button type="button" class="interval-item is-active" data-pick-interval="${escapeAttr(intervalId)}" role="option" aria-selected="true">${escapeAttr(intervalLabel(intervalId))}</button></div>`
     : '';
+  const strip = document.querySelector<HTMLElement>('#interval-strip');
+  if (strip) {
+    strip.innerHTML = BUILTIN_INTERVALS.map((d) => {
+      const active = d.id === intervalId ? ' is-active' : '';
+      return `<button type="button" class="strip-chip${active}" data-interval="${escapeAttr(d.id)}">${escapeAttr(intervalLabel(d.id))}</button>`;
+    }).join('');
+  }
   intervalsEl.innerHTML = `<div class="interval-favs">${favHtml}</div>
     <div class="interval-picker">
       <button type="button" id="interval-menu-btn" class="interval-menu-btn" aria-expanded="${menuWasOpen ? 'true' : 'false'}" aria-haspopup="listbox" aria-controls="interval-menu" title="${escapeAttr(t('interval.list'))}" aria-label="${escapeAttr(t('interval.list'))}">${escapeAttr(intervalLabel(intervalId))} <span aria-hidden="true">▾</span></button>
@@ -1504,6 +1511,20 @@ intervalsEl.addEventListener('keydown', (ev) => {
 
 document.addEventListener('pointerdown', (ev) => {
   if (!intervalsEl.contains(ev.target as Node)) closeIntervalMenu();
+});
+
+document.querySelector('#interval-strip')?.addEventListener('click', (ev) => {
+  const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-interval]');
+  if (!pick?.dataset.interval) return;
+  setChartInterval(pick.dataset.interval as IntervalId);
+});
+
+document.querySelector('#tools-toggle')?.addEventListener('click', () => {
+  const open = document.documentElement.dataset.tools === 'open';
+  document.documentElement.dataset.tools = open ? 'closed' : 'open';
+  const btn = document.querySelector('#tools-toggle');
+  btn?.setAttribute('aria-pressed', open ? 'false' : 'true');
+  resizeCharts();
 });
 
 function exportDrawingsFile(): void {

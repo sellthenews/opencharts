@@ -1205,8 +1205,10 @@ export class DrawingLayer {
       const handle = this.hitHandle(hit.x, hit.y);
       const body = handle ? null : this.hitBody(hit.x, hit.y);
       const id = handle?.id ?? body;
+      // A drawing stays put until it is already selected. The first press only selects it.
+      const already = id != null && id === this.selectedId;
       this.selectedId = id;
-      if (id) {
+      if (already && id) {
         const orig = this.drawings.find((d) => d.id === id);
         if (orig && !orig.style?.locked) {
           this.drag = {
