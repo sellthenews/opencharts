@@ -13,6 +13,7 @@ import {
   bollinger,
   cci,
   cmf,
+  choppiness,
   cvd,
   donchian,
   ema,
@@ -143,6 +144,22 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
         asLine(pts.filter((x) => x.dir === 1).map((x) => ({ time: x.time, value: x.value }))),
         asLine(pts.filter((x) => x.dir === -1).map((x) => ({ time: x.time, value: x.value }))),
       ];
+    }
+    case 'ribbon':
+      return [8, 13, 21, 34, 55].map((n) => line(ema(data, n)));
+    case 'chop':
+      return [line(choppiness(data, p.period ?? 14))];
+    case 'cumVol': {
+      let sum = 0;
+      const hist: PlotPoint[] = data.map((c) => {
+        sum += Number.isFinite(c.volume) ? c.volume : 0;
+        return {
+          time: c.time as UTCTimestamp,
+          value: sum,
+          color: c.close >= c.open ? 'rgba(38, 166, 154, 0.75)' : 'rgba(239, 83, 80, 0.75)',
+        };
+      });
+      return [hist];
     }
     case 'volume': {
       const hist: PlotPoint[] = data.map((c) => ({

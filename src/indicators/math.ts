@@ -1043,3 +1043,27 @@ export function lastSwings(candles: Candle[], left = 5): { first: SwingPoint; se
   if (all.length < 2) return null;
   return { first: all[all.length - 2]!, second: all[all.length - 1]! };
 }
+
+/** Choppiness Index. 100 means a flat range; lower values mean a cleaner trend. */
+export function choppiness(candles: Candle[], period = 14): LinePoint[] {
+  const n = Math.max(2, Math.round(period));
+  const out: LinePoint[] = [];
+  const logN = Math.log10(n);
+  for (let i = n; i < candles.length; i++) {
+    let sum = 0;
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (let j = i - n + 1; j <= i; j++) {
+      const c = candles[j]!;
+      const prev = candles[j - 1]?.close ?? c.close;
+      sum += Math.max(c.high - c.low, Math.abs(c.high - prev), Math.abs(c.low - prev));
+      if (c.high > hi) hi = c.high;
+      if (c.low < lo) lo = c.low;
+    }
+    const range = hi - lo;
+    if (!(range > 0) || !(sum > 0)) continue;
+    const value = (100 * Math.log10(sum / range)) / logN;
+    if (Number.isFinite(value)) out.push({ time: candles[i]!.time, value });
+  }
+  return out;
+}

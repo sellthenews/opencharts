@@ -8,6 +8,8 @@ import {
   CATALOG_BY_KIND,
   INDICATOR_CATALOG,
   INDICATOR_GROUPS,
+  INDICATOR_PRESETS,
+  STANDARD_COLOR,
   formatIndicatorLabel,
   matchesIndicatorQuery,
 } from './types';
@@ -88,9 +90,21 @@ export function renderIndicatorCatalog(catalogEl: HTMLElement, query: string, fa
     parts.push(`<div class="ind-group"><h3>${t('ind.favorites')}</h3>${favRows.map((m) => rowHtml(m, favs)).join('')}</div>`);
   }
   for (const group of INDICATOR_GROUPS) {
+    const presets = INDICATOR_PRESETS.filter((p) => {
+      if (p.group !== group.id) return false;
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return [p.name, p.short, p.id, ...(p.aliases ?? [])].some((s) => s.toLowerCase().includes(q));
+    });
     const rows = INDICATOR_CATALOG.filter((m) => m.group === group.id && matchesIndicatorQuery(m, query));
-    if (!rows.length) continue;
-    parts.push(`<div class="ind-group"><h3>${t(`ind.group.${group.id}`)}</h3>${rows.map((m) => rowHtml(m, favs)).join('')}</div>`);
+    if (!rows.length && !presets.length) continue;
+    const presetHtml = presets
+      .map(
+        (p) =>
+          `<div class="ind-row"><button type="button" class="ind-add" data-ind-add="${p.kind}" data-ind-preset="${p.id}"><span class="ind-add-short">${p.short}</span><span class="ind-add-name">${p.name}</span></button></div>`,
+      )
+      .join('');
+    parts.push(`<div class="ind-group"><h3>${t(`ind.group.${group.id}`)}</h3>${rows.map((m) => rowHtml(m, favs)).join('')}${presetHtml}</div>`);
   }
   catalogEl.innerHTML = parts.join('') || `<p class="ind-empty">${t('ind.noResults')}</p>`;
 }
@@ -103,7 +117,7 @@ interface IndicatorModalEls {
 }
 
 let modalEls: IndicatorModalEls | null = null;
-let modalAdd: ((kind: IndicatorKind) => void) | null = null;
+let modalAdd: ((kind: IndicatorKind, presetId?: string) => void) | null = null;
 let modalBound = false;
 
 export function initIndicatorModal(els: IndicatorModalEls): void {
@@ -136,7 +150,7 @@ export function initIndicatorModal(els: IndicatorModalEls): void {
     }
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-add]');
     if (!btn) return;
-    modalAdd?.(btn.dataset.indAdd as IndicatorKind);
+    modalAdd?.(btn.dataset.indAdd as IndicatorKind, btn.dataset.indPreset);
   });
 }
 
@@ -145,7 +159,7 @@ export function closeIndicatorModal(): void {
   modalEls.modal.hidden = true;
 }
 
-export function openIndicatorModal(onAdd: (kind: IndicatorKind) => void): void {
+export function openIndicatorModal(onAdd: (kind: IndicatorKind, presetId?: string) => void): void {
   if (!modalEls) return;
   modalAdd = onAdd;
   modalEls.modal.hidden = false;
@@ -170,7 +184,7 @@ export class IndicatorHud {
     private readonly labelsRoot: HTMLElement,
     openBtn: HTMLButtonElement,
   ) {
-    openBtn.addEventListener('click', () => openIndicatorModal((kind) => this.add(kind)));
+    openBtn.addEventListener('click', () => openIndicatorModal((kind, presetId) => this.add(kind, presetId)));
     this.labelsRoot.addEventListener('click', (ev) => this.onLabelClick(ev));
     document.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape' || !this.openSettingsId) return;
@@ -193,9 +207,12 @@ export class IndicatorHud {
     });
   }
 
-  add(kind: IndicatorKind): void {
-    const item = createInstance(kind);
-    if (kind === 'sma' || kind === 'ema') {
+  add(kind: IndicatorKind, presetId?: string): void {
+    const preset = INDICATOR_PRESETS.find((p) => p.id === presetId);
+    const item = createInstance(kind, preset?.params);
+    if (preset) {
+      item.style = { color: preset.color };
+    } else if (kind === 'sma' || kind === 'ema') {
       const used = this.items.filter((i) => i.kind === kind);
       const periods = [20, 50, 200];
       const period = periods.find((n) => !used.some((i) => i.params.period === n)) ?? 20;
@@ -203,6 +220,8 @@ export class IndicatorHud {
         kind === 'ema' ? ['#42a5f5', '#7e57c2', '#ffa726'] : ['#f5d76e', '#26a69a', '#ef5350'];
       item.params = { ...item.params, period };
       item.style = { ...item.style, color: colors[used.length % colors.length] };
+    } else if (STANDARD_COLOR[kind]) {
+      item.style = { color: STANDARD_COLOR[kind] };
     }
     this.commit([...this.items, item]);
     this.hooks.onAdded?.(item);
@@ -324,7 +343,7 @@ export class IndicatorHud {
     const meta = CATALOG_BY_KIND[item.kind];
     this.openSettingsId = id;
     const params = { ...meta.defaults, ...item.params };
-    const color = item.style?.color ?? '';
+    const color = item.style?.color ?? STANDARD_COLOR[item.kind] ?? '';
     const width = item.style?.width ?? 1;
     const labelEl = this.labelsRoot.querySelector(`.ind-label[data-ind-id="${id}"]`);
     const pop = document.createElement('div');

@@ -142,7 +142,7 @@ function valueAtOrBefore(points: PlotPoint[], time: number): number | null {
 }
 
 function formatLegendValue(kind: string, value: number): string {
-  if (kind === 'volume' || kind === 'obv' || kind === 'cvd') {
+  if (kind === 'volume' || kind === 'obv' || kind === 'cvd' || kind === 'cumVol') {
     const abs = Math.abs(value);
     const sign = value < 0 ? '-' : '';
     if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(2)}B`;
@@ -566,6 +566,8 @@ export class IndicatorHost {
       down.setData(asLine(pts.filter((x) => x.dir === -1).map((x) => ({ time: x.time, value: x.value }))));
       this.keep(up);
       this.keep(down);
+    } else if (item.kind === 'ribbon') {
+      this.addPlotLines(indicatorPlots(item, data, this.plotCtx()), color, width, 0);
     } else if (item.kind === 'volume') {
       const s = this.chart.addSeries(
         HistogramSeries,
@@ -608,8 +610,8 @@ export class IndicatorHost {
       const plots = indicatorPlots(item, data, this.plotCtx());
       const s = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
       s.setData(plots[0] ?? []);
-      s.createPriceLine({ price: 70, color: '#6d5a78', title: '', ...dotted });
-      s.createPriceLine({ price: 30, color: '#6d5a78', title: '', ...dotted });
+      s.createPriceLine({ price: p.fast ?? 70, color: '#6d5a78', title: '', ...dotted });
+      s.createPriceLine({ price: p.slow ?? 30, color: '#6d5a78', title: '', ...dotted });
       this.keep(s);
     } else if (item.kind === 'stoch') {
       const pts = stochastic(data, p.kPeriod ?? 14, p.dPeriod ?? 3);
@@ -702,6 +704,18 @@ export class IndicatorHost {
       this.keep(hist);
       this.keep(line);
       this.keep(signal);
+    } else if (item.kind === 'chop') {
+      const plots = indicatorPlots(item, data, this.plotCtx());
+      const s = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
+      s.setData(plots[0] ?? []);
+      s.createPriceLine({ price: 61.8, color: '#6d5a78', title: '', ...dotted });
+      s.createPriceLine({ price: 38.2, color: '#6d5a78', title: '', ...dotted });
+      this.keep(s);
+    } else if (item.kind === 'cumVol') {
+      const plots = indicatorPlots(item, data, this.plotCtx());
+      const hist = this.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: true }, idx);
+      hist.setData(plots[0] ?? []);
+      this.keep(hist);
     } else if (item.kind === 'cvd') {
       this.addPlotLines(indicatorPlots(item, data, this.plotCtx()), color, width, idx, true);
     } else if (item.kind === 'maOf') {
