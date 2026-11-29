@@ -52,6 +52,7 @@ import { initAccounts } from './accounts';
 import { initTemplatesUi } from './templates';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
 import { initToolRail } from './tool-rail';
+import { paintPhoneWheel } from './phone-wheel';
 import { loadLayout, saveLayout } from './layout';
 import { MiniChart } from './minichart';
 import type { MiniState } from './minichart';
@@ -702,15 +703,17 @@ function fillIntervals(): void {
   ];
   const phoneIv = document.querySelector<HTMLElement>('#phone-intervals');
   if (phoneIv) {
-    phoneIv.innerHTML = phoneIntervals
-      .map((d) => {
-        const on = d.id === intervalId;
-        return `<button type="button" class="phone-iv${on ? ' is-active' : ''}" data-interval="${escapeAttr(d.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${escapeAttr(t(d.aria))}">${d.label}</button>`;
-      })
-      .join('');
-    phoneIv.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const shown = phoneIntervals.some((d) => d.id === intervalId)
+      ? phoneIntervals
+      : [...phoneIntervals, { id: intervalId, label: intervalLabel(intervalId), aria: intervalLabel(intervalId) }];
+    paintPhoneWheel(
+      phoneIv,
+      shown.map((d) => ({ id: d.id, label: d.label, aria: t(d.aria) === d.aria ? d.label : t(d.aria) })),
+      intervalId,
+      (id) => setChartInterval(id as IntervalId),
+    );
   }
-  const phoneTools = document.querySelector<HTMLElement>('#phone-tools-menu');
+  const phoneTools = document.querySelector<HTMLElement>('#phone-tool-list');
   if (phoneTools) {
     const rows: { id: string; key: string }[] = [
       { id: 'trend', key: 'tool.trend' },
@@ -1556,10 +1559,12 @@ document.querySelector('#interval-strip')?.addEventListener('click', (ev) => {
   setChartInterval(pick.dataset.interval as IntervalId);
 });
 
-document.querySelector('#phone-intervals')?.addEventListener('click', (ev) => {
-  const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-interval]');
-  if (!pick?.dataset.interval) return;
-  setChartInterval(pick.dataset.interval as IntervalId);
+document.querySelector('#phone-undo')?.addEventListener('click', () => {
+  undoEditor();
+});
+
+document.querySelector('#phone-redo')?.addEventListener('click', () => {
+  redoEditor();
 });
 
 function closePhoneTools(): void {
@@ -2376,6 +2381,7 @@ toolRail = initToolRail({
   isLockedAll: () => drawings.areAllLocked(),
   isHidden: () => drawings.isHidden(),
 });
+toolRail.refreshHistory();
 
 drawColor?.addEventListener('input', () => {
   if (drawColor) drawings.patchStyle({ color: drawColor.value });

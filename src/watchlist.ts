@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Swapwick contributors
 
 import { formatNumber, onLangChange, t } from './i18n';
+import { paintPhoneWheel } from './phone-wheel';
 
 import './storage';
 import { getSource } from './sources';
@@ -260,6 +261,7 @@ export class WatchlistPanel {
     document.querySelectorAll<HTMLButtonElement>('#asset-strip [data-asset-pair], #phone-assets [data-asset-pair]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.assetSource === sourceId && btn.dataset.assetPair === pairId);
     });
+    this.paintPhoneAssets(this.activeList());
   }
 
   startTimer(): void {
@@ -745,19 +747,24 @@ export class WatchlistPanel {
   private paintPhoneAssets(list: WatchList): void {
     const root = document.querySelector<HTMLElement>('#phone-assets');
     if (!root) return;
-    root.innerHTML = allListItems(list)
-      .map((item) => {
-        const quote = this.quotes.get(itemKey(item));
-        const label = formatPairLabel(item.sourceId, item.pairId);
-        const sym = label.split('/')[0] || label;
-        const chg = quote ? formatPct(quote.change24hPct) : '—';
-        const chgClass =
-          quote && quote.change24hPct !== null && quote.change24hPct !== 0 ? (quote.change24hPct > 0 ? ' up' : ' down') : '';
-        const on = item.sourceId === this.highlightSource && item.pairId === this.highlightPair;
-        return `<button type="button" class="phone-asset${on ? ' is-active' : ''}" data-asset-source="${escapeHtml(item.sourceId)}" data-asset-pair="${escapeHtml(item.pairId)}" data-asset-key="${escapeHtml(itemKey(item))}"><span class="sym">${escapeHtml(sym)}</span><span class="chg${chgClass}">${escapeHtml(chg)}</span></button>`;
-      })
-      .join('');
-    root.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const items = allListItems(list);
+    const selected = `${this.highlightSource}\u001f${this.highlightPair}`;
+    paintPhoneWheel(
+      root,
+      items.map((item) => {
+        const label = formatPairLabel(item.sourceId, item.pairId).replace('/', '');
+        return { id: `${item.sourceId}\u001f${item.pairId}`, label, aria: formatPairLabel(item.sourceId, item.pairId) };
+      }),
+      selected,
+      (id) => {
+        const split = id.indexOf('\u001f');
+        if (split < 0) return;
+        const sourceId = id.slice(0, split);
+        const pairId = id.slice(split + 1);
+        if (sourceId === this.highlightSource && pairId === this.highlightPair) return;
+        this.onOpen(sourceId, pairId as PairId);
+      },
+    );
   }
 
   private paintAssetStrip(list: WatchList): void {

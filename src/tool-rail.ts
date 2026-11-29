@@ -494,18 +494,16 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
     if (!fav.tools.length) {
       root.hidden = true;
       root.innerHTML = '';
-      document.documentElement.removeAttribute('data-phone-favs');
       return;
     }
     root.hidden = false;
-    document.documentElement.dataset.phoneFavs = 'on';
     root.innerHTML = fav.tools
       .map((id) => {
         const cls = id === active ? ' is-active' : '';
         return `<button type="button" class="phone-fav${cls}" data-tool="${id}" title="${toolTooltip(id)}" aria-label="${t(`tool.${id}`)}">${icon(id)}</button>`;
       })
       .join('');
-    root.querySelector('.is-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    root.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   function closeFlyout(): void {
@@ -780,10 +778,16 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
     setActive,
     refreshActions: () => renderRail(),
     refreshHistory: () => {
+      const undoOn = opts.canUndo();
+      const redoOn = opts.canRedo();
       const u = opts.rail.querySelector<HTMLButtonElement>('#rail-undo');
       const r = opts.rail.querySelector<HTMLButtonElement>('#rail-redo');
-      if (u) u.disabled = !opts.canUndo();
-      if (r) r.disabled = !opts.canRedo();
+      if (u) u.disabled = !undoOn;
+      if (r) r.disabled = !redoOn;
+      const phoneUndo = document.querySelector<HTMLButtonElement>('#phone-undo');
+      const phoneRedo = document.querySelector<HTMLButtonElement>('#phone-redo');
+      if (phoneUndo) phoneUndo.disabled = !undoOn;
+      if (phoneRedo) phoneRedo.disabled = !redoOn;
     },
     closeFlyout,
   };

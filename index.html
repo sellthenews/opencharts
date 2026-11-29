@@ -387,11 +387,6 @@
         <div class="chart-cell extra-cell" data-extra="1"></div>
         <div class="chart-cell extra-cell" data-extra="2"></div>
       </div>
-      <aside id="phone-side" class="phone-side">
-        <div id="phone-intervals" class="phone-vscroll" aria-label="Interval" data-i18n-aria="toolbar.interval"></div>
-        <div id="phone-assets" class="phone-vscroll" aria-label="Watchlist" data-i18n-aria="watch.lists"></div>
-        <button type="button" id="phone-add-asset" class="phone-plus" data-i18n-aria="phone.addAsset" data-i18n-title="phone.addAsset" title="Add asset" aria-label="Add asset">+</button>
-      </aside>
         </div>
       <footer class="site-foot">
         <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
@@ -408,13 +403,27 @@
       </footer>
       </div>
       <div id="phone-dock" class="phone-dock">
-        <div class="phone-tools">
-          <button type="button" id="phone-tools-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="phone-tools-menu" data-i18n-aria="phone.tools" data-i18n-title="phone.tools" title="Drawing tools" aria-label="Drawing tools">
-            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 14.5 14.2 4.3a1.5 1.5 0 0 1 2.1 2.1L6.1 16.6 3.5 17z"/></svg>
+        <div class="phone-dock-actions">
+          <button type="button" id="phone-undo" disabled data-i18n-aria="status.undo" data-i18n-title="status.undo" title="Undo" aria-label="Undo">
+            <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M5.5 3.5 2.5 6.5l3 3M2.8 6.5h6.7a3.5 3.5 0 0 1 0 7H7"/></svg>
           </button>
-          <div id="phone-tools-menu" hidden role="menu"></div>
+          <button type="button" id="phone-redo" disabled data-i18n-aria="status.redo" data-i18n-title="status.redo" title="Redo" aria-label="Redo">
+            <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M10.5 3.5l3 3-3 3M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9"/></svg>
+          </button>
+          <div class="phone-tools">
+            <button type="button" id="phone-tools-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="phone-tools-menu" data-i18n-aria="phone.tools" data-i18n-title="phone.tools" title="Drawing tools" aria-label="Drawing tools">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 14.5 14.2 4.3a1.5 1.5 0 0 1 2.1 2.1L6.1 16.6 3.5 17z"/></svg>
+            </button>
+            <div id="phone-tools-menu" hidden role="menu">
+              <div id="phone-favs" hidden></div>
+              <div id="phone-tool-list"></div>
+            </div>
+          </div>
         </div>
-        <div id="phone-favs" class="phone-scroll" hidden></div>
+        <div class="phone-dock-wheels">
+          <div id="phone-assets" class="phone-wheel" role="listbox" aria-label="Watchlist" data-i18n-aria="watch.lists"></div>
+          <div id="phone-intervals" class="phone-wheel" role="listbox" aria-label="Interval" data-i18n-aria="toolbar.interval"></div>
+        </div>
       </div>
       <div id="sidebar">
         <div id="sidebar-head" class="sheet-head">
