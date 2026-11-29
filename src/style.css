@@ -2154,6 +2154,30 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   background: var(--btn);
 }
 
+.more-source {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 10px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.more-source:hover,
+.more-source:focus-visible {
+  background: var(--btn);
+}
+
+#more-pop .more-source {
+  flex: 0 0 auto;
+  margin: 0 8px 8px;
+}
+
 #backup-modal {
   position: fixed;
   inset: 0;
@@ -3331,6 +3355,15 @@ label,
   #settings-menu button {
     min-height: 44px;
     padding: 10px 12px;
+  }
+
+  #more-pop .more-source,
+  #settings-menu .more-source {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
   }
 
   #settings-menu #theme-toggle,
