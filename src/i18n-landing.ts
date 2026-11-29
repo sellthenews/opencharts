@@ -48,6 +48,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Custom / 321 Crypto',
     'ind.cat.aria': 'Indicator category',
     'ind.cat.placeholder': 'Name or abbreviation, e.g. rsi or bb',
+    'visits.label': 'Visits',
   },
   pl: {
     'land.heroKicker': 'Darmowe wykresy i swap na DEX',
@@ -93,6 +94,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Własne / 321 Crypto',
     'ind.cat.aria': 'Kategoria wskaźnika',
     'ind.cat.placeholder': 'Nazwa lub skrót, np. rsi lub bb',
+    'visits.label': 'Odwiedziny',
   },
   zh: {
     'land.heroKicker': '免费图表与 DEX 兑换',
@@ -138,6 +140,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': '自定义 / 321 Crypto',
     'ind.cat.aria': '指标类别',
     'ind.cat.placeholder': '名称或缩写，例如 rsi 或 bb',
+    'visits.label': '访问',
   },
   ja: {
     'land.heroKicker': '無料チャートと DEX スワップ',
@@ -183,6 +186,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'カスタム / 321 Crypto',
     'ind.cat.aria': 'インジケーターの種類',
     'ind.cat.placeholder': '名前または略称（例: rsi、bb）',
+    'visits.label': '訪問',
   },
   ru: {
     'land.heroKicker': 'Бесплатные графики и DEX-своп',
@@ -228,6 +232,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Свои / 321 Crypto',
     'ind.cat.aria': 'Категория индикатора',
     'ind.cat.placeholder': 'Название или сокращение, например rsi или bb',
+    'visits.label': 'Визиты',
   },
   de: {
     'land.heroKicker': 'Kostenlose Charts und ein DEX-Swap',
@@ -273,6 +278,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Eigene / 321 Crypto',
     'ind.cat.aria': 'Indikator-Kategorie',
     'ind.cat.placeholder': 'Name oder Kürzel, z. B. rsi oder bb',
+    'visits.label': 'Besuche',
   },
   es: {
     'land.heroKicker': 'Gráficos gratis y un swap en DEX',
@@ -318,6 +324,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Personalizado / 321 Crypto',
     'ind.cat.aria': 'Categoría del indicador',
     'ind.cat.placeholder': 'Nombre o abreviatura, p. ej. rsi o bb',
+    'visits.label': 'Visitas',
   },
   pt: {
     'land.heroKicker': 'Gráficos grátis e um swap no DEX',
@@ -363,6 +370,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Personalizado / 321 Crypto',
     'ind.cat.aria': 'Categoria do indicador',
     'ind.cat.placeholder': 'Nome ou sigla, ex. rsi ou bb',
+    'visits.label': 'Visitas',
   },
   ko: {
     'land.heroKicker': '무료 차트와 DEX 스왑',
@@ -408,6 +416,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': '사용자 지정 / 321 Crypto',
     'ind.cat.aria': '지표 분류',
     'ind.cat.placeholder': '이름 또는 약어, 예: rsi 또는 bb',
+    'visits.label': '방문',
   },
   tr: {
     'land.heroKicker': 'Ücretsiz grafikler ve DEX takası',
@@ -453,6 +462,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Özel / 321 Crypto',
     'ind.cat.aria': 'Gösterge kategorisi',
     'ind.cat.placeholder': 'Ad veya kısaltma, ör. rsi veya bb',
+    'visits.label': 'Ziyaret',
   },
   vi: {
     'land.heroKicker': 'Biểu đồ miễn phí và swap trên DEX',
@@ -498,6 +508,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Tùy chỉnh / 321 Crypto',
     'ind.cat.aria': 'Nhóm chỉ báo',
     'ind.cat.placeholder': 'Tên hoặc viết tắt, vd. rsi hoặc bb',
+    'visits.label': 'Lượt xem',
   },
   id: {
     'land.heroKicker': 'Grafik gratis dan swap DEX',
@@ -543,6 +554,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'Kustom / 321 Crypto',
     'ind.cat.aria': 'Kategori indikator',
     'ind.cat.placeholder': 'Nama atau singkatan, mis. rsi atau bb',
+    'visits.label': 'Kunjungan',
   },
   hi: {
     'land.heroKicker': 'मुफ़्त चार्ट और DEX स्वैप',
@@ -588,6 +600,7 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'कस्टम / 321 Crypto',
     'ind.cat.aria': 'संकेतक श्रेणी',
     'ind.cat.placeholder': 'नाम या संक्षिप्त नाम, जैसे rsi या bb',
+    'visits.label': 'विज़िट',
   },
   ar: {
     'land.heroKicker': 'رسوم مجانية ومبادلة على DEX',
@@ -633,5 +646,6 @@ export const LANDING: Record<string, Record<string, string>> = {
     'ind.cat.custom': 'مخصص / 321 Crypto',
     'ind.cat.aria': 'فئة المؤشر',
     'ind.cat.placeholder': 'الاسم أو الاختصار، مثل rsi أو bb',
+    'visits.label': 'زيارات',
   },
 };

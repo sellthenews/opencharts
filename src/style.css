@@ -3031,7 +3031,7 @@ label,
     text-align: center;
   }
 
-  .site-foot > :not(.site-foot-source) {
+  .site-foot > :not(.site-foot-source):not(#visit-count):not(#visit-sep) {
     display: none !important;
   }
 
@@ -3414,10 +3414,6 @@ label,
     width: 44px;
     min-width: 44px;
     padding: 0;
-  }
-
-  #fav-bar {
-    display: none !important;
   }
 
   #draw-bar {
@@ -5931,19 +5927,34 @@ html[dir="rtl"] #intro-lang-menu {
 
   .phone-dock {
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: stretch;
     direction: ltr;
-    gap: 8px;
     position: fixed;
     z-index: 28;
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(64px + env(safe-area-inset-bottom, 0px));
     padding: 0 8px env(safe-area-inset-bottom, 0px);
     background: var(--bar);
     border-top: 1px solid var(--border);
+  }
+
+  .phone-dock-main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: 64px;
+    min-height: 64px;
+  }
+
+  html[data-phone-favs="on"] .workspace-body {
+    padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html[data-phone-favs="on"] .site-foot {
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
   }
 
   .phone-dock-actions,
@@ -6021,12 +6032,13 @@ html[dir="rtl"] #intro-lang-menu {
     display: flex;
     align-items: center;
     gap: 4px;
+    height: 44px;
+    min-height: 44px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     touch-action: pan-x;
     scrollbar-width: none;
-    padding: 2px;
-    border-bottom: 1px solid var(--border);
+    padding: 0 2px;
   }
 
   #phone-favs::-webkit-scrollbar {

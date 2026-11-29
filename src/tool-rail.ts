@@ -316,10 +316,11 @@ function loadFav(): { state: FavState; stored: boolean; placed: boolean } {
       const p = JSON.parse(v2raw) as Partial<FavState>;
       if (Array.isArray(p.tools)) {
         const placed = typeof p.x === 'number' && typeof p.y === 'number';
+        const tools = p.tools.filter(isToolId);
         return {
           state: {
             v: 2,
-            tools: p.tools.filter(isToolId),
+            tools: tools.length ? tools : [...DEFAULT_FAV_TOOLS],
             x: typeof p.x === 'number' ? p.x : 8,
             y: typeof p.y === 'number' ? p.y : DEFAULT_FAV_TOP,
             collapsed: p.collapsed === true,
@@ -485,7 +486,20 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
       </button><div class="fav-items">${items}</div>
       <button type="button" class="fav-collapse" id="fav-collapse" title="${collapseLabel}" aria-label="${collapseLabel}" aria-expanded="${fav.collapsed ? 'false' : 'true'}">${fav.collapsed ? '▸' : '▾'}</button>`;
     if (!favPlaced) requestAnimationFrame(() => centerFavIfNeeded());
+    else requestAnimationFrame(() => clampFav());
     paintPhoneFavs();
+  }
+
+  function clampFav(): void {
+    if (opts.favBar.hidden) return;
+    const parent = opts.favBar.offsetParent as HTMLElement | null;
+    if (!parent) return;
+    const maxX = Math.max(0, parent.clientWidth - opts.favBar.offsetWidth);
+    const maxY = Math.max(0, parent.clientHeight - opts.favBar.offsetHeight);
+    fav.x = Math.min(Math.max(0, fav.x), maxX);
+    fav.y = Math.min(Math.max(0, fav.y), maxY);
+    opts.favBar.style.left = `${fav.x}px`;
+    opts.favBar.style.top = `${fav.y}px`;
   }
 
   function paintPhoneFavs(): void {
@@ -494,9 +508,11 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
     if (!fav.tools.length) {
       root.hidden = true;
       root.innerHTML = '';
+      document.documentElement.removeAttribute('data-phone-favs');
       return;
     }
     root.hidden = false;
+    document.documentElement.dataset.phoneFavs = 'on';
     root.innerHTML = fav.tools
       .map((id) => {
         const cls = id === active ? ' is-active' : '';
@@ -759,6 +775,7 @@ export function initToolRail(opts: ToolRailOptions): { setActive: (tool: Tool) =
 
   window.addEventListener('resize', () => {
     if (!favPlaced) centerFavIfNeeded();
+    else clampFav();
   });
 
   renderRail();
