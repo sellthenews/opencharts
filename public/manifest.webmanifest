@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Swapwick",
   "short_name": "Swapwick",
-  "description": "Swapwick – free charts for everyone.",
+  "description": "Free candlestick charts and a fast DEX swap.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

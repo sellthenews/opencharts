@@ -24,6 +24,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function isModalOpen(): boolean {
+  if (document.documentElement.classList.contains('show-intro')) return true;
   return Boolean(
     document.querySelector(
       '#fib-modal:not([hidden]), #ind-modal:not([hidden]), #sym-modal:not([hidden]), #backup-modal:not([hidden])',

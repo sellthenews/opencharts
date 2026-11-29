@@ -6,9 +6,9 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>Swapwick</title>
-    <meta name="description" content="Swapwick – free charts for everyone." />
+    <meta name="description" content="Swapwick – free candlestick charts and a fast DEX swap in one place." />
     <meta property="og:title" content="Swapwick" />
-    <meta property="og:description" content="Swapwick – free charts for everyone." />
+    <meta property="og:description" content="Swapwick – free candlestick charts and a fast DEX swap in one place." />
     <meta name="theme-color" content="#0e1116" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,17 +19,111 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search);
+          var h = location.hash || '';
+          var home = h === '#home' || h === '#intro' || q.has('home');
+          var deep = q.has('dex') || q.has('app') || h === '#app' || h.indexOf('account=') !== -1;
+          var entered = false;
+          try { entered = localStorage.getItem('opencharts:entered') === '1'; } catch (e) {}
+          var standalone = false;
+          try {
+            standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+          } catch (e2) {}
+          var auto = navigator.webdriver === true;
+          if (home || (!deep && !entered && !standalone && !auto)) document.documentElement.classList.add('show-intro');
+        } catch (e3) {}
+      })();
+    </script>
   </head>
   <body>
+    <section id="intro" aria-labelledby="intro-title">
+      <header class="intro-bar">
+        <div class="brand">
+          <img class="brand-mark" src="./favicon.svg" width="28" height="28" alt="" />
+          <span class="brand-name">Swapwick</span>
+        </div>
+        <div class="intro-bar-actions">
+          <div class="intro-lang">
+            <button type="button" id="intro-lang-btn" class="icon-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="intro-lang-menu" title="Language" data-i18n-title="toolbar.language" data-i18n-aria="toolbar.language" aria-label="Language">
+              <span class="lang-flag" aria-hidden="true"></span>
+            </button>
+            <div id="intro-lang-menu" hidden role="listbox" aria-labelledby="intro-lang-btn"></div>
+          </div>
+          <button type="button" id="intro-support" class="intro-btn intro-btn-ghost" data-i18n="land.support">Support the project</button>
+          <button type="button" id="intro-open" class="intro-btn intro-btn-primary" data-i18n="land.openApp">Open app</button>
+        </div>
+      </header>
+      <div class="intro-scroll">
+        <div class="intro-hero">
+          <p class="intro-kicker" data-i18n="land.heroKicker">Free charts and a DEX swap</p>
+          <h1 id="intro-title" tabindex="-1" data-i18n="land.heroTitle">See the price. Swap from the same screen.</h1>
+          <p class="intro-lead" data-i18n="land.heroLead">Swapwick is a free candlestick chart with prices from several exchanges and a DEX for the XRP Ledger, Xahau and other networks. No account is required to look, and nothing on the chart is locked behind a plan.</p>
+          <div class="intro-cta">
+            <button type="button" id="intro-open-hero" class="intro-btn intro-btn-primary" data-i18n="land.openApp">Open app</button>
+            <button type="button" id="intro-support-hero" class="intro-btn intro-btn-ghost" data-i18n="land.support">Support the project</button>
+          </div>
+          <p class="intro-note" data-i18n="land.freeNote">Completely free. The same tools for everyone, kept going by the people who use it.</p>
+        </div>
+        <section class="intro-block" aria-labelledby="intro-diff-title">
+          <h2 id="intro-diff-title" data-i18n="land.diffTitle">A clear chart, with the trade beside it</h2>
+          <p class="intro-lead" data-i18n="land.diffLead">TradingView is a full research terminal. Swapwick stays on the chart and puts the DEX swap next to it, so going from a price to a trade is a short step.</p>
+          <div class="intro-diff-grid">
+            <article>
+              <h3 data-i18n="land.diffChart">The chart stays in front</h3>
+              <p data-i18n="land.diffChartBody">Candles, drawings and indicators, with the cross-exchange XRP prices on a quiet strip above the chart.</p>
+            </article>
+            <article>
+              <h3 data-i18n="land.diffSwap">Swap without another tab</h3>
+              <p data-i18n="land.diffSwapBody">The Swap button opens the book, a trade ticket and a path swap. Sign with Xaman when you are ready.</p>
+            </article>
+            <article>
+              <h3 data-i18n="land.diffFree">Free for every visitor</h3>
+              <p data-i18n="land.diffFreeBody">There is no paid tier for the chart. Support is welcome, and it never changes what you can use.</p>
+            </article>
+          </div>
+        </section>
+        <section class="intro-block" aria-labelledby="intro-adv-title">
+          <h2 id="intro-adv-title" data-i18n="land.advTitle">Why open Swapwick</h2>
+          <div class="intro-adv-grid">
+            <article>
+              <h3 data-i18n="land.adv1Title">Free on purpose</h3>
+              <p data-i18n="land.adv1Body">Charts, indicators and drawings stay free. Support helps the work move faster. It is never required.</p>
+            </article>
+            <article>
+              <h3 data-i18n="land.adv2Title">Trade from the chart</h3>
+              <p data-i18n="land.adv2Body">XRPL and Xahau order books, a swap across paths, and an AMM view, opened from the toolbar.</p>
+            </article>
+            <article>
+              <h3 data-i18n="land.adv3Title">Prices side by side</h3>
+              <p data-i18n="land.adv3Body">The last XRP price on Kraken, Binance, Coinbase and Bitstamp, then any symbol you search.</p>
+            </article>
+            <article>
+              <h3 data-i18n="land.adv4Title">Comfortable on a phone</h3>
+              <p data-i18n="land.adv4Body">One toolbar, a large chart, drawing tools along the bottom, and the swap one tap away.</p>
+            </article>
+          </div>
+        </section>
+        <footer class="intro-foot">
+          <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
+          <span aria-hidden="true">·</span>
+          <a href="./privacy.html" data-i18n="toolbar.privacy">Privacy</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/sellthenews/opencharts" target="_blank" rel="noopener noreferrer" data-i18n="toolbar.sourceCode">Source code (GitHub)</a>
+        </footer>
+      </div>
+    </section>
     <div id="app">
       <div id="alert-toast" class="alert-toast" hidden role="status"></div>
       <div id="workspace">
       <header class="toolbar">
         <div class="toolbar-left">
-        <div class="brand" title="Swapwick">
+        <button type="button" class="brand" id="brand-home" title="Home" data-i18n-title="land.home" aria-label="Home" data-i18n-aria="land.home">
           <img class="brand-mark" src="./favicon.svg" width="28" height="28" alt="" />
           <span class="brand-name">Swapwick</span>
-        </div>
+        </button>
 
         <!-- The source and network are chosen from the symbol search now. These selects only hold that state. -->
         <div class="state-holders visually-hidden" aria-hidden="true">
@@ -93,7 +187,7 @@
         </div>
 
         <div class="toolbar-right">
-        <button type="button" id="dex-btn" class="dex-btn" aria-pressed="false" title="XRPL and Xahau DEX mode" data-i18n-title="dex.modeTitle"><span class="dex-btn-dot" aria-hidden="true"></span><span data-i18n="dex.mode">DEX</span></button>
+        <button type="button" id="dex-btn" class="dex-btn" aria-pressed="false" title="Open the DEX: order book, trade and swap" data-i18n-title="dex.modeTitle"><span class="dex-btn-dot" aria-hidden="true"></span><span data-i18n="dex.mode">Swap</span></button>
         <button type="button" id="support-btn" class="support-btn" title="Support" data-i18n-title="support.button" data-i18n-aria="support.button" aria-label="Support">
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 17.2 8.6 15.9C4.4 12.1 1.7 9.6 1.7 6.6A3.8 3.8 0 0 1 5.6 2.7c1.3 0 2.5.6 3.3 1.6L10 5.8l1.1-1.5a4.2 4.2 0 0 1 3.3-1.6 3.8 3.8 0 0 1 3.9 3.9c0 3-2.7 5.5-6.9 9.3L10 17.2z"/></svg>
           <span data-i18n="support.button">Support</span>
@@ -113,6 +207,7 @@
               <h2 data-i18n="toolbar.settings">Settings</h2>
               <button type="button" id="settings-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
             </div>
+            <button type="button" role="menuitem" id="settings-home" data-i18n="land.home">Home</button>
             <button type="button" role="menuitem" id="settings-account" data-i18n="toolbar.account">Account</button>
             <button type="button" role="menuitem" id="settings-support" data-i18n="support.button">Support</button>
             <div class="settings-sep" role="separator"></div>

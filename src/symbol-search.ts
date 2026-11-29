@@ -532,6 +532,7 @@ export function initSymbolSearch(opts: {
   });
 
   document.addEventListener('keydown', (ev) => {
+    if (document.documentElement.classList.contains('show-intro')) return;
     if (ev.key === 'Escape' && open) {
       ev.preventDefault();
       close();

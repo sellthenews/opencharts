@@ -148,7 +148,7 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
       const hist: PlotPoint[] = data.map((c) => ({
         time: c.time as UTCTimestamp,
         value: c.volume,
-        color: c.close >= c.open ? 'rgba(38, 166, 154, 0.45)' : 'rgba(239, 83, 80, 0.45)',
+        color: c.close >= c.open ? 'rgba(38, 166, 154, 0.62)' : 'rgba(239, 83, 80, 0.62)',
       }));
       const period = p.period ?? 20;
       if ((p.ma ?? 'on') === 'on' && period >= 1) return [hist, asLine(smaVolume(data, period))];

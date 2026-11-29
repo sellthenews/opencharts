@@ -68,6 +68,7 @@ import { loadAllSymbols } from './sources/catalog';
 import type { SymbolInfo } from './sources/catalog';
 import type { Tool } from './drawings-types';
 import { initLang, localeOf, onLangChange, t } from './i18n';
+import { initIntro } from './intro';
 import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
@@ -132,6 +133,7 @@ function setTheme(name: ThemeName): void {
 
 
 initLang();
+initIntro();
 registerPwa();
 
 const appEl = document.querySelector<HTMLDivElement>('#app')!;
@@ -1592,11 +1594,16 @@ function readPreDex(): { sourceId?: string; pairId?: string } | null {
   }
 }
 
-function setDexMode(on: boolean, restore = true): void {
+function setDexMode(on: boolean, restore = true, reveal = false): void {
   document.documentElement.dataset.mode = on ? 'dex' : 'charts';
   localStorage.setItem(DEX_MODE_KEY, on ? 'dex' : 'charts');
   dexBtn?.setAttribute('aria-pressed', on ? 'true' : 'false');
   if (dexPanelEl) dexPanelEl.hidden = !on;
+  const sideTitle = document.querySelector<HTMLElement>('#sidebar-head h2');
+  if (sideTitle) {
+    sideTitle.dataset.i18n = on ? 'dex.mode' : 'toolbar.panel';
+    sideTitle.textContent = t(on ? 'dex.mode' : 'toolbar.panel');
+  }
   if (on) {
     if (!isDexLedgerPair(sourceId, pairId)) {
       localStorage.setItem(PRE_DEX_KEY, JSON.stringify({ sourceId, pairId }));
@@ -1606,10 +1613,12 @@ function setDexMode(on: boolean, restore = true): void {
       if (ref) applySelection('dex', ref.id, true);
     }
     if (!isPhoneLayout() && !sidebarIsOn()) setSidebar(true);
+    else if (reveal && isPhoneLayout() && !sidebarIsOn()) setSidebar(true);
   } else if (restore) {
     const prev = readPreDex();
     localStorage.removeItem(PRE_DEX_KEY);
     if (prev?.sourceId && prev.pairId && getSource(prev.sourceId)) applySelection(prev.sourceId, prev.pairId, true);
+    if (isPhoneLayout() && sidebarIsOn()) setSidebar(false);
   }
   dexPanel?.setPair(sourceId, pairId);
   dexPanel?.setVisible(on);
@@ -1629,7 +1638,7 @@ if (dexPanelEl) {
     setDexMode(false, false);
   };
 }
-dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.dataset.mode !== 'dex'));
+dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.dataset.mode !== 'dex', true, true));
 {
   const wanted = new URLSearchParams(location.search).get('dex');
   if (wanted === 'xrpl' || wanted === 'xahau') {
@@ -1639,7 +1648,7 @@ dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.data
       const ref = defaultPairFor(wanted);
       if (ref) applySelection('dex', ref.id, true);
     }
-    setDexMode(true);
+    setDexMode(true, true, true);
   } else if (localStorage.getItem(DEX_MODE_KEY) === 'dex') setDexMode(true);
 }
 live.start();
@@ -1719,6 +1728,7 @@ document.addEventListener('keydown', (ev) => {
 PHONE_MQ.addEventListener('change', () => syncPhoneLayout());
 PORTRAIT_MQ.addEventListener('change', () => syncPhoneLayout());
 window.addEventListener('resize', () => resizeCharts());
+window.addEventListener('opencharts-resize', () => resizeCharts());
 
 chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
   rememberChartView();

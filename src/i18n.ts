@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { LANDING } from './i18n-landing';
 import { MESSAGES } from './i18n-messages';
 
 export const LANG_KEY = 'opencharts:lang';
@@ -86,7 +87,8 @@ export function isRtl(lang: LangId = current): boolean {
 
 export function t(key: string, vars?: Record<string, string | number>): string {
   const table = MESSAGES[current] ?? MESSAGES.en;
-  let text = table[key] ?? MESSAGES.en[key] ?? key;
+  const landing = LANDING[current] ?? LANDING.en;
+  let text = table[key] ?? landing?.[key] ?? MESSAGES.en[key] ?? LANDING.en[key] ?? key;
   if (vars) {
     for (const [name, value] of Object.entries(vars)) text = text.replaceAll(`{${name}}`, String(value));
   }
