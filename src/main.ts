@@ -69,6 +69,7 @@ import type { SymbolInfo } from './sources/catalog';
 import type { Tool } from './drawings-types';
 import { initLang, localeOf, onLangChange, t } from './i18n';
 import { initIntro } from './intro';
+import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
@@ -134,6 +135,7 @@ function setTheme(name: ThemeName): void {
 
 initLang();
 initIntro();
+initVisits();
 registerPwa();
 
 const appEl = document.querySelector<HTMLDivElement>('#app')!;
@@ -176,7 +178,10 @@ if (savedLayout) {
   sourceId = savedLayout.sourceId;
   pairId = savedLayout.pairId;
   intervalId = savedLayout.intervalId;
-  theme = savedLayout.theme;
+  // opencharts:theme is the choice the user just made. The layout copy is only a fallback.
+  let explicit = '';
+  try { explicit = localStorage.getItem(THEME_KEY) ?? ''; } catch { /* ignore */ }
+  if (!isThemeName(explicit)) theme = savedLayout.theme;
   if (savedLayout.paneCount === 2 || savedLayout.paneCount === 4) paneCount = savedLayout.paneCount;
   if (savedLayout.extras?.length) {
     extras = defaultExtras.map((e, i) => ({ ...e, ...(savedLayout.extras?.[i] ?? {}) }));
@@ -535,17 +540,8 @@ function applyRemoteChange(keys: string[], first: boolean): void {
     drawings.setContext(sourceId, pairId);
     resetHistory();
   }
-  if (keys.includes(THEME_KEY) || keys.includes('opencharts:layout')) {
-    let next = loadTheme();
-    try {
-      const raw = localStorage.getItem('opencharts:layout');
-      if (raw) {
-        const parsed = JSON.parse(raw) as { theme?: string };
-        if (isThemeName(parsed.theme) && !keys.includes(THEME_KEY)) next = parsed.theme;
-      }
-    } catch {
-      /* ignore */
-    }
+  if (keys.includes(THEME_KEY)) {
+    const next = loadTheme();
     if (next !== theme) setTheme(next);
     else syncThemeButtons();
   }

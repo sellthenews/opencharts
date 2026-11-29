@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { getStocksProxyUrl } from './config';
 import { escapeHtml } from './html';
 import { fetchJson } from './sources/http';
 
@@ -24,6 +25,18 @@ async function lastOf(url: string, read: (data: unknown) => number): Promise<num
 }
 
 export async function fetchXrpQuotes(): Promise<VenueQuote[]> {
+  const base = getStocksProxyUrl();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/quotes/xrp`, { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const body = (await res.json()) as { quotes?: VenueQuote[] };
+        if (Array.isArray(body.quotes) && body.quotes.length) return body.quotes;
+      }
+    } catch {
+      /* the browser calls the exchanges itself when the Worker route is missing */
+    }
+  }
   const [kraken, binance, coinbase, bitstamp] = await Promise.all([
     lastOf('https://api.kraken.com/0/public/Ticker?pair=XRPUSD', (data) => {
       const result = (data as { result?: Record<string, { c?: string[] }> }).result ?? {};
