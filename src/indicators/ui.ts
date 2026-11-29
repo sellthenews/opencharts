@@ -35,6 +35,8 @@ const FIELD_KEY: Record<string, string> = {
   Fibonacci: 'ind.field.fibonacci',
   Fast: 'ind.field.fast',
   Slow: 'ind.field.slow',
+  Overbought: 'ind.field.overbought',
+  Oversold: 'ind.field.oversold',
   Signal: 'ind.field.signal',
   'Bands (±σ)': 'ind.field.bands',
   'Session high/low': 'ind.field.highs',
@@ -162,6 +164,19 @@ function byName(a: IndEntry, b: IndEntry): number {
   return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.short.localeCompare(b.short);
 }
 
+function searchRank(entry: IndEntry, query: string): number {
+  const q = query.trim().toLowerCase();
+  const short = entry.short.toLowerCase();
+  const name = entry.name.toLowerCase();
+  if (short === q || name === q) return entry.presetId ? 1 : 0;
+  if (short.startsWith(q) || name.startsWith(q)) return entry.presetId ? 3 : 2;
+  return entry.presetId ? 5 : 4;
+}
+
+function bySearch(query: string): (a: IndEntry, b: IndEntry) => number {
+  return (a, b) => searchRank(a, query) - searchRank(b, query) || byName(a, b);
+}
+
 function rowHtml(entry: IndEntry, index: number, query: string, favs: Set<string>): string {
   const on = !entry.presetId && favs.has(entry.kind);
   const active = index === indActive ? ' is-active' : '';
@@ -224,7 +239,7 @@ export function renderIndicatorCatalog(catalogEl: HTMLElement, query: string, fa
     return;
   }
 
-  indVisible = all.filter(inTab).sort(byName);
+  indVisible = all.filter(inTab).sort(q ? bySearch(q) : byName);
   if (indActive >= indVisible.length) indActive = 0;
   if (!indVisible.length) {
     catalogEl.innerHTML = `<p class="sym-empty">${escapeHtml(t('ind.noResults'))}</p>`;

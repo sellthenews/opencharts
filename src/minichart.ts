@@ -7,7 +7,7 @@ import { CandlestickSeries, createChart } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import { INTERVALS, getSource } from './sources';
 import type { Candle, IntervalId, PairId } from './sources';
-import { candleSeriesOptions, interactionOptions, themeChartOptions } from './chart-options';
+import { candleSeriesOptions, interactionOptions, themeChartOptions, themeChartPaint } from './chart-options';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
 import { IndicatorHost } from './indicators/host';
 import { IndicatorHud } from './indicators/ui';
@@ -127,7 +127,7 @@ export class MiniChart {
   }
 
   setTheme(_light?: boolean): void {
-    this.chart.applyOptions(themeChartOptions());
+    this.chart.applyOptions(themeChartPaint());
     this.series.applyOptions(candleSeriesOptions());
   }
 

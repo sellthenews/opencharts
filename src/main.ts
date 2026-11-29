@@ -10,7 +10,7 @@ import {
   createChart,
 } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweight-charts';
-import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions } from './chart-options';
+import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions, themeChartPaint } from './chart-options';
 import { THEME_KEY, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
 import {
   buildChartView,
@@ -121,7 +121,7 @@ function applyTheme(name: ThemeName): void {
 }
 
 function applyThemeToCharts(): void {
-  chart.applyOptions(themeChartOptions());
+  chart.applyOptions(themeChartPaint());
   applyPriceSeriesTheme(series, chartType);
   applyCursorAppearance();
   miniCharts.forEach((m) => m?.setTheme());

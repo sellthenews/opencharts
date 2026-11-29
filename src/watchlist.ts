@@ -749,12 +749,17 @@ export class WatchlistPanel {
     if (!root) return;
     const items = allListItems(list);
     const selected = `${this.highlightSource}\u001f${this.highlightPair}`;
+    const rows = items.map((item) => {
+      const label = formatPairLabel(item.sourceId, item.pairId).replace('/', '');
+      return { id: `${item.sourceId}\u001f${item.pairId}`, label, aria: formatPairLabel(item.sourceId, item.pairId) };
+    });
+    if (this.highlightSource && this.highlightPair && !rows.some((row) => row.id === selected)) {
+      const label = formatPairLabel(this.highlightSource, this.highlightPair);
+      rows.unshift({ id: selected, label: label.replace('/', ''), aria: label });
+    }
     paintPhoneWheel(
       root,
-      items.map((item) => {
-        const label = formatPairLabel(item.sourceId, item.pairId).replace('/', '');
-        return { id: `${item.sourceId}\u001f${item.pairId}`, label, aria: formatPairLabel(item.sourceId, item.pairId) };
-      }),
+      rows,
       selected,
       (id) => {
         const split = id.indexOf('\u001f');

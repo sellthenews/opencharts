@@ -96,6 +96,22 @@ export function themeChartOptions(_theme?: boolean): DeepPartial<ChartOptions> {
   };
 }
 
+/** Colors only. Does not reset zoom, bar spacing, or the visible range. */
+export function themeChartPaint(): DeepPartial<ChartOptions> {
+  const full = themeChartOptions();
+  return {
+    layout: full.layout,
+    grid: full.grid,
+    rightPriceScale: full.rightPriceScale,
+    crosshair: full.crosshair,
+    timeScale: {
+      borderColor: full.timeScale?.borderColor,
+      borderVisible: false,
+      ticksVisible: false,
+    },
+  };
+}
+
 export function isApplePlatform(): boolean {
   if (typeof navigator === 'undefined') return false;
   return /Mac|iPhone|iPad|iPod/.test(navigator.platform) || /Mac OS|iPhone|iPad/.test(navigator.userAgent);
