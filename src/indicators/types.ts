@@ -95,7 +95,10 @@ export type IndicatorKind =
   | 'autoTrend'
   | 'maOf'
   | 'cvd'
-  | 'footprint';
+  | 'footprint'
+  | 'chop'
+  | 'ribbon'
+  | 'cumVol';
 
 export type IndicatorGroupId = 'trend' | 'momentum' | 'volatility' | 'volume';
 
@@ -251,7 +254,7 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   },
   { kind: 'aroon', name: 'Aroon', short: 'Aroon', aliases: ['aroon'], group: 'trend', defaults: { period: 25 }, fields: [periodField()], pane: 'osc' },
   { kind: 'adx', name: 'ADX/DMI', short: 'ADX', aliases: ['dmi', 'adx'], group: 'trend', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
-  { kind: 'rsi', name: 'RSI', short: 'RSI', aliases: ['rsi'], group: 'momentum', defaults: { period: 14, divergences: 'off', tf: 'chart' }, fields: [periodField(), DIV_FIELD, TF_FIELD], pane: 'osc' },
+  { kind: 'rsi', name: 'RSI', short: 'RSI', aliases: ['rsi'], group: 'momentum', defaults: { period: 14, fast: 70, slow: 30, divergences: 'off', tf: 'chart' }, fields: [periodField(), { key: 'fast', label: 'Overbought', min: 50, max: 95, step: 1 }, { key: 'slow', label: 'Oversold', min: 5, max: 50, step: 1 }, DIV_FIELD, TF_FIELD], pane: 'osc' },
   {
     kind: 'macd',
     name: 'MACD',
@@ -394,7 +397,74 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   },
   { kind: 'cvd', name: 'CVD (experimental, approximate from OHLCV)', short: 'CVD', aliases: ['cvd', 'cumulative volume delta', 'delta', 'experimental'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
   { kind: 'footprint', name: 'Footprint (experimental, approximate from OHLCV)', short: 'Footprint', aliases: ['footprint', 'cluster', 'experimental'], group: 'volume', defaults: { rows: 8 }, fields: [{ key: 'rows', label: 'Rows', min: 4, max: 24, step: 1 }], pane: 'price' },
+  { kind: 'chop', name: 'Choppiness Index', short: 'CHOP', aliases: ['chop', 'choppiness', 'ci'], group: 'momentum', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
+  { kind: 'ribbon', name: 'MA Ribbon', short: 'Ribbon', aliases: ['ribbon', 'ema ribbon', 'ma ribbon'], group: 'trend', defaults: {}, fields: [], pane: 'price' },
+  { kind: 'cumVol', name: 'Cumulative Volume', short: 'Cum Vol', aliases: ['cumulative volume', 'cum vol', 'cumvol'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
 ];
+
+/** Named setups. Adding one here is enough for it to show up in search. */
+export interface IndicatorPreset {
+  id: string;
+  kind: IndicatorKind;
+  name: string;
+  short: string;
+  group: IndicatorGroupId;
+  params: IndicatorParams;
+  color: string;
+  /** Shown in search. Keep the source honest when the setup is someone else's. */
+  aliases?: string[];
+}
+
+export const INDICATOR_PRESETS: IndicatorPreset[] = [
+  { id: 'sma-50', kind: 'sma', name: 'SMA 50', short: 'SMA 50', group: 'trend', params: { period: 50 }, color: '#26a69a' },
+  { id: 'sma-100', kind: 'sma', name: 'SMA 100', short: 'SMA 100', group: 'trend', params: { period: 100 }, color: '#42a5f5' },
+  { id: 'sma-200', kind: 'sma', name: 'SMA 200', short: 'SMA 200', group: 'trend', params: { period: 200 }, color: '#ef5350' },
+  { id: 'ema-9', kind: 'ema', name: 'EMA 9', short: 'EMA 9', group: 'trend', params: { period: 9 }, color: '#26c6da' },
+  { id: 'ema-21', kind: 'ema', name: 'EMA 21', short: 'EMA 21', group: 'trend', params: { period: 21 }, color: '#7e57c2' },
+  { id: 'ema-50', kind: 'ema', name: 'EMA 50', short: 'EMA 50', group: 'trend', params: { period: 50 }, color: '#7e57c2' },
+  { id: 'ema-200', kind: 'ema', name: 'EMA 200', short: 'EMA 200', group: 'trend', params: { period: 200 }, color: '#ffa726' },
+  {
+    id: 'crypto321-rsi',
+    kind: 'rsi',
+    name: '321 Crypto RSI',
+    short: '321 RSI',
+    group: 'momentum',
+    params: { period: 14, divergences: 'on' },
+    color: '#ab47bc',
+    aliases: ['321', '321 crypto', '321crypto'],
+  },
+];
+
+export const STANDARD_COLOR: Partial<Record<IndicatorKind, string>> = {
+  sma: '#f5d76e',
+  ema: '#42a5f5',
+  wma: '#66bb6a',
+  vwap: '#ff7043',
+  bb: '#787b86',
+  ichimoku: '#26a69a',
+  supertrend: '#26a69a',
+  rsi: '#ab47bc',
+  stoch: '#26a69a',
+  atr: '#ffa726',
+  adx: '#9c27b0',
+  macd: '#26c6da',
+  stochRsi: '#7e57c2',
+  cci: '#29b6f6',
+  sar: '#26a69a',
+  keltner: '#26c6da',
+  donchian: '#8d6e63',
+  obv: '#5c6bc0',
+  mfi: '#26a69a',
+  willr: '#ec407a',
+  roc: '#7e57c2',
+  momentum: '#42a5f5',
+  cmf: '#26a69a',
+  aroon: '#26a69a',
+  volume: '#26a69a',
+  chop: '#ffca28',
+  ribbon: '#42a5f5',
+  cumVol: '#26a69a',
+};
 
 export const CATALOG_BY_KIND: Record<IndicatorKind, IndicatorMeta> = Object.fromEntries(
   INDICATOR_CATALOG.map((m) => [m.kind, m]),
@@ -425,7 +495,12 @@ export function formatIndicatorLabel(item: IndicatorInstance): string {
     case 'rsi':
     case 'atr':
     case 'adx':
+    case 'chop':
       return `${meta.short} ${fmtNum(p.period, 0)}${tf}`;
+    case 'ribbon':
+      return 'MA Ribbon 8 13 21 34 55';
+    case 'cumVol':
+      return 'Cum Vol';
     case 'bb':
       return `Bollinger ${fmtNum(p.period, 20)} ${fmtNum(p.std, 2)}`;
     case 'stoch':
