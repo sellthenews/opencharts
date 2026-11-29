@@ -5,6 +5,7 @@ import '../storage';
 import { fetchJson } from './http';
 import type { DataSource } from './types';
 import { PAIR_LABELS } from './types';
+import { TREASURY_PAIRS } from './treasury';
 import { YAHOO_STOCKS } from './yahoo';
 import { CALC_PAIRS } from './calc';
 import { defaultPairsForNetwork, lookupDexPair } from './dex';
@@ -364,6 +365,12 @@ async function fetchBitstamp(): Promise<SymbolInfo[]> {
   return bitstampFallback();
 }
 
+function fetchTreasury(): Promise<SymbolInfo[]> {
+  return Promise.resolve(
+    TREASURY_PAIRS.map((p) => makeInfo('treasury', p.id, p.id, p.id, 'USD', undefined, 'stock', p.label, p.label)),
+  );
+}
+
 function fetchYahoo(): Promise<SymbolInfo[]> {
   return Promise.resolve(
     YAHOO_STOCKS.map((s) => makeInfo('yahoo', s.id, s.id, s.id, 'USD', undefined, 'stock', s.name, s.label ?? s.id)),
@@ -391,6 +398,7 @@ const FETCHERS: Record<string, () => Promise<SymbolInfo[]>> = {
   coinbase: fetchCoinbase,
   bitstamp: fetchBitstamp,
   yahoo: fetchYahoo,
+  treasury: fetchTreasury,
   dex: fetchDex,
   calc: fetchCalc,
 };
