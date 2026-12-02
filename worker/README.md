@@ -112,9 +112,14 @@ use the proxy when a direct official request fails.
 
 When D1 (`DB`) and KV (`ACCOUNTS`) bindings are configured, this same Worker
 also serves `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`,
-`GET /auth/me`, GitHub/Google OAuth (`/auth/github`, `/auth/google` and their
-callbacks), `GET /sync` and `PUT /sync`. Without those bindings the routes
-return 503 and the site keeps using localStorage only.
+`GET /auth/me`, GitHub/Google OAuth (`/auth/github`, `/auth/google`, their
+`/callback` routes, and `POST /auth/exchange`), and `GET`/`PUT /sync`. The GitHub
+callback URL registered on the OAuth app must be exactly
+`https://opencharts-proxy.opencharts.workers.dev/auth/github/callback`.
+`GITHUB_CLIENT_SECRET` is a Worker secret (`wrangler secret put`); `GITHUB_CLIENT_ID`
+is a `[vars]` value. After a change here, deploy the Worker or the live site still
+talks to the previous script.
+Without those bindings the routes return 503 and the site keeps using localStorage only.
 
 Do not put OAuth client secrets or `SESSION_SECRET` in this file or in
 `wrangler.toml`. The operator steps (OAuth app registration, D1, KV, secrets

@@ -884,3 +884,68 @@ test('stock-live intraday caches 1m for 60s, aggregates 45m from 15m, and reads 
   const bad = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=2m&prepost=0'), runtime, {} as Env);
   assert.equal(bad.status, 400);
 });
+
+test('GitHub sign-in returns a one-time code and still works when the email list is not an array', async () => {
+  resetRateLimit();
+  const env = testEnv();
+  env.APP_ORIGIN = 'https://swapwick.com/';
+  env.GITHUB_CLIENT_ID = 'Iv1.test-client';
+  env.GITHUB_CLIENT_SECRET = 'github-secret-not-real';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://github.com/login/oauth/access_token')) {
+      return new Response(JSON.stringify({ access_token: 'gho_test_token' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url === 'https://api.github.com/user/emails') {
+      return new Response(JSON.stringify({ message: 'no email list' }), { status: 403 });
+    }
+    if (url === 'https://api.github.com/user') {
+      return new Response(JSON.stringify({ id: 42, login: 'ada', name: 'Ada Lovelace', email: null }), { status: 200 });
+    }
+    return original(input as RequestInfo);
+  };
+  try {
+    const start = await handleRequest(authReq('/auth/github', { origin: 'https://swapwick.com' }), {}, env);
+    assert.equal(start.status, 302);
+    const authorize = new URL(start.headers.get('Location') ?? '');
+    assert.equal(authorize.origin, 'https://github.com');
+    assert.equal(authorize.searchParams.get('redirect_uri'), 'https://opencharts-proxy.workers.dev/auth/github/callback');
+    assert.equal(authorize.searchParams.get('client_id'), 'Iv1.test-client');
+    assert.equal(start.headers.get('Location')?.includes('github-secret-not-real'), false);
+    const state = authorize.searchParams.get('state') ?? '';
+    const back = await handleRequest(authReq(`/auth/github/callback?code=abc&state=${state}`), {}, env);
+    assert.equal(back.status, 302);
+    const returned = new URL(back.headers.get('Location') ?? '');
+    assert.equal(returned.origin + returned.pathname, 'https://swapwick.com/');
+    const hash = new URLSearchParams(returned.hash.replace(/^#/, ''));
+    assert.equal(hash.get('account'), 'code');
+    const code = hash.get('c') ?? '';
+    assert.match(code, /^[0-9a-f]{32,}$/);
+    assert.equal(returned.hash.includes('gho_test_token'), false);
+    const cookie = back.headers.get('Set-Cookie') ?? '';
+    assert.match(cookie, /HttpOnly/);
+    assert.equal(cookie.includes(code), false);
+
+    const exchange = await handleRequest(
+      authReq('/auth/exchange', { method: 'POST', origin: 'https://swapwick.com', body: JSON.stringify({ code }) }),
+      {},
+      env,
+    );
+    assert.equal(exchange.status, 200);
+    const body = (await exchange.json()) as { user?: { displayName?: string }; token?: string };
+    assert.equal(body.user?.displayName, 'Ada Lovelace');
+    assert.match(body.token ?? '', /^[0-9a-f]{32,}$/);
+    assert.match(exchange.headers.get('Set-Cookie') ?? '', /Partitioned/);
+    const again = await handleRequest(
+      authReq('/auth/exchange', { method: 'POST', origin: 'https://swapwick.com', body: JSON.stringify({ code }) }),
+      {},
+      env,
+    );
+    assert.equal(again.status, 400);
+    const me = await handleRequest(authReq('/auth/me', { origin: 'https://swapwick.com', headers: { Authorization: `Bearer ${body.token}` } }), {}, env);
+    assert.equal(me.status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

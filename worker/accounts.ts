@@ -105,24 +105,32 @@ function isHttps(request: Request): boolean {
   return origin.startsWith('https:');
 }
 
-export function buildSessionCookie(token: string, request: Request, maxAge = SESSION_TTL_S): string {
+export function buildSessionCookie(token: string, request: Request, maxAge = SESSION_TTL_S, partitioned = false): string {
   const parts = [`${SESSION_COOKIE}=${token}`, 'Path=/', 'HttpOnly', `Max-Age=${maxAge}`];
   if (isHttps(request)) {
     parts.push('Secure', 'SameSite=None');
+    // The chart is on another site than this Worker. A partitioned cookie is
+    // stored for that site and is still sent when third-party cookies are blocked.
+    if (partitioned) parts.push('Partitioned');
   } else {
     parts.push('SameSite=Lax');
   }
   return parts.join('; ');
 }
 
-export function clearSessionCookie(request: Request): string {
+export function clearSessionCookie(request: Request, partitioned = false): string {
   const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'Max-Age=0'];
-  if (isHttps(request)) parts.push('Secure', 'SameSite=None');
-  else parts.push('SameSite=Lax');
+  if (isHttps(request)) {
+    parts.push('Secure', 'SameSite=None');
+    if (partitioned) parts.push('Partitioned');
+  } else parts.push('SameSite=Lax');
   return parts.join('; ');
 }
 
 export function readSessionToken(request: Request): string | null {
+  const auth = request.headers.get('Authorization') ?? '';
+  const bearer = /^Bearer\s+([0-9a-f]{32,128})$/i.exec(auth.trim());
+  if (bearer?.[1]) return bearer[1];
   const header = request.headers.get('Cookie');
   if (!header) return null;
   for (const part of header.split(';')) {
@@ -220,6 +228,7 @@ export async function tryHandleAccounts(request: Request, env: Env | undefined, 
   if (path === '/auth/google' && request.method === 'GET') return oauthStart(request, env, helpers, 'google');
   if (path === '/auth/github/callback' && request.method === 'GET') return oauthCallback(request, env, helpers, 'github');
   if (path === '/auth/google/callback' && request.method === 'GET') return oauthCallback(request, env, helpers, 'google');
+  if (path === '/auth/exchange' && request.method === 'POST') return exchangeLoginCode(request, env, helpers);
   if (path === '/sync' && request.method === 'GET') return getSync(request, env, helpers);
   if (path === '/sync' && request.method === 'PUT') return putSync(request, env, helpers);
 
@@ -265,7 +274,7 @@ async function register(request: Request, env: Env & { DB: D1Database; ACCOUNTS:
   }
   const token = await createSession(env, row.id);
   return jsonOk(helpers, { user: publicUser(row) }, 201, (headers) => {
-    headers.append('Set-Cookie', buildSessionCookie(token, request));
+    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
   });
 }
 
@@ -285,7 +294,7 @@ async function login(request: Request, env: Env & { DB: D1Database; ACCOUNTS: KV
   }
   const token = await createSession(env, row.id);
   return jsonOk(helpers, { user: publicUser(row) }, 200, (headers) => {
-    headers.append('Set-Cookie', buildSessionCookie(token, request));
+    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
   });
 }
 
@@ -293,7 +302,8 @@ async function logout(request: Request, env: Env & { ACCOUNTS: KVNamespace }, he
   const token = readSessionToken(request);
   if (token) await env.ACCOUNTS.delete(`sess:${token}`);
   return jsonOk(helpers, { ok: true }, 200, (headers) => {
-    headers.append('Set-Cookie', clearSessionCookie(request));
+    headers.append('Set-Cookie', clearSessionCookie(request, false));
+    headers.append('Set-Cookie', clearSessionCookie(request, true));
   });
 }
 
@@ -364,7 +374,7 @@ async function oauthStart(request: Request, env: Env & { ACCOUNTS: KVNamespace }
   const state = randomToken(16);
   const appReturn = appOrigin(env, request);
   await env.ACCOUNTS.put(`oauth:${state}`, JSON.stringify({ provider, appReturn }), { expirationTtl: 600 });
-  const callback = new URL(`/auth/${provider}/callback`, request.url).toString();
+  const callback = oauthCallbackUrl(request, provider);
   const auth = provider === 'github'
     ? new URL('https://github.com/login/oauth/authorize')
     : new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -426,10 +436,38 @@ async function oauthCallback(request: Request, env: Env & { DB: D1Database; ACCO
       await insertUser(env.DB, row);
     }
     const token = await createSession(env, row.id);
-    return redirectApp(helpers, dest, 'ok', buildSessionCookie(token, request));
+    const loginCode = randomToken(24);
+    await env.ACCOUNTS.put(`login:${loginCode}`, token, { expirationTtl: 120 });
+    // The cookie on this redirect is for the Worker host. The chart lives on
+    // another site, so the page also exchanges the one-time code for a session.
+    return redirectApp(helpers, dest, 'code', buildSessionCookie(token, request), loginCode);
   } catch {
     return redirectApp(helpers, dest, 'oauth_failed');
   }
+}
+
+async function exchangeLoginCode(request: Request, env: Env & { DB: D1Database; ACCOUNTS: KVNamespace }, helpers: AccountHelpers): Promise<Response> {
+  const body = await parseJson(request);
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (!/^[0-9a-f]{32,128}$/i.test(code)) return helpers.jsonError(400, 'Invalid sign-in code', helpers.origin);
+  const token = await env.ACCOUNTS.get(`login:${code}`);
+  await env.ACCOUNTS.delete(`login:${code}`);
+  if (!token || !/^[0-9a-f]{32,128}$/i.test(token)) return helpers.jsonError(400, 'Sign-in code expired', helpers.origin);
+  const session = await readSession(env, new Request(request.url, { headers: { Authorization: `Bearer ${token}` } }));
+  if (!session) return helpers.jsonError(400, 'Sign-in code expired', helpers.origin);
+  const row = await getUserBy(env.DB, 'id', session.userId);
+  if (!row) return helpers.jsonError(400, 'Sign-in code expired', helpers.origin);
+  return jsonOk(helpers, { user: publicUser(row), token }, 200, (headers) => {
+    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
+  });
+}
+
+export function oauthCallbackUrl(request: Request, provider: 'github' | 'google'): string {
+  const url = new URL(request.url);
+  url.pathname = `/auth/${provider}/callback`;
+  url.search = '';
+  url.hash = '';
+  return url.toString();
 }
 
 function appOrigin(env: Env, request: Request): string {
@@ -441,43 +479,49 @@ function appOrigin(env: Env, request: Request): string {
   return 'https://swapwick.com/';
 }
 
-function redirectApp(helpers: AccountHelpers, dest: string, status: string, cookie?: string): Response {
+function redirectApp(helpers: AccountHelpers, dest: string, status: string, cookie?: string, loginCode?: string): Response {
   const target = new URL(dest);
-  target.hash = status === 'ok' ? 'account=ok' : `account=${status}`;
+  target.hash = status === 'code' && loginCode ? `account=code&c=${loginCode}` : status === 'ok' ? 'account=ok' : `account=${status}`;
   const headers = new Headers({ Location: target.toString(), 'Cache-Control': 'no-store' });
   helpers.applyCors(headers, helpers.origin);
   if (cookie) headers.append('Set-Cookie', cookie);
   return new Response(null, { status: 302, headers });
 }
 
+async function githubEmail(headers: Record<string, string>): Promise<string | null> {
+  try {
+    const emailsRes = await fetch('https://api.github.com/user/emails', { headers });
+    if (!emailsRes.ok) return null;
+    const emails = (await emailsRes.json()) as unknown;
+    if (!Array.isArray(emails)) return null;
+    const rows = emails as { email?: string; primary?: boolean; verified?: boolean }[];
+    return rows.find((e) => e.primary && e.verified)?.email ?? rows.find((e) => e.verified)?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchOAuthProfile(request: Request, env: Env, provider: 'github' | 'google', code: string): Promise<{ id: string; email: string | null; name: string | null }> {
-  const callback = new URL(`/auth/${provider}/callback`, request.url).toString();
+  const callback = oauthCallbackUrl(request, provider);
   if (provider === 'github') {
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client_id: env.GITHUB_CLIENT_ID,
-        client_secret: env.GITHUB_CLIENT_SECRET,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Swapwick' },
+      body: new URLSearchParams({
+        client_id: env.GITHUB_CLIENT_ID ?? '',
+        client_secret: env.GITHUB_CLIENT_SECRET ?? '',
         code,
         redirect_uri: callback,
       }),
     });
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) throw new Error('No GitHub token');
-    const userRes = await fetch('https://api.github.com/user', {
-      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tokenJson.access_token}`, 'User-Agent': 'Swapwick' },
-    });
+    const ghHeaders = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tokenJson.access_token}`, 'User-Agent': 'Swapwick' };
+    const userRes = await fetch('https://api.github.com/user', { headers: ghHeaders });
     const user = (await userRes.json()) as { id?: number; login?: string; name?: string; email?: string };
-    let email = user.email ?? null;
-    if (!email) {
-      const emailsRes = await fetch('https://api.github.com/user/emails', {
-        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tokenJson.access_token}`, 'User-Agent': 'Swapwick' },
-      });
-      const emails = (await emailsRes.json()) as { email?: string; primary?: boolean; verified?: boolean }[];
-      email = emails.find((e) => e.primary && e.verified)?.email ?? emails.find((e) => e.verified)?.email ?? null;
-    }
-    return { id: String(user.id ?? ''), email: email ? normalizeEmail(email) : null, name: user.name || user.login || null };
+    let email = typeof user.email === 'string' ? user.email : null;
+    if (!email) email = await githubEmail(ghHeaders);
+    return { id: user.id ? String(user.id) : '', email: email ? normalizeEmail(email) : null, name: user.name || user.login || null };
   }
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
