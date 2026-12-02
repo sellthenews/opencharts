@@ -423,16 +423,6 @@ export const INDICATOR_PRESETS: IndicatorPreset[] = [
   { id: 'ema-21', kind: 'ema', name: 'EMA 21', short: 'EMA 21', group: 'trend', params: { period: 21 }, color: '#7e57c2' },
   { id: 'ema-50', kind: 'ema', name: 'EMA 50', short: 'EMA 50', group: 'trend', params: { period: 50 }, color: '#7e57c2' },
   { id: 'ema-200', kind: 'ema', name: 'EMA 200', short: 'EMA 200', group: 'trend', params: { period: 200 }, color: '#ffa726' },
-  {
-    id: 'crypto321-rsi',
-    kind: 'rsi',
-    name: '321 Crypto RSI',
-    short: '321 RSI',
-    group: 'momentum',
-    params: { period: 14, divergences: 'on' },
-    color: '#ab47bc',
-    aliases: ['321', '321 crypto', '321crypto'],
-  },
 ];
 
 export const STANDARD_COLOR: Partial<Record<IndicatorKind, string>> = {

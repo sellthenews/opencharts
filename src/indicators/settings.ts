@@ -66,9 +66,16 @@ export function createInstance(kind: IndicatorKind, params?: IndicatorParams, vi
   return { id: newIndicatorId(), kind, visible, params: clampParams(kind, params ?? {}) };
 }
 
+const REMOVED_INDICATOR_IDS = new Set(['crypto321-rsi', '321-crypto', '321crypto', '321 rsi', '321 crypto rsi']);
+
+function removedIndicatorRef(value: unknown): boolean {
+  return typeof value === 'string' && REMOVED_INDICATOR_IDS.has(value.trim().toLowerCase());
+}
+
 function normalizeInstance(raw: unknown): IndicatorInstance | null {
   if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Partial<IndicatorInstance>;
+  const r = raw as Partial<IndicatorInstance> & { preset?: unknown; presetId?: unknown; name?: unknown; short?: unknown; label?: unknown };
+  if ([r.kind, r.preset, r.presetId, r.name, r.short, r.label].some(removedIndicatorRef)) return null;
   if (!r.kind || !(r.kind in CATALOG_BY_KIND)) return null;
   const kind = r.kind;
   const id = typeof r.id === 'string' && r.id ? r.id : newIndicatorId();
