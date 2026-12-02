@@ -1,0 +1,4597 @@
+{
+  "updated": "2026-12-02",
+  "symbols": [
+    {
+      "symbol": "A",
+      "name": "Agilent Technologies",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ABBV",
+      "name": "AbbVie",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ABNB",
+      "name": "Airbnb",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ABT",
+      "name": "Abbott Laboratories",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ACGL",
+      "name": "Arch Capital Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ACN",
+      "name": "Accenture",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ADBE",
+      "name": "Adobe Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ADI",
+      "name": "Analog Devices",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ADM",
+      "name": "Archer Daniels Midland",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ADP",
+      "name": "Automatic Data Processing",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ADSK",
+      "name": "Autodesk",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AEE",
+      "name": "Ameren",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AEP",
+      "name": "American Electric Power",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AES",
+      "name": "AES Corporation",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AFL",
+      "name": "Aflac",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AIG",
+      "name": "American International Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AIZ",
+      "name": "Assurant",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AJG",
+      "name": "Arthur J. Gallagher & Co.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AKAM",
+      "name": "Akamai Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ALB",
+      "name": "Albemarle Corporation",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ALGN",
+      "name": "Align Technology",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ALL",
+      "name": "Allstate",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ALLE",
+      "name": "Allegion",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMAT",
+      "name": "Applied Materials",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMCR",
+      "name": "Amcor",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMD",
+      "name": "Advanced Micro Devices",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AME",
+      "name": "Ametek",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMGN",
+      "name": "Amgen",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMP",
+      "name": "Ameriprise Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMT",
+      "name": "American Tower",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ANET",
+      "name": "Arista Networks",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AON",
+      "name": "Aon plc",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AOS",
+      "name": "A. O. Smith",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APA",
+      "name": "APA Corporation",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APD",
+      "name": "Air Products",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APH",
+      "name": "Amphenol",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APO",
+      "name": "Apollo Global Management",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APP",
+      "name": "AppLovin",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "APTV",
+      "name": "Aptiv",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ARE",
+      "name": "Alexandria Real Estate Equities",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ARES",
+      "name": "Ares Management",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ATO",
+      "name": "Atmos Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AVGO",
+      "name": "Broadcom",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AVY",
+      "name": "Avery Dennison",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AWK",
+      "name": "American Water Works",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AXON",
+      "name": "Axon Enterprise",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AXP",
+      "name": "American Express",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "AZO",
+      "name": "AutoZone",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BA",
+      "name": "Boeing",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BAC",
+      "name": "Bank of America",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BALL",
+      "name": "Ball Corporation",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BAX",
+      "name": "Baxter International",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BBY",
+      "name": "Best Buy",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BDX",
+      "name": "Becton Dickinson",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BE",
+      "name": "Bloom Energy",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BEN",
+      "name": "Franklin Resources",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BF-B",
+      "name": "Brown–Forman",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BG",
+      "name": "Bunge Global",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BIIB",
+      "name": "Biogen",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BKNG",
+      "name": "Booking Holdings",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BKR",
+      "name": "Baker Hughes",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BLK",
+      "name": "BlackRock",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BMY",
+      "name": "Bristol Myers Squibb",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BNY",
+      "name": "BNY Mellon",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BR",
+      "name": "Broadridge Financial Solutions",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BRK-B",
+      "name": "Berkshire Hathaway",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BRO",
+      "name": "Brown & Brown",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BSX",
+      "name": "Boston Scientific",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BX",
+      "name": "Blackstone Inc.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "BXP",
+      "name": "BXP, Inc.",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "C",
+      "name": "Citigroup",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CAH",
+      "name": "Cardinal Health",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CARR",
+      "name": "Carrier Global",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CASY",
+      "name": "Casey's",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CAT",
+      "name": "Caterpillar Inc.",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CB",
+      "name": "Chubb Limited",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CBOE",
+      "name": "Cboe Global Markets",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CBRE",
+      "name": "CBRE Group",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CCI",
+      "name": "Crown Castle",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CCL",
+      "name": "Carnival Corporation",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CDNS",
+      "name": "Cadence Design Systems",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CDW",
+      "name": "CDW Corporation",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CEG",
+      "name": "Constellation Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CF",
+      "name": "CF Industries",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CFG",
+      "name": "Citizens Financial Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CHD",
+      "name": "Church & Dwight",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CHRW",
+      "name": "C.H. Robinson",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CHTR",
+      "name": "Charter Communications",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CI",
+      "name": "Cigna",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CIEN",
+      "name": "Ciena",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CINF",
+      "name": "Cincinnati Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CL",
+      "name": "Colgate-Palmolive",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CLX",
+      "name": "Clorox",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CMCSA",
+      "name": "Comcast",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CME",
+      "name": "CME Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CMG",
+      "name": "Chipotle Mexican Grill",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CMI",
+      "name": "Cummins",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CMS",
+      "name": "CMS Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CNC",
+      "name": "Centene Corporation",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CNP",
+      "name": "CenterPoint Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COF",
+      "name": "Capital One",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COHR",
+      "name": "Coherent Corp.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COIN",
+      "name": "Coinbase",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COO",
+      "name": "Cooper Companies (The)",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COP",
+      "name": "ConocoPhillips",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COR",
+      "name": "Cencora",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "COST",
+      "name": "Costco",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CPAY",
+      "name": "Corpay",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CPRT",
+      "name": "Copart",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CPT",
+      "name": "Camden Property Trust",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CRH",
+      "name": "CRH plc",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CRL",
+      "name": "Charles River Laboratories",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CRM",
+      "name": "Salesforce",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CRWD",
+      "name": "CrowdStrike",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CSCO",
+      "name": "Cisco",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CSGP",
+      "name": "CoStar Group",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CSX",
+      "name": "CSX Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CTAS",
+      "name": "Cintas",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CTSH",
+      "name": "Cognizant",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CVNA",
+      "name": "Carvana",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CVS",
+      "name": "CVS Health",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "CVX",
+      "name": "Chevron Corporation",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "D",
+      "name": "Dominion Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DAL",
+      "name": "Delta Air Lines",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DASH",
+      "name": "DoorDash",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DD",
+      "name": "DuPont",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DDOG",
+      "name": "Datadog",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DE",
+      "name": "Deere & Company",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DECK",
+      "name": "Deckers Brands",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DELL",
+      "name": "Dell Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DG",
+      "name": "Dollar General",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DGX",
+      "name": "Quest Diagnostics",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DHI",
+      "name": "D. R. Horton",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DHR",
+      "name": "Danaher Corporation",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DIS",
+      "name": "Walt Disney Company (The)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DLR",
+      "name": "Digital Realty",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DLTR",
+      "name": "Dollar Tree",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DOC",
+      "name": "Healthpeak Properties",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DOV",
+      "name": "Dover Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DOW",
+      "name": "Dow Inc.",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DPZ",
+      "name": "Domino's",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DRI",
+      "name": "Darden Restaurants",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DTE",
+      "name": "DTE Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DUK",
+      "name": "Duke Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DVA",
+      "name": "DaVita",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DVN",
+      "name": "Devon Energy",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "DXCM",
+      "name": "Dexcom",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EBAY",
+      "name": "eBay Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ECHO",
+      "name": "EchoStar",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ECL",
+      "name": "Ecolab",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ED",
+      "name": "Consolidated Edison",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EFX",
+      "name": "Equifax",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EG",
+      "name": "Everest Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EIX",
+      "name": "Edison International",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EL",
+      "name": "Estée Lauder Companies (The)",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ELV",
+      "name": "Elevance Health",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EME",
+      "name": "Emcor",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EMR",
+      "name": "Emerson Electric",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EOG",
+      "name": "EOG Resources",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EQIX",
+      "name": "Equinix",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EQT",
+      "name": "EQT Corporation",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ERIE",
+      "name": "Erie Indemnity",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ES",
+      "name": "Eversource Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ESS",
+      "name": "Essex Property Trust",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ETN",
+      "name": "Eaton Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ETR",
+      "name": "Entergy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EVRG",
+      "name": "Evergy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EW",
+      "name": "Edwards Lifesciences",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EXC",
+      "name": "Exelon",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EXE",
+      "name": "Expand Energy",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EXPD",
+      "name": "Expeditors International",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EXPE",
+      "name": "Expedia Group",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "EXR",
+      "name": "Extra Space Storage",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "F",
+      "name": "Ford Motor Company",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FANG",
+      "name": "Diamondback Energy",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FAST",
+      "name": "Fastenal",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FCX",
+      "name": "Freeport-McMoRan",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FDS",
+      "name": "FactSet",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FDX",
+      "name": "FedEx",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FDXF",
+      "name": "FedEx Freight",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FE",
+      "name": "FirstEnergy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FERG",
+      "name": "Ferguson Enterprises",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FFIV",
+      "name": "F5, Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FICO",
+      "name": "Fair Isaac",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FIS",
+      "name": "Fidelity National Information Services",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FISV",
+      "name": "Fiserv",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FITB",
+      "name": "Fifth Third Bancorp",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FIX",
+      "name": "Comfort Systems USA",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FLEX",
+      "name": "Flex Ltd.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FOX",
+      "name": "Fox Corporation (Class B)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FOXA",
+      "name": "Fox Corporation (Class A)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FRT",
+      "name": "Federal Realty Investment Trust",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FSLR",
+      "name": "First Solar",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FTNT",
+      "name": "Fortinet",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "FTV",
+      "name": "Fortive",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GD",
+      "name": "General Dynamics",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GDDY",
+      "name": "GoDaddy",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GE",
+      "name": "GE Aerospace",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GEHC",
+      "name": "GE HealthCare",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GEN",
+      "name": "Gen Digital",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GEV",
+      "name": "GE Vernova",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GILD",
+      "name": "Gilead Sciences",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GIS",
+      "name": "General Mills",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GL",
+      "name": "Globe Life",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GLW",
+      "name": "Corning Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GM",
+      "name": "General Motors",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GNRC",
+      "name": "Generac",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GOOG",
+      "name": "Alphabet Inc. (Class C)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GOOGL",
+      "name": "Alphabet Inc. (Class A)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GPC",
+      "name": "Genuine Parts Company",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GPN",
+      "name": "Global Payments",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GRMN",
+      "name": "Garmin",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GS",
+      "name": "Goldman Sachs",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "GWW",
+      "name": "W. W. Grainger",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HAL",
+      "name": "Halliburton",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HAS",
+      "name": "Hasbro",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HBAN",
+      "name": "Huntington Bancshares",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HCA",
+      "name": "HCA Healthcare",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HD",
+      "name": "Home Depot (The)",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HIG",
+      "name": "Hartford (The)",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HII",
+      "name": "Huntington Ingalls Industries",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HLT",
+      "name": "Hilton Worldwide",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HON",
+      "name": "Honeywell Technologies",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HONA",
+      "name": "Honeywell Aerospace",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HOOD",
+      "name": "Robinhood Markets",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HPE",
+      "name": "Hewlett Packard Enterprise",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HPQ",
+      "name": "HP Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HRL",
+      "name": "Hormel Foods",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HSIC",
+      "name": "Henry Schein",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HST",
+      "name": "Host Hotels & Resorts",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HSY",
+      "name": "Hershey Company (The)",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HUBB",
+      "name": "Hubbell Incorporated",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HUM",
+      "name": "Humana",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "HWM",
+      "name": "Howmet Aerospace",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IBKR",
+      "name": "Interactive Brokers",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IBM",
+      "name": "IBM",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ICE",
+      "name": "Intercontinental Exchange",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IDXX",
+      "name": "Idexx Laboratories",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IEX",
+      "name": "IDEX Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IFF",
+      "name": "International Flavors & Fragrances",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ILMN",
+      "name": "Illumina, Inc.",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "INCY",
+      "name": "Incyte",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "INTC",
+      "name": "Intel",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "INTU",
+      "name": "Intuit",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "INVH",
+      "name": "Invitation Homes",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IP",
+      "name": "International Paper",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IQV",
+      "name": "IQVIA",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IR",
+      "name": "Ingersoll Rand",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IRM",
+      "name": "Iron Mountain",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ISRG",
+      "name": "Intuitive Surgical",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IT",
+      "name": "Gartner",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ITW",
+      "name": "Illinois Tool Works",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "IVZ",
+      "name": "Invesco",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "J",
+      "name": "Jacobs Solutions",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JBHT",
+      "name": "J.B. Hunt",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JBL",
+      "name": "Jabil",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JCI",
+      "name": "Johnson Controls",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JKHY",
+      "name": "Jack Henry & Associates",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JNJ",
+      "name": "Johnson & Johnson",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KDP",
+      "name": "Keurig Dr Pepper",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KEY",
+      "name": "KeyCorp",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KEYS",
+      "name": "Keysight Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KHC",
+      "name": "Kraft Heinz",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KIM",
+      "name": "Kimco Realty",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KKR",
+      "name": "KKR & Co.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KLAC",
+      "name": "KLA Corporation",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KMB",
+      "name": "Kimberly-Clark",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KMI",
+      "name": "Kinder Morgan",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KO",
+      "name": "Coca-Cola Company (The)",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "KR",
+      "name": "Kroger",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "L",
+      "name": "Loews Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LDOS",
+      "name": "Leidos",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LEN",
+      "name": "Lennar",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LH",
+      "name": "Labcorp",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LHX",
+      "name": "L3Harris",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LII",
+      "name": "Lennox International",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LIN",
+      "name": "Linde plc",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LITE",
+      "name": "Lumentum",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LLY",
+      "name": "Lilly (Eli)",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LMT",
+      "name": "Lockheed Martin",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LNT",
+      "name": "Alliant Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LOW",
+      "name": "Lowe's",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LRCX",
+      "name": "Lam Research",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LULU",
+      "name": "Lululemon Athletica",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LUV",
+      "name": "Southwest Airlines",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LVS",
+      "name": "Las Vegas Sands",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LYB",
+      "name": "LyondellBasell",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "LYV",
+      "name": "Live Nation Entertainment",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MA",
+      "name": "Mastercard",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MAA",
+      "name": "Mid-America Apartment Communities",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MAR",
+      "name": "Marriott International",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MAS",
+      "name": "Masco",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MCD",
+      "name": "McDonald's",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MCHP",
+      "name": "Microchip Technology",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MCK",
+      "name": "McKesson",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MCO",
+      "name": "Moody's Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MDLZ",
+      "name": "Mondelez International",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MDT",
+      "name": "Medtronic",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MET",
+      "name": "MetLife",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MGM",
+      "name": "MGM Resorts",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MKC",
+      "name": "McCormick & Company",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MLM",
+      "name": "Martin Marietta Materials",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MMM",
+      "name": "3M",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MNST",
+      "name": "Monster Beverage",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MO",
+      "name": "Altria",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MOS",
+      "name": "Mosaic Company (The)",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MPC",
+      "name": "Marathon Petroleum",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MPWR",
+      "name": "Monolithic Power Systems",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MRK",
+      "name": "Merck & Co.",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MRNA",
+      "name": "Moderna",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MRSH",
+      "name": "Marsh McLennan",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MRVL",
+      "name": "Marvell Technology",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MS",
+      "name": "Morgan Stanley",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MSCI",
+      "name": "MSCI",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MSI",
+      "name": "Motorola Solutions",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MTB",
+      "name": "M&T Bank",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MTD",
+      "name": "Mettler Toledo",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "MU",
+      "name": "Micron Technology",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NCLH",
+      "name": "Norwegian Cruise Line Holdings",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NDAQ",
+      "name": "Nasdaq, Inc.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NDSN",
+      "name": "Nordson Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NEE",
+      "name": "NextEra Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NEM",
+      "name": "Newmont",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NFLX",
+      "name": "Netflix",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NI",
+      "name": "NiSource",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NKE",
+      "name": "Nike, Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NOC",
+      "name": "Northrop Grumman",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NOW",
+      "name": "ServiceNow",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NRG",
+      "name": "NRG Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NSC",
+      "name": "Norfolk Southern",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NTAP",
+      "name": "NetApp",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NTRS",
+      "name": "Northern Trust",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NUE",
+      "name": "Nucor",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "Nvidia",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NVR",
+      "name": "NVR, Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NWS",
+      "name": "News Corp (Class B)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NWSA",
+      "name": "News Corp (Class A)",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "NXPI",
+      "name": "NXP Semiconductors",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "O",
+      "name": "Realty Income",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ODFL",
+      "name": "Old Dominion",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "OKE",
+      "name": "Oneok",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "OKTA",
+      "name": "Okta, Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "OMC",
+      "name": "Omnicom Group",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ON",
+      "name": "ON Semiconductor",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ORCL",
+      "name": "Oracle Corporation",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ORLY",
+      "name": "O'Reilly Automotive",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "OTIS",
+      "name": "Otis Worldwide",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "OXY",
+      "name": "Occidental Petroleum",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "P",
+      "name": "Everpure",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PANW",
+      "name": "Palo Alto Networks",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PAYX",
+      "name": "Paychex",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PCAR",
+      "name": "Paccar",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PCG",
+      "name": "PG&E Corporation",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PEG",
+      "name": "Public Service Enterprise Group",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PEP",
+      "name": "PepsiCo",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PFE",
+      "name": "Pfizer",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PFG",
+      "name": "Principal Financial Group",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PG",
+      "name": "Procter & Gamble",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PGR",
+      "name": "Progressive Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PH",
+      "name": "Parker Hannifin",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PHM",
+      "name": "PulteGroup",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PKG",
+      "name": "Packaging Corporation of America",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PLD",
+      "name": "Prologis",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PLTR",
+      "name": "Palantir Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PM",
+      "name": "Philip Morris International",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PNC",
+      "name": "PNC Financial Services",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PNR",
+      "name": "Pentair",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PNW",
+      "name": "Pinnacle West Capital",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PODD",
+      "name": "Insulet Corporation",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PPG",
+      "name": "PPG Industries",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PPL",
+      "name": "PPL Corporation",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PRU",
+      "name": "Prudential Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PSA",
+      "name": "Public Storage",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PSX",
+      "name": "Phillips 66",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PTC",
+      "name": "PTC Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PWR",
+      "name": "Quanta Services",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "PYPL",
+      "name": "PayPal",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "Q",
+      "name": "Qnity Electronics",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "QCOM",
+      "name": "Qualcomm",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RCL",
+      "name": "Royal Caribbean Group",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RDDT",
+      "name": "Reddit",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "REG",
+      "name": "Regency Centers",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "REGN",
+      "name": "Regeneron Pharmaceuticals",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RF",
+      "name": "Regions Financial Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RJF",
+      "name": "Raymond James Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RL",
+      "name": "Ralph Lauren Corporation",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RMD",
+      "name": "ResMed",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ROK",
+      "name": "Rockwell Automation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ROL",
+      "name": "Rollins, Inc.",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ROP",
+      "name": "Roper Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ROST",
+      "name": "Ross Stores",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RSG",
+      "name": "Republic Services",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RTX",
+      "name": "RTX Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "RVTY",
+      "name": "Revvity",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SBAC",
+      "name": "SBA Communications",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SBUX",
+      "name": "Starbucks",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SCHW",
+      "name": "Charles Schwab Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SHW",
+      "name": "Sherwin-Williams",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SJM",
+      "name": "J.M. Smucker Company (The)",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SKYD",
+      "name": "Skydance",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SLB",
+      "name": "Schlumberger",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SMCI",
+      "name": "Supermicro",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SNA",
+      "name": "Snap-on",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SNDK",
+      "name": "Sandisk",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SNPS",
+      "name": "Synopsys",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SO",
+      "name": "Southern Company",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SOLV",
+      "name": "Solventum",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SPG",
+      "name": "Simon Property Group",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SPGI",
+      "name": "S&P Global",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SRE",
+      "name": "Sempra",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "STE",
+      "name": "Steris",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "STLD",
+      "name": "Steel Dynamics",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "STT",
+      "name": "State Street Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "STX",
+      "name": "Seagate Technology",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "STZ",
+      "name": "Constellation Brands",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SW",
+      "name": "Smurfit Westrock",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SWK",
+      "name": "Stanley Black & Decker",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SWKS",
+      "name": "Skyworks Solutions",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SYF",
+      "name": "Synchrony Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SYK",
+      "name": "Stryker Corporation",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "SYY",
+      "name": "Sysco",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "T",
+      "name": "AT&T",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TDG",
+      "name": "TransDigm Group",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TDY",
+      "name": "Teledyne Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TECH",
+      "name": "Bio-Techne",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TEL",
+      "name": "TE Connectivity",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TER",
+      "name": "Teradyne",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TFC",
+      "name": "Truist Financial",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TGT",
+      "name": "Target Corporation",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TJX",
+      "name": "TJX Companies",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TKO",
+      "name": "TKO Group Holdings",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TMO",
+      "name": "Thermo Fisher Scientific",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TMUS",
+      "name": "T-Mobile US",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TPL",
+      "name": "Texas Pacific Land Corporation",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TPR",
+      "name": "Tapestry, Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TRGP",
+      "name": "Targa Resources",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TRMB",
+      "name": "Trimble Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TROW",
+      "name": "T. Rowe Price",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TRV",
+      "name": "Travelers Companies (The)",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TSCO",
+      "name": "Tractor Supply",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla, Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TSN",
+      "name": "Tyson Foods",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TT",
+      "name": "Trane Technologies",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TTWO",
+      "name": "Take-Two Interactive",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TWLO",
+      "name": "Twilio",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TXN",
+      "name": "Texas Instruments",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TXT",
+      "name": "Textron",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "TYL",
+      "name": "Tyler Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UAL",
+      "name": "United Airlines Holdings",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UBER",
+      "name": "Uber",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UDR",
+      "name": "UDR, Inc.",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UHS",
+      "name": "Universal Health Services",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ULTA",
+      "name": "Ulta Beauty",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UNH",
+      "name": "UnitedHealth Group",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UNP",
+      "name": "Union Pacific Corporation",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "UPS",
+      "name": "United Parcel Service",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "URI",
+      "name": "United Rentals",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "USB",
+      "name": "U.S. Bancorp",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "V",
+      "name": "Visa Inc.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VEEV",
+      "name": "Veeva Systems",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VICI",
+      "name": "Vici Properties",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VLO",
+      "name": "Valero Energy",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VLTO",
+      "name": "Veralto",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VMC",
+      "name": "Vulcan Materials Company",
+      "region": "USA",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VMRK",
+      "name": "Vivmark Residential",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VRSK",
+      "name": "Verisk Analytics",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VRSN",
+      "name": "Verisign",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VRT",
+      "name": "Vertiv",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VRTX",
+      "name": "Vertex Pharmaceuticals",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VST",
+      "name": "Vistra Corp.",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VTR",
+      "name": "Ventas",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VTRS",
+      "name": "Viatris",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VYLR",
+      "name": "Vylor",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "VZ",
+      "name": "Verizon",
+      "region": "USA",
+      "sector": "Communication Services",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WAB",
+      "name": "Wabtec",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WAT",
+      "name": "Waters Corporation",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WDAY",
+      "name": "Workday, Inc.",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WDC",
+      "name": "Western Digital",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WEC",
+      "name": "WEC Energy Group",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WELL",
+      "name": "Welltower",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WFC",
+      "name": "Wells Fargo",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WM",
+      "name": "Waste Management",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WMB",
+      "name": "Williams Companies",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WMT",
+      "name": "Walmart",
+      "region": "USA",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WRB",
+      "name": "W. R. Berkley Corporation",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WSM",
+      "name": "Williams-Sonoma, Inc.",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WST",
+      "name": "West Pharmaceutical Services",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WTW",
+      "name": "Willis Towers Watson",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WY",
+      "name": "Weyerhaeuser",
+      "region": "USA",
+      "sector": "Real Estate",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "WYNN",
+      "name": "Wynn Resorts",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "XEL",
+      "name": "Xcel Energy",
+      "region": "USA",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "XOM",
+      "name": "ExxonMobil",
+      "region": "USA",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "XYL",
+      "name": "Xylem Inc.",
+      "region": "USA",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "XYZ",
+      "name": "Block, Inc.",
+      "region": "USA",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "YUM",
+      "name": "Yum! Brands",
+      "region": "USA",
+      "sector": "Consumer Cyclical",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ZBH",
+      "name": "Zimmer Biomet",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ZBRA",
+      "name": "Zebra Technologies",
+      "region": "USA",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ZTS",
+      "name": "Zoetis",
+      "region": "USA",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "S&P 500"
+    },
+    {
+      "symbol": "ABBNY",
+      "name": "ABB Ltd",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "AI.PA",
+      "name": "Air Liquide",
+      "region": "EU",
+      "sector": "Basic Materials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "AIR.PA",
+      "name": "Airbus",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ALV.DE",
+      "name": "Allianz",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ASML",
+      "name": "ASML Holding",
+      "region": "EU",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "AZN",
+      "name": "AstraZeneca",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BBVA",
+      "name": "BBVA",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BCS",
+      "name": "Barclays",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BNP.PA",
+      "name": "BNP Paribas",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BP",
+      "name": "BP",
+      "region": "EU",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BTI",
+      "name": "British American Tobacco",
+      "region": "EU",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "BUD",
+      "name": "Anheuser-Busch InBev",
+      "region": "EU",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "CFR.SW",
+      "name": "Compagnie Financière Richemont",
+      "region": "EU",
+      "sector": "Consumer Cyclical",
+      "currency": "CHF",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "CS.PA",
+      "name": "AXA",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "DG.PA",
+      "name": "Vinci",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "DTE.DE",
+      "name": "Deutsche Telekom",
+      "region": "EU",
+      "sector": "Communication Services",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "EL.PA",
+      "name": "EssilorLuxottica",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ENEL.MI",
+      "name": "Enel",
+      "region": "EU",
+      "sector": "Utilities",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ENR.DE",
+      "name": "Siemens Energy",
+      "region": "EU",
+      "sector": "Energy",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "GSK",
+      "name": "GSK",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "HSBC",
+      "name": "HSBC",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "IBE.MC",
+      "name": "Iberdrola",
+      "region": "EU",
+      "sector": "Utilities",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ING",
+      "name": "ING Group",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ISP.MI",
+      "name": "Intesa Sanpaolo",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "LSEG.L",
+      "name": "London Stock Exchange Group",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "GBP",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "MC.PA",
+      "name": "LVMH",
+      "region": "EU",
+      "sector": "Consumer Cyclical",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "MUV2.DE",
+      "name": "Munich Re",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "NESN.SW",
+      "name": "Nestlé",
+      "region": "EU",
+      "sector": "Consumer Defensive",
+      "currency": "CHF",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "NGG",
+      "name": "National Grid",
+      "region": "EU",
+      "sector": "Utilities",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "NVO",
+      "name": "Novo Nordisk (B shares)",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "NVS",
+      "name": "Novartis",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "OR.PA",
+      "name": "L'Oréal",
+      "region": "EU",
+      "sector": "Consumer Cyclical",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RELX",
+      "name": "RELX",
+      "region": "EU",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RHHBY",
+      "name": "Roche (participation certificates)",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RHM.DE",
+      "name": "Rheinmetall",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RIO",
+      "name": "Rio Tinto",
+      "region": "EU",
+      "sector": "Basic Materials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RMS.PA",
+      "name": "Hermès",
+      "region": "EU",
+      "sector": "Consumer Cyclical",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "RR.L",
+      "name": "Rolls-Royce Holdings",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "GBP",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SAF.PA",
+      "name": "Safran",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SAN",
+      "name": "Banco Santander",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SAP",
+      "name": "SAP",
+      "region": "EU",
+      "sector": "Technology",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SHEL",
+      "name": "Shell",
+      "region": "EU",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SIE.DE",
+      "name": "Siemens",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SNY",
+      "name": "Sanofi",
+      "region": "EU",
+      "sector": "Healthcare",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "SU.PA",
+      "name": "Schneider Electric",
+      "region": "EU",
+      "sector": "Industrials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "TTE",
+      "name": "TotalEnergies",
+      "region": "EU",
+      "sector": "Energy",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "UBS",
+      "name": "UBS Group",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "UCG.MI",
+      "name": "UniCredit",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "EUR",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "UL",
+      "name": "Unilever",
+      "region": "EU",
+      "sector": "Consumer Defensive",
+      "currency": "USD",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ZURN.SW",
+      "name": "Zurich Insurance Group",
+      "region": "EU",
+      "sector": "Financials",
+      "currency": "CHF",
+      "source": "STOXX 50"
+    },
+    {
+      "symbol": "ALE",
+      "name": "Allegro",
+      "region": "PL",
+      "sector": "Consumer Cyclical",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "ALR",
+      "name": "Alior Bank",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "BDX.WA",
+      "name": "Budimex",
+      "region": "PL",
+      "sector": "Industrials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "CCC",
+      "name": "Modivo (formerly CCC)",
+      "region": "PL",
+      "sector": "Consumer Cyclical",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "CDR",
+      "name": "CD Projekt",
+      "region": "PL",
+      "sector": "Communication Services",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "DNP",
+      "name": "Dino",
+      "region": "PL",
+      "sector": "Consumer Defensive",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "KGH",
+      "name": "KGHM",
+      "region": "PL",
+      "sector": "Basic Materials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "KRU",
+      "name": "Kruk (Polish company)",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "KTY",
+      "name": "Grupa Kęty",
+      "region": "PL",
+      "sector": "Basic Materials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "LPP",
+      "name": "LPP",
+      "region": "PL",
+      "sector": "Consumer Cyclical",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "MBK",
+      "name": "mBank",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PCO",
+      "name": "Pepco",
+      "region": "PL",
+      "sector": "Consumer Cyclical",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PEO",
+      "name": "Pekao",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PGE",
+      "name": "PGE",
+      "region": "PL",
+      "sector": "Utilities",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PKN",
+      "name": "PKN Orlen",
+      "region": "PL",
+      "sector": "Energy",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PKO",
+      "name": "PKO BP",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "PZU",
+      "name": "PZU",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "SPL",
+      "name": "Erste Bank Polska (formerly Santander Bank Polska, rebranded in April 2026)",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "TPE",
+      "name": "Tauron",
+      "region": "PL",
+      "sector": "Utilities",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "XTB",
+      "name": "XTB",
+      "region": "PL",
+      "sector": "Financials",
+      "currency": "PLN",
+      "source": "GPW"
+    },
+    {
+      "symbol": "ZAB",
+      "name": "Żabka",
+      "region": "PL",
+      "sector": "Consumer Defensive",
+      "currency": "PLN",
+      "source": "GPW"
+    }
+  ]
+}

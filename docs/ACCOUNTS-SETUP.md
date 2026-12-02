@@ -59,14 +59,20 @@ Migracja jest w `worker/migrations/0001_users.sql`.
 1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.
 2. Application name: `Swapwick`.
 3. Homepage URL: `https://swapwick.com/`
-4. Authorization callback URL:
+4. Authorization callback URL, dokładnie, bez ukośnika na końcu:
    `https://opencharts-proxy.opencharts.workers.dev/auth/github/callback`
-5. Zapisz **Client ID** (może trafić do `[vars]` w `wrangler.toml` jako
-   `GITHUB_CLIENT_ID` — to nie jest sekret) oraz **Client Secret** (tylko
-   `wrangler secret put`, nigdy do Gita).
+   Klasyczna aplikacja OAuth GitHub ma jeden callback. Inny adres (na przykład
+   `https://swapwick.com/…`) kończy się błędem `redirect_uri_mismatch`.
+5. **Client ID** wklej do `[vars]` jako `GITHUB_CLIENT_ID` (to nie jest sekret;
+   w repozytorium jest już identyfikator obecnej aplikacji). **Client Secret**
+   tylko przez `wrangler secret put GITHUB_CLIENT_SECRET`, nigdy do Gita.
 
-Jeśli testujesz też podgląd lokalny, dodaj drugi callback
-`http://127.0.0.1:8787/auth/github/callback` albo osobną aplikację deweloperską.
+Podgląd lokalny (`http://127.0.0.1:8787/auth/github/callback`) wymaga drugiej
+aplikacji OAuth. Nie dopisuj go do aplikacji produkcyjnej, bo zastąpi callback
+używany przez swapwick.com.
+
+Aplikacja Android (TWA w `twa/`) nie ma własnego klienta GitHub. Otwiera stronę
+`https://swapwick.com/` i wraca pod ten sam adres. Callback zostaje na Workerze.
 
 ## 4. Zarejestruj klienta OAuth Google
 
@@ -141,8 +147,15 @@ npm run worker:test
   lokalny stan; jeśli chmura ma dane, są scalane z przeglądarką (klucze
   `opencharts:…`, z wyjątkiem `opencharts:stocks-proxy`) i strona odświeża się.
 - **Sync now** ponawia to scalenie. Wylogowanie nie kasuje lokalnych rysunków.
-- Przyciski GitHub / Google przekierowują na oficjalny OAuth i wracają do
-  `APP_ORIGIN` z ciasteczkiem sesji na domenie Workera (`credentials: 'include'`).
+- Przyciski GitHub / Google są zwykłymi linkami w tej samej karcie. Po zgodzie
+  GitHub wraca na callback Workera, a Worker odsyła przeglądarkę na
+  `https://swapwick.com/#account=code&c=…`. Strona wymienia ten jednorazowy kod
+  w `POST /auth/exchange`. Ciasteczko sesji jest `SameSite=None; Secure; Partitioned`,
+  żeby działało, gdy wykres i Worker są na różnych domenach. Gdy przeglądarka
+  i tak odrzuci ciasteczko, sesja jest w `localStorage` pod kluczem
+  `swapwick-session` (poza synchronizacją rysunków) i idzie w nagłówku
+  `Authorization`. Po wdrożeniu tej wersji Workera trzeba zrobić `wrangler deploy`,
+  inaczej strona woła `/auth/exchange`, którego stary Worker nie ma.
 
 ## Czego nie robić
 

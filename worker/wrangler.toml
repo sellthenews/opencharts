@@ -8,8 +8,10 @@ compatibility_date = "2025-09-01"
 # account_id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"  # filled by wrangler on the operator's machine; do not commit
 
 # Accounts and drawing sync (see docs/ACCOUNTS-SETUP.md).
-# Never commit secrets. Put SESSION_SECRET, GITHUB_CLIENT_SECRET and
-# GOOGLE_CLIENT_SECRET with `wrangler secret put` after wrangler login.
+# Never commit secrets. Put SESSION_SECRET, GITHUB_CLIENT_SECRET,
+# GOOGLE_CLIENT_SECRET and FINNHUB_API_KEY with `wrangler secret put`
+# after wrangler login. Without FINNHUB_API_KEY, /api/stock-live uses Yahoo
+# for USA and EU daily bars.
 # Leave GITHUB_CLIENT_ID / GOOGLE_CLIENT_ID empty until the operator
 # registers those OAuth apps.
 

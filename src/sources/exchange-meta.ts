@@ -21,6 +21,13 @@ const CEX: Record<string, ExchangeMeta> = {
   calc: { key: 'calc', name: 'Swapwick', badge: 'Σ' },
 };
 
+export function listingMeta(listing: string): ExchangeMeta | null {
+  if (listing === 'S&P 500') return { key: 'sp500', name: 'S&P 500', badge: 'S' };
+  if (listing === 'STOXX 50') return { key: 'stoxx', name: 'STOXX 50', badge: 'E' };
+  if (listing === 'GPW') return { key: 'gpw', name: 'GPW', badge: 'P' };
+  return null;
+}
+
 export function exchangeMeta(sourceId: string, networkId?: string): ExchangeMeta {
   if (sourceId === 'dex') {
     const net = networkId ? getDexNetwork(networkId) : undefined;

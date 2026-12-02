@@ -22,11 +22,32 @@ function apiBase(): string {
   return getStocksProxyUrl();
 }
 
+const SESSION_KEY = 'swapwick-session';
+
+function storedSession(): string | null {
+  try {
+    return localStorage.getItem(SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(SESSION_KEY, token);
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const base = apiBase();
   if (!base) throw new Error(ACCOUNTS_UNAVAILABLE);
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const token = storedSession();
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   return fetch(`${base}${path}`, { ...init, headers, credentials: 'include' });
 }
 
@@ -213,19 +234,75 @@ export function initAccounts(opts: {
   if (github) github.href = base ? `${base}/auth/github` : '#';
   if (google) google.href = base ? `${base}/auth/google` : '#';
 
-  void refreshMe().then(() => {
-    const flag = new URL(window.location.href).hash;
-    if (user && !flag.includes('account=ok')) void runSync();
-    if (flag.includes('account=ok')) {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      open();
-      void syncAfterLogin().catch((err) => setMsg(t('account.syncFailed', { message: String(err instanceof Error ? err.message : err) }), true));
-    } else if (flag.includes('account=oauth_failed')) {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      open();
-      setMsg(t('account.oauthFailed'), true);
-    }
+  void finishReturn().then(() => {
+    if (user) void runSync();
   });
+}
+
+function clearReturnHash(): void {
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+async function cookieKept(): Promise<boolean> {
+  const base = apiBase();
+  if (!base) return false;
+  try {
+    const res = await fetch(`${base}/auth/me`, { credentials: 'include' });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function finishProviderCode(code: string): Promise<void> {
+  const res = await api('/auth/exchange', { method: 'POST', body: JSON.stringify({ code }) });
+  if (!res.ok) {
+    open();
+    setMsg(t('account.oauthFailed'), true);
+    return;
+  }
+  const body = (await res.json()) as { user?: PublicUser; token?: string };
+  if (body.token) storeSession(body.token);
+  user = body.user ?? null;
+  paint();
+  if (await cookieKept()) storeSession(null);
+  open();
+  if (user) {
+    await syncAfterLogin();
+  } else {
+    setMsg(t('account.oauthFailed'), true);
+  }
+}
+
+async function finishReturn(): Promise<void> {
+  const flag = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = flag.get('account') === 'code' ? flag.get('c') : null;
+  if (code) {
+    clearReturnHash();
+    try {
+      await finishProviderCode(code);
+    } catch (err) {
+      open();
+      setMsg(t('account.syncFailed', { message: String(err instanceof Error ? err.message : err) }), true);
+    }
+    return;
+  }
+  await refreshMe();
+  if (flag.get('account') === 'ok') {
+    clearReturnHash();
+    open();
+    if (user) {
+      try {
+        await syncAfterLogin();
+      } catch (err) {
+        setMsg(t('account.syncFailed', { message: String(err instanceof Error ? err.message : err) }), true);
+      }
+    }
+  } else if (flag.get('account') === 'oauth_failed') {
+    clearReturnHash();
+    open();
+    setMsg(t('account.oauthFailed'), true);
+  }
 }
 
 async function submitAuth(mode: 'login' | 'register'): Promise<void> {
@@ -269,6 +346,7 @@ async function signOut(): Promise<void> {
   } catch {
     /* still clear locally */
   }
+  storeSession(null);
   user = null;
   paint();
   setMsg(t('account.logoutDone'));

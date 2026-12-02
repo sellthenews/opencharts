@@ -23,6 +23,7 @@ import {
   stretchTtl,
   yahooTtl,
 } from './market';
+import { loadStockCandles, parseStockLiveQuery, stockCacheKey, stockLiveTtl } from './stock-live';
 
 const ALLOWED_ORIGINS = new Set([
   'https://swapwick.com',
@@ -631,6 +632,15 @@ async function cachedLedger(call: RpcCall, runtime: WorkerRuntime, peeked = fals
   return { res, hit: false };
 }
 
+function stockLiveResponse(cached: Response, origin: string | null, hit: boolean): Response {
+  const headers = new Headers(cached.headers);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  headers.set('X-Swapwick-Cache', hit ? 'HIT' : 'MISS');
+  headers.set('X-Swapwick-Upstream', 'stock-live');
+  applyCors(headers, origin);
+  return new Response(cached.body, { status: cached.status, headers });
+}
+
 function rpcResponse(result: MarketResult, origin: string | null): Response {
   const headers = new Headers();
   headers.set('Content-Type', result.res.headers.get('Content-Type') || 'application/json; charset=utf-8');
@@ -730,6 +740,13 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
       const hit = await peekRoute(route, runtime);
       if (hit) return marketResponse({ res: hit, hit: true }, origin, route.clientCap);
     }
+    if (url.pathname === '/api/stock-live') {
+      const parsed = parseStockLiveQuery(url);
+      if ('query' in parsed) {
+        const hit = await cacheMatch(runtime, stockCacheKey(parsed.query));
+        if (hit) return stockLiveResponse(hit, origin, true);
+      }
+    }
   } else if (request.method === 'POST' && rpcNet) {
     try {
       const parsed = parseRpcBody((await request.clone().json()) as { method?: unknown; params?: unknown }, rpcNet, origin);
@@ -804,6 +821,25 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
     applyCors(headers, origin);
     return new Response(JSON.stringify({ apiKey }), { status: 200, headers });
+  }
+
+  if (url.pathname === '/api/stock-live') {
+    const parsed = parseStockLiveQuery(url);
+    if ('error' in parsed) return jsonError(400, parsed.error, origin);
+    try {
+      const body = await loadStockCandles(parsed.query, env, runtime.fetch ?? fetch);
+      const ttl = stockLiveTtl(parsed.query.interval);
+      const headers = new Headers({
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${ttl}`,
+      });
+      const stored = new Response(JSON.stringify(body), { status: 200, headers });
+      await cachePut(runtime, stockCacheKey(parsed.query), stored.clone());
+      return stockLiveResponse(stored, origin, false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return jsonError(502, `Stock data: ${message}`, origin);
+    }
   }
 
   if (url.pathname === '/dex/xahau/pairs') {

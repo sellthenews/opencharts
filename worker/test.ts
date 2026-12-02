@@ -775,3 +775,177 @@ test('xahau pairs: every token vs XAH, USD and XRP, traded pairs first; xaman co
   const good = await handleRequest(req('/xaman/config'), {}, { XAMAN_API_KEY: '01234567-89ab-cdef-0123-456789abcdef' } as Env);
   assert.deepEqual(await good.json(), { apiKey: '01234567-89ab-cdef-0123-456789abcdef' });
 });
+
+function yahooChart(close = 1.5): string {
+  return JSON.stringify({
+    chart: {
+      result: [
+        {
+          timestamp: [1_700_000_000, 1_700_086_400],
+          indicators: { quote: [{ open: [1, 1.2], high: [2, 2.2], low: [0.8, 0.9], close: [1.1, close], volume: [10, 12] }] },
+        },
+      ],
+    },
+  });
+}
+
+test('stock-live: Finnhub when the secret is set, Yahoo when it is missing, no key in the body', async () => {
+  resetRateLimit();
+  const urls: string[] = [];
+  const key = 'finnhub-test-key-not-real';
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('finnhub.io')) {
+        return new Response(JSON.stringify({ c: 190.5, h: 191, l: 188, o: 189, t: 1_700_000_000 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(yahooChart(), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const withKey = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=1D&prepost=0'), runtime, { FINNHUB_API_KEY: key } as Env);
+  assert.equal(withKey.status, 200);
+  assert.equal(withKey.headers.get('Cache-Control'), 'public, max-age=300');
+  const body = (await withKey.json()) as { source: string; candles: Array<{ close: number }>; base: string };
+  assert.equal(body.source, 'finnhub');
+  assert.equal(body.base, '1D');
+  assert.equal(body.candles.length, 1);
+  assert.equal(body.candles[0]!.close, 190.5);
+  assert.equal(JSON.stringify(body).includes(key), false);
+  assert.equal(urls.filter((u) => u.includes('finnhub.io')).length, 1);
+
+  resetRateLimit();
+  urls.length = 0;
+  const noKey = await handleRequest(
+    req('/api/stock-live?symbol=MSFT&region=EU&interval=1D&prepost=0'),
+    { cache: memoryCache(), fetch: runtime.fetch },
+    {} as Env,
+  );
+  const fallback = (await noKey.json()) as { source: string; candles: unknown[] };
+  assert.equal(noKey.status, 200);
+  assert.equal(fallback.source, 'yahoo');
+  assert.equal(fallback.candles.length, 1);
+  assert.equal(urls.some((u) => u.includes('finnhub.io')), false);
+  assert.ok(urls.some((u) => u.includes('finance.yahoo.com') && u.includes('MSFT')));
+});
+
+test('stock-live intraday caches 1m for 60s, aggregates 45m from 15m, and reads GPW from Stooq', async () => {
+  resetRateLimit();
+  const urls: string[] = [];
+  let hits = 0;
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async (input: RequestInfo | URL) => {
+      hits += 1;
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('stooq')) {
+        return new Response('Date,Open,High,Low,Close,Volume\n2024-06-03,10,12,9,11,1000\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      return new Response(yahooChart(), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const one = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=1m&prepost=1'), runtime, {} as Env);
+  assert.equal(one.status, 200);
+  assert.equal(one.headers.get('Cache-Control'), 'public, max-age=60');
+  assert.ok(urls.some((u) => u.includes('interval=1m') && u.includes('includePrePost=true')));
+  const again = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=1m&prepost=1'), runtime, {} as Env);
+  assert.equal(again.headers.get('X-Swapwick-Cache'), 'HIT');
+  assert.equal(hits, 1);
+
+  resetRateLimit();
+  urls.length = 0;
+  const fortyFive = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=45m&prepost=0'), { cache: memoryCache(), fetch: runtime.fetch }, {} as Env);
+  const body = (await fortyFive.json()) as { base: string; interval: string };
+  assert.equal(fortyFive.headers.get('Cache-Control'), 'public, max-age=300');
+  assert.equal(body.interval, '45m');
+  assert.equal(body.base, '15m');
+  assert.ok(urls.some((u) => u.includes('interval=15m')));
+
+  resetRateLimit();
+  urls.length = 0;
+  const pl = await handleRequest(req('/api/stock-live?symbol=cdr&region=PL&interval=5m&prepost=1'), { cache: memoryCache(), fetch: runtime.fetch }, { FINNHUB_API_KEY: 'should-not-be-used' } as Env);
+  const plBody = (await pl.json()) as { source: string; symbol: string; candles: Array<{ close: number }> };
+  assert.equal(pl.status, 200);
+  assert.equal(plBody.source, 'stooq');
+  assert.equal(plBody.symbol, 'CDR');
+  assert.equal(plBody.candles[0]!.close, 11);
+  assert.ok(urls.some((u) => u.includes('cdr.pl') && u.includes('i=5')));
+  assert.equal(urls.some((u) => u.includes('finnhub.io')), false);
+
+  resetRateLimit();
+  const bad = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=2m&prepost=0'), runtime, {} as Env);
+  assert.equal(bad.status, 400);
+});
+
+test('GitHub sign-in returns a one-time code and still works when the email list is not an array', async () => {
+  resetRateLimit();
+  const env = testEnv();
+  env.APP_ORIGIN = 'https://swapwick.com/';
+  env.GITHUB_CLIENT_ID = 'Iv1.test-client';
+  env.GITHUB_CLIENT_SECRET = 'github-secret-not-real';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://github.com/login/oauth/access_token')) {
+      return new Response(JSON.stringify({ access_token: 'gho_test_token' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url === 'https://api.github.com/user/emails') {
+      return new Response(JSON.stringify({ message: 'no email list' }), { status: 403 });
+    }
+    if (url === 'https://api.github.com/user') {
+      return new Response(JSON.stringify({ id: 42, login: 'ada', name: 'Ada Lovelace', email: null }), { status: 200 });
+    }
+    return original(input as RequestInfo);
+  };
+  try {
+    const start = await handleRequest(authReq('/auth/github', { origin: 'https://swapwick.com' }), {}, env);
+    assert.equal(start.status, 302);
+    const authorize = new URL(start.headers.get('Location') ?? '');
+    assert.equal(authorize.origin, 'https://github.com');
+    assert.equal(authorize.searchParams.get('redirect_uri'), 'https://opencharts-proxy.workers.dev/auth/github/callback');
+    assert.equal(authorize.searchParams.get('client_id'), 'Iv1.test-client');
+    assert.equal(start.headers.get('Location')?.includes('github-secret-not-real'), false);
+    const state = authorize.searchParams.get('state') ?? '';
+    const back = await handleRequest(authReq(`/auth/github/callback?code=abc&state=${state}`), {}, env);
+    assert.equal(back.status, 302);
+    const returned = new URL(back.headers.get('Location') ?? '');
+    assert.equal(returned.origin + returned.pathname, 'https://swapwick.com/');
+    const hash = new URLSearchParams(returned.hash.replace(/^#/, ''));
+    assert.equal(hash.get('account'), 'code');
+    const code = hash.get('c') ?? '';
+    assert.match(code, /^[0-9a-f]{32,}$/);
+    assert.equal(returned.hash.includes('gho_test_token'), false);
+    const cookie = back.headers.get('Set-Cookie') ?? '';
+    assert.match(cookie, /HttpOnly/);
+    assert.equal(cookie.includes(code), false);
+
+    const exchange = await handleRequest(
+      authReq('/auth/exchange', { method: 'POST', origin: 'https://swapwick.com', body: JSON.stringify({ code }) }),
+      {},
+      env,
+    );
+    assert.equal(exchange.status, 200);
+    const body = (await exchange.json()) as { user?: { displayName?: string }; token?: string };
+    assert.equal(body.user?.displayName, 'Ada Lovelace');
+    assert.match(body.token ?? '', /^[0-9a-f]{32,}$/);
+    assert.match(exchange.headers.get('Set-Cookie') ?? '', /Partitioned/);
+    const again = await handleRequest(
+      authReq('/auth/exchange', { method: 'POST', origin: 'https://swapwick.com', body: JSON.stringify({ code }) }),
+      {},
+      env,
+    );
+    assert.equal(again.status, 400);
+    const me = await handleRequest(authReq('/auth/me', { origin: 'https://swapwick.com', headers: { Authorization: `Bearer ${body.token}` } }), {}, env);
+    assert.equal(me.status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

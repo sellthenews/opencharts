@@ -9,12 +9,14 @@ import { TREASURY_PAIRS } from './treasury';
 import { YAHOO_STOCKS } from './yahoo';
 import { CALC_PAIRS } from './calc';
 import { defaultPairsForNetwork, lookupDexPair } from './dex';
-import { loadDexNetworkId } from './dex-networks';
+import { DEX_NETWORKS } from './dex-networks';
+import { canonicalSector } from './sectors';
+import { loadStockMap, type StockListing } from './stock-index';
 
-export const SOURCE_FILTERS = ['all', 'kraken', 'binance', 'coinbase', 'bitstamp', 'yahoo', 'dex', 'calc'] as const;
+export const SOURCE_FILTERS = ['all', 'kraken', 'binance', 'coinbase', 'bitstamp', 'yahoo', 'sp500', 'stoxx', 'gpw', 'dex', 'calc'] as const;
 export type SourceFilter = (typeof SOURCE_FILTERS)[number];
 
-export type AssetKind = 'crypto' | 'stock';
+export type AssetKind = 'crypto' | 'stock' | 'fx' | 'commodity' | 'yield';
 
 export interface SymbolInfo {
   sourceId: string;
@@ -27,13 +29,27 @@ export interface SymbolInfo {
   kind: AssetKind;
   search: string;
   name?: string;
+  sector?: string;
+  listing?: StockListing;
 }
 
 const TTL_MS = 24 * 60 * 60 * 1000;
-const CACHE_VER = 2;
+const CACHE_VER = 3;
 
-/** [id, native, base, quote, wsname, kind] — kind is 's' for stock, omitted/empty for crypto. */
-type CacheRow = [string, string, string, string, string?, string?, string?];
+/** [id, native, base, quote, wsname, kind, name, sector, listing]. */
+type CacheRow = [string, string, string, string, string?, string?, string?, string?, string?];
+
+const KIND_CODE: Record<AssetKind, string> = { crypto: '', stock: 's', fx: 'f', commodity: 'm', yield: 'y' };
+
+function kindFromCode(code: string | undefined): AssetKind {
+  if (code === 's') return 'stock';
+  if (code === 'f') return 'fx';
+  if (code === 'm') return 'commodity';
+  if (code === 'y') return 'yield';
+  return 'crypto';
+}
+
+const LISTING_SET = new Set<StockListing>(['S&P 500', 'STOXX 50', 'GPW', 'Yahoo']);
 
 interface CachePayload {
   v: number;
@@ -84,23 +100,27 @@ function makeInfo(
   kind: AssetKind = 'crypto',
   name?: string,
   labelOverride?: string,
+  sector?: string,
+  listing?: StockListing,
 ): SymbolInfo {
   const label = labelOverride ?? `${base}/${quote}`;
+  const cleanSector = canonicalSector(sector);
   const extra = kind === 'stock' ? ' stock xstock equity shares' : '';
-  const search = `${id} ${native} ${base}${quote} ${label} ${wsname ?? ''} ${name ?? ''}${extra}`.toLowerCase();
-  return { sourceId, id, native, base, quote, label, wsname, kind, search, name };
+  const search = `${id} ${native} ${base}${quote} ${label} ${wsname ?? ''} ${name ?? ''} ${cleanSector ?? ''} ${listing ?? ''}${extra}`.toLowerCase();
+  return { sourceId, id, native, base, quote, label, wsname, kind, search, name, sector: cleanSector, listing };
 }
 
 function rowToInfo(sourceId: string, row: CacheRow): SymbolInfo {
-  const kind: AssetKind = row[5] === 's' ? 'stock' : 'crypto';
+  const kind = kindFromCode(row[5]);
   const name = row[6] || undefined;
-  const labelOverride = sourceId === 'yahoo' ? row[0] : undefined;
-  return makeInfo(sourceId, row[0], row[1], row[2], row[3], row[4], kind, name, labelOverride);
+  const sector = row[7] || undefined;
+  const listing = row[8] && LISTING_SET.has(row[8] as StockListing) ? (row[8] as StockListing) : undefined;
+  const labelOverride = sourceId === 'yahoo' || sourceId === 'treasury' ? row[0] : undefined;
+  return makeInfo(sourceId, row[0], row[1], row[2], row[3], row[4], kind, name, labelOverride, sector, listing);
 }
 
 function infoToRow(item: SymbolInfo): CacheRow {
-  const kind = item.kind === 'stock' ? 's' : '';
-  return [item.id, item.native, item.base, item.quote, item.wsname ?? '', kind, item.name ?? ''];
+  return [item.id, item.native, item.base, item.quote, item.wsname ?? '', KIND_CODE[item.kind], item.name ?? '', item.sector ?? '', item.listing ?? ''];
 }
 
 function readCache(sourceId: string): SymbolInfo[] | null {
@@ -367,14 +387,24 @@ async function fetchBitstamp(): Promise<SymbolInfo[]> {
 
 function fetchTreasury(): Promise<SymbolInfo[]> {
   return Promise.resolve(
-    TREASURY_PAIRS.map((p) => makeInfo('treasury', p.id, p.id, p.id, 'USD', undefined, 'stock', p.label, p.label)),
+    TREASURY_PAIRS.map((p) => makeInfo('treasury', p.id, p.id, p.id, 'USD', undefined, 'yield', p.label, p.label)),
   );
 }
 
-function fetchYahoo(): Promise<SymbolInfo[]> {
-  return Promise.resolve(
-    YAHOO_STOCKS.map((s) => makeInfo('yahoo', s.id, s.id, s.id, 'USD', undefined, 'stock', s.name, s.label ?? s.id)),
-  );
+async function fetchYahoo(): Promise<SymbolInfo[]> {
+  const index = await loadStockMap();
+  const byId = new Map<string, SymbolInfo>();
+  for (const s of YAHOO_STOCKS) {
+    const kind: AssetKind = s.kind ?? 'stock';
+    byId.set(s.id.toUpperCase(), makeInfo('yahoo', s.id, s.id, s.id, 'USD', undefined, kind, s.name, s.label ?? s.id, s.sector, kind === 'stock' ? 'Yahoo' : undefined));
+  }
+  for (const row of index.values()) {
+    byId.set(
+      row.symbol.toUpperCase(),
+      makeInfo('yahoo', row.symbol, row.symbol, row.symbol, row.currency, undefined, 'stock', row.name, row.symbol, row.sector, row.source),
+    );
+  }
+  return [...byId.values()];
 }
 
 function fetchCalc(): Promise<SymbolInfo[]> {
@@ -384,11 +414,19 @@ function fetchCalc(): Promise<SymbolInfo[]> {
 }
 
 function fetchDex(): Promise<SymbolInfo[]> {
-  const networkId = loadDexNetworkId();
-  const items = defaultPairsForNetwork(networkId).map((p) => {
-    const ref = lookupDexPair(p.id);
-    return makeInfo('dex', p.id, p.native, ref?.base ?? p.label.split('/')[0] ?? p.id, ref?.quote ?? p.label.split('/')[1] ?? '', undefined, 'crypto', ref?.networkId, p.label);
-  });
+  const items: SymbolInfo[] = [];
+  const seen = new Set<string>();
+  for (const net of DEX_NETWORKS) {
+    for (const p of defaultPairsForNetwork(net.id)) {
+      const ref = lookupDexPair(p.id);
+      if (!ref || ref.networkId !== net.id) continue;
+      if (!ref.base || !ref.quote || !ref.label) continue;
+      if (ref.base === 'BASE' || ref.quote === 'QUOTE') continue;
+      if (seen.has(ref.id)) continue;
+      seen.add(ref.id);
+      items.push(makeInfo('dex', ref.id, ref.native, ref.base, ref.quote, undefined, 'crypto', ref.networkId, ref.label));
+    }
+  }
   return Promise.resolve(items);
 }
 
@@ -463,7 +501,8 @@ export type CategoryFilter = 'all' | 'crypto' | 'stocks';
 /** Dollar quotes first, then dollar stablecoins, then other fiat, then the rest. */
 const STABLE_QUOTES = new Set(['USDT', 'USDC', 'RLUSD']);
 const FIAT_QUOTES = new Set(['EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'BRL', 'TRY', 'PLN', 'KRW', 'MXN', 'ZAR', 'SGD', 'HKD', 'NZD', 'INR', 'IDR', 'ARS', 'UAH', 'RUB', 'COP', 'CZK', 'SEK', 'NOK', 'DKK', 'AED']);
-const VENUE_RANK: Record<string, number> = { kraken: 0, coinbase: 1, binance: 2, bitstamp: 3, yahoo: 4, dex: 5, calc: 6 };
+const VENUE_RANK: Record<string, number> = { kraken: 0, coinbase: 1, binance: 2, bitstamp: 3, yahoo: 4, dex: 5, calc: 6, treasury: 7 };
+const LISTING_RANK: Record<string, number> = { 'S&P 500': 0, 'STOXX 50': 1, GPW: 2, Yahoo: 3 };
 
 function quoteRank(quote: string): number {
   const q = quote.toUpperCase().replace(/^Z(?=[A-Z]{3}$)/, '');
@@ -473,22 +512,33 @@ function quoteRank(quote: string): number {
   return 3;
 }
 
+function matchesSource(item: SymbolInfo, filter: SourceFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'sp500') return item.listing === 'S&P 500';
+  if (filter === 'stoxx') return item.listing === 'STOXX 50';
+  if (filter === 'gpw') return item.listing === 'GPW';
+  if (filter === 'yahoo') return item.sourceId === 'yahoo' && item.listing !== 'S&P 500' && item.listing !== 'STOXX 50' && item.listing !== 'GPW';
+  if (filter === 'dex') return item.sourceId === 'dex' && item.kind !== 'stock' && Boolean(item.base) && Boolean(item.quote) && Boolean(item.label);
+  return item.sourceId === filter;
+}
+
 export function searchSymbols(
   query: string,
   filter: SourceFilter,
   items: SymbolInfo[],
   limit = 100,
   category: CategoryFilter = 'all',
+  sector = 'all',
 ): SymbolInfo[] {
   const q = query.trim().toLowerCase().replace(/[-_/]/g, '');
-  let pool = filter === 'all' ? items : items.filter((s) => s.sourceId === filter);
-  if (category === 'crypto') pool = pool.filter((s) => s.kind !== 'stock');
+  let pool = items.filter((s) => s.id && s.label && s.base && matchesSource(s, filter));
+  if (category === 'crypto') pool = pool.filter((s) => s.kind === 'crypto' && s.sourceId !== 'dex');
   if (category === 'stocks') pool = pool.filter((s) => s.kind === 'stock');
+  const wanted = canonicalSector(sector);
+  if (sector !== 'all') pool = pool.filter((s) => canonicalSector(s.sector) === wanted);
   if (!q) {
     if (category === 'stocks') {
-      const curated = pool.filter((s) => s.sourceId === 'yahoo');
-      const rest = pool.filter((s) => s.sourceId !== 'yahoo');
-      return [...curated, ...rest].slice(0, limit);
+      return [...pool].sort((a, b) => (LISTING_RANK[a.listing ?? ''] ?? 9) - (LISTING_RANK[b.listing ?? ''] ?? 9) || a.label.localeCompare(b.label, 'en')).slice(0, limit);
     }
     return pool.slice(0, limit);
   }

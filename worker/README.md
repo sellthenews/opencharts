@@ -16,6 +16,14 @@ an open proxy:
   (`https://xrplcluster.com/`, `https://s2.ripple.com:51234/`,
   `https://xahau.network/`, `https://xahau.org/`).
 
+- Stocks: `GET /api/stock-live?symbol=&region=USA|EU|PL&interval=&prepost=0|1`.
+  Daily bars use Finnhub when `FINNHUB_API_KEY` is set (`wrangler secret put FINNHUB_API_KEY`;
+  never in git). Without that secret, USA and EU daily bars come from Yahoo.
+  Intraday bars for USA and EU come from Yahoo (`includePrePost` follows `prepost`).
+  GPW bars come from Stooq, then Yahoo `.WA` if Stooq does not return CSV.
+  The shared cache keeps 1m–5m for 60 seconds and every other interval for 300 seconds.
+  The token is never written into the response, the cache key, or an error.
+
 Client cookies and headers are never forwarded. CORS is limited to the GitHub
 Pages origin and local Vite preview/dev origins (not `*`). Each client IP is
 limited to 60 requests per minute inside one Worker isolate.
@@ -104,9 +112,14 @@ use the proxy when a direct official request fails.
 
 When D1 (`DB`) and KV (`ACCOUNTS`) bindings are configured, this same Worker
 also serves `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`,
-`GET /auth/me`, GitHub/Google OAuth (`/auth/github`, `/auth/google` and their
-callbacks), `GET /sync` and `PUT /sync`. Without those bindings the routes
-return 503 and the site keeps using localStorage only.
+`GET /auth/me`, GitHub/Google OAuth (`/auth/github`, `/auth/google`, their
+`/callback` routes, and `POST /auth/exchange`), and `GET`/`PUT /sync`. The GitHub
+callback URL registered on the OAuth app must be exactly
+`https://opencharts-proxy.opencharts.workers.dev/auth/github/callback`.
+`GITHUB_CLIENT_SECRET` is a Worker secret (`wrangler secret put`); `GITHUB_CLIENT_ID`
+is a `[vars]` value. After a change here, deploy the Worker or the live site still
+talks to the previous script.
+Without those bindings the routes return 503 and the site keeps using localStorage only.
 
 Do not put OAuth client secrets or `SESSION_SECRET` in this file or in
 `wrangler.toml`. The operator steps (OAuth app registration, D1, KV, secrets

@@ -18,7 +18,8 @@ import {
 import { searchYahooQuotes } from './sources/yahoo';
 import { searchDexSymbols } from './sources/dex';
 import { DEX_NETWORKS, loadDexNetworkId } from './sources/dex-networks';
-import { exchangeMeta } from './sources/exchange-meta';
+import { exchangeMeta, listingMeta } from './sources/exchange-meta';
+import { SECTORS } from './sources/sectors';
 import { lookupDexPair } from './sources/dex';
 
 
@@ -102,11 +103,16 @@ export function initSymbolSearch(opts: {
   let current = { sourceId: 'kraken', pairId: 'XRPUSD' };
   let open = false;
   let mode: 'chart' | 'add' = 'chart';
+  const sectorEl = opts.modal.querySelector<HTMLSelectElement>('#sym-sector');
+  const sectorWrap = opts.modal.querySelector<HTMLElement>('#sym-sector-wrap');
+  let sector = 'all';
 
   /* ---- tab and source state ---- */
 
   function dexNetworkId(): string {
     if (src.startsWith('dex:')) return src.slice(4);
+    if (tab === 'xrpl') return 'xrpl';
+    if (tab === 'xahau') return 'xahau';
     return loadDexNetworkId();
   }
 
@@ -116,21 +122,37 @@ export function initSymbolSearch(opts: {
     return { filter, category: tab === 'crypto' ? 'crypto' : tab === 'stocks' ? 'stocks' : 'all' };
   }
 
+  function fillSectorOptions(): void {
+    if (!sectorEl) return;
+    const current = sector;
+    sectorEl.innerHTML =
+      `<option value="all">${escapeHtml(t('sym.allSectors'))}</option>` +
+      SECTORS.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    sectorEl.value = [...sectorEl.options].some((o) => o.value === current) ? current : 'all';
+    sector = sectorEl.value;
+  }
+
   function paintControls(): void {
     opts.tabs.querySelectorAll<HTMLElement>('[data-sym-cat]').forEach((el) => {
       const on = el.dataset.symCat === tab;
       el.classList.toggle('is-active', on);
       el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    opts.source.value = src;
+    if (sectorWrap) sectorWrap.hidden = tab !== 'stocks' && tab !== 'all';
+    fillSourceOptions();
   }
 
   function setTab(next: SymbolTab): void {
     tab = next;
     if (next === 'xrpl') src = 'dex:xrpl';
     else if (next === 'xahau') src = 'dex:xahau';
-    else if (next === 'dex') src = src.startsWith('dex:') ? src : `dex:${loadDexNetworkId()}`;
-    else if (src.startsWith('dex:')) src = 'all';
+    else if (next === 'dex') {
+      if (!src.startsWith('dex:')) src = 'all';
+    } else if (next === 'stocks') {
+      if (!['all', 'sp500', 'stoxx', 'gpw', 'yahoo'].includes(src)) src = 'all';
+    } else if (next === 'crypto') {
+      if (!['all', 'kraken', 'binance', 'coinbase', 'bitstamp', 'calc'].includes(src)) src = 'all';
+    } else if (src.startsWith('dex:') || ['sp500', 'stoxx', 'gpw'].includes(src)) src = 'all';
     paintControls();
   }
 
@@ -139,22 +161,33 @@ export function initSymbolSearch(opts: {
     if (next === 'dex:xrpl') tab = 'xrpl';
     else if (next === 'dex:xahau') tab = 'xahau';
     else if (next.startsWith('dex:')) tab = 'dex';
+    else if (next === 'yahoo' || next === 'sp500' || next === 'stoxx' || next === 'gpw') tab = 'stocks';
     else if (tab === 'dex' || tab === 'xrpl' || tab === 'xahau') tab = 'all';
-    else if (next === 'yahoo') tab = 'stocks';
     else if (next !== 'all' && tab === 'stocks') tab = 'crypto';
     paintControls();
   }
 
   function fillSourceOptions(): void {
     const dex = DEX_NETWORKS.map((n) => `<option value="dex:${n.id}">${escapeHtml(n.name)}</option>`).join('');
-    opts.source.innerHTML =
-      `<option value="all">${escapeHtml(t('sym.allSources'))}</option>` +
+    const exchanges =
       `<option value="kraken">Kraken</option><option value="binance">Binance</option>` +
       `<option value="coinbase">Coinbase</option><option value="bitstamp">Bitstamp</option>` +
-      `<option value="yahoo">Yahoo Finance</option>` +
-      `<optgroup label="DEX">${dex}</optgroup>`;
+      `<option value="calc">Swapwick</option>`;
+    const stockSources =
+      `<option value="sp500">S&amp;P 500</option><option value="stoxx">STOXX 50</option>` +
+      `<option value="gpw">GPW</option><option value="yahoo">Yahoo Finance</option>`;
+    let html = `<option value="all">${escapeHtml(t('sym.allSources'))}</option>`;
+    if (tab === 'crypto') html += exchanges;
+    else if (tab === 'stocks') html += stockSources;
+    else if (tab === 'xrpl') html = `<option value="dex:xrpl">XRPL</option>`;
+    else if (tab === 'xahau') html = `<option value="dex:xahau">Xahau</option>`;
+    else if (tab === 'dex') html += `<optgroup label="DEX">${dex}</optgroup>`;
+    else html += exchanges + stockSources + `<optgroup label="DEX">${dex}</optgroup>`;
+    opts.source.innerHTML = html;
+    if (![...opts.source.options].some((o) => o.value === src)) src = opts.source.options[0]?.value ?? 'all';
     opts.source.value = src;
   }
+  fillSectorOptions();
   fillSourceOptions();
 
   function currentMeta(sourceId: string, pairId: string): { name: string; networkId?: string } {
@@ -245,8 +278,11 @@ export function initSymbolSearch(opts: {
   function yahooSearchEnabled(): boolean {
     if (!getStocksProxyUrl()) return false;
     const { filter, category } = effective();
-    if (category !== 'stocks' && filter !== 'yahoo' && !(filter === 'all' && category === 'all' && opts.input.value.trim().length >= 2)) return false;
-    return opts.input.value.trim().length >= 1;
+    if (filter !== 'all' && filter !== 'yahoo') return false;
+    if (category !== 'stocks' && category !== 'all') return false;
+    const len = opts.input.value.trim().length;
+    if (category === 'all' && filter !== 'yahoo' && len < 2) return false;
+    return len >= 1;
   }
 
   function mergeHits(local: SymbolInfo[], remote: SymbolInfo[]): SymbolInfo[] {
@@ -296,9 +332,7 @@ export function initSymbolSearch(opts: {
   }
 
   function dexSearchEnabled(): boolean {
-    const { filter, category } = effective();
-    if (category === 'stocks') return false;
-    return filter === 'dex' || filter === 'all';
+    return tab === 'dex' || tab === 'xrpl' || tab === 'xahau';
   }
 
   function scheduleDexSearch(): void {
@@ -380,17 +414,29 @@ export function initSymbolSearch(opts: {
     return { key: 'spot', label: t('sym.typeSpot') };
   }
 
+  function onThisNetwork(item: SymbolInfo): boolean {
+    if (item.sourceId !== 'dex') return true;
+    const net = item.name;
+    if (tab === 'xrpl' || src === 'dex:xrpl') return net === 'xrpl';
+    if (tab === 'xahau' || src === 'dex:xahau') return net === 'xahau';
+    if (tab === 'dex' && src.startsWith('dex:')) return net === src.slice(4);
+    return tab !== 'stocks' && tab !== 'crypto';
+  }
+
   function rowHtml(item: SymbolInfo, i: number, query: string): string {
     const currentCls = item.sourceId === current.sourceId && item.id === current.pairId ? ' is-current' : '';
     const activeCls = i === active ? ' is-active' : '';
     const networkId = item.sourceId === 'dex' ? item.name ?? loadDexNetworkId() : undefined;
-    const ex = exchangeMeta(item.sourceId, networkId);
+    const ex = (item.listing && listingMeta(item.listing)) || exchangeMeta(item.sourceId, networkId);
     const type = typeOf(item);
     const fullName = item.sourceId === 'dex' || item.kind !== 'stock' ? coinName(item.base) ?? '' : item.name ?? coinName(item.base) ?? '';
     const name = fullName && fullName.toLowerCase() !== item.base.toLowerCase() ? `<span class="sym-name">${highlight(fullName, query)}</span>` : '';
+    const sectorName = item.kind === 'stock' ? item.sector ?? '' : '';
+    const sectorHtml = sectorName ? `<span class="sym-sector" title="${escapeHtml(sectorName)}">${escapeHtml(sectorName)}</span>` : '';
     return `<button type="button" class="sym-row${currentCls}${activeCls}" role="option" id="sym-opt-${i}" data-sym-index="${i}">
           ${assetIconHtml(item.sourceId, item.id, item.label)}
           <span class="sym-label"><span class="sym-ticker">${highlight(item.label, query)}</span>${name}</span>
+          ${sectorHtml}
           <span class="sym-type" data-type="${type.key}">${escapeHtml(type.label)}</span>
           <span class="sym-ex"><span class="sym-ex-name">${escapeHtml(ex.name)}</span><span class="ex-badge" data-ex="${ex.key}" aria-hidden="true">${escapeHtml(ex.badge)}</span></span>
         </button>`;
@@ -399,8 +445,8 @@ export function initSymbolSearch(opts: {
   function renderResults(): void {
     const q = opts.input.value.trim();
     const { filter, category } = effective();
-    const net = effective().filter === 'dex' ? dexNetworkId() : '';
-    const local = searchSymbols(opts.input.value, filter, items, 100, category).filter((s) => !net || s.sourceId !== 'dex' || s.name === net);
+    const limit = !q && category === 'stocks' ? 800 : 100;
+    const local = searchSymbols(opts.input.value, filter, items, limit, category, sector).filter(onThisNetwork);
     const loaded = items.length > 0;
     const remoteYahoo = loaded && yahooFor === q ? yahooHits : [];
     const remoteDex = loaded && dexFor === q && dexNet === dexNetworkId() ? dexHits : [];
@@ -481,6 +527,15 @@ export function initSymbolSearch(opts: {
     opts.input.focus();
   });
 
+  if (sectorEl) {
+    sectorEl.addEventListener('change', () => {
+      sector = sectorEl.value;
+      active = 0;
+      render();
+      opts.input.focus();
+    });
+  }
+
   opts.clearBtn.addEventListener('click', () => {
     opts.input.value = '';
     active = 0;
@@ -547,6 +602,7 @@ export function initSymbolSearch(opts: {
   });
 
   onLangChange(() => {
+    fillSectorOptions();
     fillSourceOptions();
     if (open) {
       const title = opts.modal.querySelector('#sym-modal-title');
