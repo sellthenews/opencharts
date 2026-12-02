@@ -72,7 +72,7 @@ function optionLabel(label: string, value: string): string {
   return label;
 }
 
-type BrowseId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'bands' | 'custom';
+type BrowseId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'bands';
 type IndTab = 'all' | 'favorites' | BrowseId;
 
 interface IndEntry {
@@ -84,7 +84,7 @@ interface IndEntry {
   terms: string[];
 }
 
-const BROWSE_ORDER: BrowseId[] = ['trend', 'momentum', 'volatility', 'volume', 'bands', 'custom'];
+const BROWSE_ORDER: BrowseId[] = ['trend', 'momentum', 'volatility', 'volume', 'bands'];
 const BAND_KINDS = new Set<IndicatorKind>(['bb', 'keltner', 'donchian']);
 const EXTRA_TERMS: Partial<Record<IndicatorKind, string[]>> = {
   sma: ['simple moving average', 'moving average'],
@@ -118,8 +118,7 @@ function highlight(text: string, query: string): string {
   return `${escapeHtml(text.slice(0, at))}<mark>${escapeHtml(text.slice(at, at + needle.length))}</mark>${escapeHtml(text.slice(at + needle.length))}`;
 }
 
-function browseOf(kind: IndicatorKind, presetId?: string): BrowseId {
-  if (presetId === 'crypto321-rsi') return 'custom';
+function browseOf(kind: IndicatorKind): BrowseId {
   if (BAND_KINDS.has(kind)) return 'bands';
   return CATALOG_BY_KIND[kind].group;
 }
@@ -143,7 +142,7 @@ function catalogEntries(): IndEntry[] {
     presetId: preset.id,
     short: preset.short,
     name: preset.name,
-    browse: browseOf(preset.kind, preset.id),
+    browse: browseOf(preset.kind),
     terms: [preset.name, preset.short, preset.id, preset.kind, ...(preset.aliases ?? []), ...(EXTRA_TERMS[preset.kind] ?? [])],
   }));
   return [...base, ...presets];
