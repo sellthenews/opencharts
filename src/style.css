@@ -1614,10 +1614,28 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 }
 
 .sym-source select {
-  max-width: 160px;
+  max-width: 168px;
   padding: 6px 8px;
   border-radius: 8px;
   font-size: 13px;
+}
+
+#sym-sector-wrap[hidden] {
+  display: none;
+}
+
+.sym-sector {
+  flex: 0 1 auto;
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.01em;
 }
 
 .sym-results {

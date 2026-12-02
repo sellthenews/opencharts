@@ -4,6 +4,7 @@
 import { STOCKS_PROXY_UNCONFIGURED, getStocksProxyUrl } from '../config';
 import { aggregateCandles, sortDedup } from './aggregate';
 import { changePct, fetchJson } from './http';
+import { fetchHybridCandles, findListedStock } from './stock-bars';
 import type { Candle, CandleQuery, DataSource, IntervalId, PairId, Ticker } from './types';
 import { sourceIntervalFor } from './intervals';
 
@@ -48,49 +49,58 @@ function historyWindowSec(interval: string): number {
   }
 }
 
-export const YAHOO_STOCKS: { id: string; name: string; label?: string }[] = [
-  { id: 'CHFPLN=X', name: 'Swiss franc / Polish zloty', label: 'CHF/PLN' },
-  { id: 'USDPLN=X', name: 'US dollar / Polish zloty', label: 'USD/PLN' },
-  { id: 'PL=F', name: 'Platinum futures (USD)', label: 'Platinum' },
-  { id: 'SI=F', name: 'Silver futures (USD/oz)', label: 'Silver' },
-  { id: 'GC=F', name: 'Gold futures (USD/oz) XAUUSD', label: 'Gold' },
-  { id: 'CL=F', name: 'WTI crude oil futures USOIL', label: 'WTI Crude' },
-  { id: '^GSPC', name: 'S&P 500 index SP500', label: 'S&P 500' },
-  { id: '^BKX', name: 'KBW Nasdaq Bank Index BKX', label: 'BKX' },
-  { id: 'ANT', name: 'Anthropic, PBC' },
-  { id: 'SPCX', name: 'Space Exploration Technologies' },
-  { id: 'XDD.WA', name: 'Mentzen S.A. (NewConnect, Warsaw)', label: 'XDD' },
-  { id: 'XRPN', name: 'Evernorth Holdings' },
-  { id: 'AAPL', name: 'Apple' },
-  { id: 'MSFT', name: 'Microsoft' },
-  { id: 'NVDA', name: 'NVIDIA' },
-  { id: 'TSLA', name: 'Tesla' },
-  { id: 'AMZN', name: 'Amazon' },
-  { id: 'META', name: 'Meta Platforms' },
-  { id: 'GOOGL', name: 'Alphabet' },
-  { id: 'COIN', name: 'Coinbase' },
-  { id: 'MSTR', name: 'MicroStrategy' },
-  { id: 'HOOD', name: 'Robinhood' },
-  { id: 'AMD', name: 'AMD' },
-  { id: 'AVGO', name: 'Broadcom' },
-  { id: 'JPM', name: 'JPMorgan' },
-  { id: 'JNJ', name: 'Johnson & Johnson' },
-  { id: 'V', name: 'Visa' },
-  { id: 'UNH', name: 'UnitedHealth' },
-  { id: 'BRK-B', name: 'Berkshire Hathaway' },
-  { id: 'SPY', name: 'SPDR S&P 500 ETF', label: 'SPY' },
-  { id: 'QQQ', name: 'Invesco QQQ', label: 'QQQ' },
-  { id: 'IWM', name: 'iShares Russell 2000', label: 'IWM' },
-  { id: 'DIA', name: 'SPDR Dow Jones ETF', label: 'DIA' },
-  { id: 'TLT', name: 'iShares 20+ Year Treasury Bond ETF', label: 'TLT' },
-  { id: 'IEF', name: 'iShares 7-10 Year Treasury Bond ETF', label: 'IEF' },
-  { id: 'SHY', name: 'iShares 1-3 Year Treasury Bond ETF', label: 'SHY' },
-  { id: 'BIL', name: 'SPDR 1-3 Month T-Bill ETF', label: 'BIL' },
-  { id: 'HYG', name: 'iShares High Yield Corporate Bond ETF', label: 'HYG' },
-  { id: 'LQD', name: 'iShares Investment Grade Corporate Bond ETF', label: 'LQD' },
-  { id: 'GLD', name: 'SPDR Gold Shares', label: 'GLD' },
-  { id: 'XLF', name: 'Financial Select Sector SPDR', label: 'XLF' },
-  { id: 'XLK', name: 'Technology Select Sector SPDR', label: 'XLK' },
+export interface YahooListing {
+  id: string;
+  name: string;
+  label?: string;
+  /** FX and commodity futures stay out of the Stocks tab. */
+  kind?: 'stock' | 'fx' | 'commodity';
+  sector?: string;
+}
+
+export const YAHOO_STOCKS: YahooListing[] = [
+  { id: 'CHFPLN=X', name: 'Swiss franc / Polish zloty', label: 'CHF/PLN', kind: 'fx' },
+  { id: 'USDPLN=X', name: 'US dollar / Polish zloty', label: 'USD/PLN', kind: 'fx' },
+  { id: 'PL=F', name: 'Platinum futures (USD)', label: 'Platinum', kind: 'commodity' },
+  { id: 'SI=F', name: 'Silver futures (USD/oz)', label: 'Silver', kind: 'commodity' },
+  { id: 'GC=F', name: 'Gold futures (USD/oz) XAUUSD', label: 'Gold', kind: 'commodity' },
+  { id: 'CL=F', name: 'WTI crude oil futures USOIL', label: 'WTI Crude', kind: 'commodity' },
+  { id: '^GSPC', name: 'S&P 500 index SP500', label: 'S&P 500', sector: 'Financials' },
+  { id: '^BKX', name: 'KBW Nasdaq Bank Index BKX', label: 'BKX', sector: 'Financials' },
+  { id: 'ANT', name: 'Anthropic, PBC', sector: 'Technology' },
+  { id: 'SPCX', name: 'Space Exploration Technologies', sector: 'Industrials' },
+  { id: 'XDD.WA', name: 'Mentzen S.A. (NewConnect, Warsaw)', label: 'XDD', sector: 'Financials' },
+  { id: 'XRPN', name: 'Evernorth Holdings', sector: 'Financials' },
+  { id: 'AAPL', name: 'Apple', sector: 'Technology' },
+  { id: 'MSFT', name: 'Microsoft', sector: 'Technology' },
+  { id: 'NVDA', name: 'NVIDIA', sector: 'Technology' },
+  { id: 'TSLA', name: 'Tesla', sector: 'Consumer Cyclical' },
+  { id: 'AMZN', name: 'Amazon', sector: 'Consumer Cyclical' },
+  { id: 'META', name: 'Meta Platforms', sector: 'Communication Services' },
+  { id: 'GOOGL', name: 'Alphabet', sector: 'Communication Services' },
+  { id: 'COIN', name: 'Coinbase', sector: 'Financials' },
+  { id: 'MSTR', name: 'MicroStrategy', sector: 'Technology' },
+  { id: 'HOOD', name: 'Robinhood', sector: 'Financials' },
+  { id: 'AMD', name: 'AMD', sector: 'Technology' },
+  { id: 'AVGO', name: 'Broadcom', sector: 'Technology' },
+  { id: 'JPM', name: 'JPMorgan', sector: 'Financials' },
+  { id: 'JNJ', name: 'Johnson & Johnson', sector: 'Healthcare' },
+  { id: 'V', name: 'Visa', sector: 'Financials' },
+  { id: 'UNH', name: 'UnitedHealth', sector: 'Healthcare' },
+  { id: 'BRK-B', name: 'Berkshire Hathaway', sector: 'Financials' },
+  { id: 'SPY', name: 'SPDR S&P 500 ETF', label: 'SPY', sector: 'Financials' },
+  { id: 'QQQ', name: 'Invesco QQQ', label: 'QQQ', sector: 'Technology' },
+  { id: 'IWM', name: 'iShares Russell 2000', label: 'IWM', sector: 'Financials' },
+  { id: 'DIA', name: 'SPDR Dow Jones ETF', label: 'DIA', sector: 'Financials' },
+  { id: 'TLT', name: 'iShares 20+ Year Treasury Bond ETF', label: 'TLT', sector: 'Financials' },
+  { id: 'IEF', name: 'iShares 7-10 Year Treasury Bond ETF', label: 'IEF', sector: 'Financials' },
+  { id: 'SHY', name: 'iShares 1-3 Year Treasury Bond ETF', label: 'SHY', sector: 'Financials' },
+  { id: 'BIL', name: 'SPDR 1-3 Month T-Bill ETF', label: 'BIL', sector: 'Financials' },
+  { id: 'HYG', name: 'iShares High Yield Corporate Bond ETF', label: 'HYG', sector: 'Financials' },
+  { id: 'LQD', name: 'iShares Investment Grade Corporate Bond ETF', label: 'LQD', sector: 'Financials' },
+  { id: 'GLD', name: 'SPDR Gold Shares', label: 'GLD', sector: 'Financials' },
+  { id: 'XLF', name: 'Financial Select Sector SPDR', label: 'XLF', sector: 'Financials' },
+  { id: 'XLK', name: 'Technology Select Sector SPDR', label: 'XLK', sector: 'Technology' },
 ];
 
 interface YahooChart {
@@ -184,6 +194,14 @@ export const yahoo: DataSource = {
   pairs: YAHOO_STOCKS.map((s) => ({ id: s.id, label: s.label ?? s.id, native: s.id })),
   nativeIntervals: NATIVE_IDS,
   async fetchCandles(pairId: PairId, interval: IntervalId, opts?: CandleQuery): Promise<Candle[]> {
+    const listed = await findListedStock(pairId);
+    if (listed) {
+      try {
+        return await fetchHybridCandles(listed, interval, opts);
+      } catch {
+        /* Static history or the live route is missing: the Yahoo chart proxy still serves the symbol. */
+      }
+    }
     const symbol = this.pairs.find((p) => p.id === pairId)?.native ?? pairId;
     const srcId = sourceIntervalFor(this.nativeIntervals, interval);
     if (!srcId) throw new Error(`Yahoo: unsupported interval ${interval}`);
@@ -198,6 +216,17 @@ export const yahoo: DataSource = {
     return candles;
   },
   async fetchTicker(pairId: PairId): Promise<Ticker> {
+    const listed = await findListedStock(pairId);
+    if (listed) {
+      try {
+        const candles = await fetchHybridCandles(listed, '1D', { limit: 2 });
+        const last = candles.at(-1);
+        const prev = candles.at(-2);
+        if (last) return { last: last.close, change24hPct: prev ? changePct(last.close, prev.close) : null };
+      } catch {
+        /* fall through to the Yahoo quote */
+      }
+    }
     const symbol = this.pairs.find((p) => p.id === pairId)?.native ?? pairId;
     const data = await fetchChart(symbol, '1d', '5d', { includePrePost: false });
     const meta = data.chart?.result?.[0]?.meta;

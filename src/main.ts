@@ -1216,8 +1216,20 @@ function applyPriceData(candles: Candle[], fit: boolean, shift = 0): void {
   drawings.setTimeInfo(candles[candles.length - 1]!.time, step);
   const magnet = isSyntheticChartType(chartType) && view.bars.length ? view.bars : candles;
   drawings.setPriceData(magnet.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
-  if (fit) chart.timeScale().fitContent();
-  else if (range) {
+  if (fit) {
+    // A new symbol must not keep the previous price range or time window.
+    series.priceScale().applyOptions({ autoScale: true });
+    series.priceScale().setAutoScale(true);
+    chart.timeScale().applyOptions({ rightOffset: 6, barSpacing: 8 });
+    const count = candles.length;
+    const to = count + 6;
+    const from = Math.max(0, to - Math.min(count, 180));
+    try {
+      chart.timeScale().setVisibleLogicalRange({ from, to });
+    } catch {
+      chart.timeScale().fitContent();
+    }
+  } else if (range) {
     const next = { from: range.from + shift, to: range.to + shift };
     chart.timeScale().setVisibleLogicalRange(next);
     if (shift && lastGoodView?.logical) {
@@ -1228,7 +1240,8 @@ function applyPriceData(candles: Candle[], fit: boolean, shift = 0): void {
     }
   }
   restoringView = false;
-  if (!fit) rememberChartView();
+  if (fit) lastGoodView = captureChartView();
+  else rememberChartView();
   evaluateAlerts(sourceId, pairId, candles[candles.length - 1]!.close);
   showLastOhlc();
 }
@@ -1476,6 +1489,7 @@ function startCandlePoll(): void {
 }
 
 sourceEl.addEventListener('change', () => {
+  const prevKey = `${sourceId}:${pairId}`;
   sourceId = sourceEl.value;
   if (sourceId === 'dex') {
     const net = loadDexNetworkId();
@@ -1493,6 +1507,7 @@ sourceEl.addEventListener('change', () => {
   syncNetworkField();
   persistLayout();
   watchlist?.highlight(sourceId, pairId);
+  if (`${sourceId}:${pairId}` !== prevKey) fitNextLoad = true;
   void loadChart();
 });
 
@@ -1501,7 +1516,9 @@ networkEl.addEventListener('change', () => {
 });
 
 pairEl.addEventListener('change', () => {
-  pairId = pairEl.value as PairId;
+  const nextPair = pairEl.value as PairId;
+  if (nextPair !== pairId) fitNextLoad = true;
+  pairId = nextPair;
   if (sourceId === 'dex') rememberCurrentDexPair();
   persistLayout();
   watchlist?.highlight(sourceId, pairId);
