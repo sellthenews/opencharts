@@ -75,16 +75,22 @@ export function supportProgress(config: SupportConfig): { percent: number; text:
   return { percent, text };
 }
 
-/** Xaman payment request. Amount is left for the sender to choose. */
-export function xamanPayUrl(address: string, asset: 'xrp' | 'rlusd', tag: number | null, issued?: { currency: string; issuer: string }): string {
+/** Xaman payment request. `amount` is XRP or RLUSD, already filled in. */
+export function xamanPayUrl(
+  address: string,
+  asset: 'xrp' | 'rlusd',
+  tag: number | null,
+  issued?: { currency: string; issuer: string },
+  amount?: number,
+): string {
   const base = `https://xaman.app/detect/request:${address}`;
-  if (asset === 'xrp' && tag == null) return base;
   const params = new URLSearchParams();
   if (asset === 'rlusd' && issued) {
     params.set('currency', issued.currency);
     params.set('issuer', issued.issuer);
   }
   if (tag != null) params.set('dt', String(tag));
+  if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) params.set('amount', String(amount));
   const query = params.toString();
   return query ? `${base}?${query}` : base;
 }

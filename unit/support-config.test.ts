@@ -51,4 +51,12 @@ test('a missing address hides Xaman, and a tag is added only when it is set', ()
     `https://xaman.app/detect/request:${address}?currency=524C555344000000000000000000000000000000&issuer=rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De`,
   );
   assert.equal(xamanPayUrl(address, 'xrp', 7), `https://xaman.app/detect/request:${address}?dt=7`);
+  assert.equal(xamanPayUrl(address, 'xrp', null, undefined, 5), `https://xaman.app/detect/request:${address}?amount=5`);
+  assert.equal(
+    xamanPayUrl(address, 'rlusd', null, {
+      currency: '524C555344000000000000000000000000000000',
+      issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De',
+    }, 10),
+    `https://xaman.app/detect/request:${address}?currency=524C555344000000000000000000000000000000&issuer=rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De&amount=10`,
+  );
 });

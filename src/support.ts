@@ -78,12 +78,14 @@ export function initSupport(): void {
   const qr = document.querySelector<HTMLElement>('.support-qr');
   const tagRow = document.querySelector<HTMLElement>('#support-tag');
   const tagValue = document.querySelector<HTMLElement>('#support-tag-value');
+  const amounts = modal.querySelector<HTMLElement>('#support-amounts');
   if (address) {
     addressEl.textContent = address;
     if (missing) missing.hidden = true;
     if (addrRow) addrRow.hidden = false;
     if (assets) assets.hidden = false;
     xaman.hidden = false;
+    amounts?.classList.remove('is-hidden');
     if (qr) qr.hidden = address !== SUPPORT_QR_ADDRESS;
   } else {
     addressEl.textContent = '';
@@ -91,6 +93,7 @@ export function initSupport(): void {
     if (addrRow) addrRow.hidden = true;
     if (assets) assets.hidden = true;
     xaman.hidden = true;
+    amounts?.classList.add('is-hidden');
     if (qr) qr.hidden = true;
   }
   if (tagRow && tagValue) {
@@ -113,12 +116,26 @@ export function initSupport(): void {
   }
   if (links) links.hidden = !kofiUrl && !sponsorsUrl;
 
+  const goalText = document.querySelector<HTMLElement>('#support-goal-text');
+  const goalFill = document.querySelector<HTMLElement>('#support-goal-fill');
+  const goal = document.querySelector<HTMLElement>('#support-goal');
+  if (goalText) goalText.textContent = progress.text;
+  if (goalFill) goalFill.style.setProperty('--fill', `${progress.percent}%`);
+  window.requestAnimationFrame(() => goal?.classList.add('is-shown'));
+
   const assetBtns = modal.querySelectorAll<HTMLButtonElement>('[data-support-asset]');
+  const amountLinks = modal.querySelectorAll<HTMLAnchorElement>('[data-support-amount]');
   const xamanLink = xaman;
   let asset: 'xrp' | 'rlusd' = 'xrp';
   function paintXaman(): void {
     if (!address) return;
     xamanLink.href = xamanPayUrl(address, asset, tag, ISSUED);
+    const unit = asset === 'rlusd' ? 'RLUSD' : 'XRP';
+    for (const link of amountLinks) {
+      const n = Number(link.dataset.supportAmount);
+      link.href = xamanPayUrl(address, asset, tag, ISSUED, n);
+      link.textContent = `${n} ${unit}`;
+    }
   }
   paintXaman();
   function setAsset(next: 'xrp' | 'rlusd'): void {

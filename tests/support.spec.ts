@@ -23,12 +23,17 @@ test('Support button opens a modal with the address, XRP or RLUSD, QR, and Xaman
   await expect(modal).toBeVisible();
   await expect(modal.locator('#support-address')).toHaveText(ADDRESS);
   await expect(modal.locator('.support-qr svg')).toBeVisible();
+  await expect(modal.locator('.support-body')).toContainText('no ads and no paywall');
+  await expect(modal.locator('#support-goal-text')).toContainText('monthly costs: $20');
+  await expect(modal.locator('[data-support-amount="1"]')).toHaveAttribute('href', `${XAMAN}?amount=1`);
   await expect(modal.locator('#support-xaman')).toHaveAttribute('href', XAMAN);
   await expect(modal.locator('.support-xrp')).toHaveText(/RLUSD/i);
   await expect(modal.locator('.support-xrp')).toHaveText(/XRP Ledger/i);
   await expect(modal.locator('[data-support-asset="xrp"]')).toHaveClass(/is-active/);
   await modal.locator('[data-support-asset="rlusd"]').click();
   await expect(modal.locator('#support-xaman')).toHaveAttribute('href', XAMAN_RLUSD);
+  await expect(modal.locator('[data-support-amount="10"]')).toHaveAttribute('href', `${XAMAN_RLUSD}&amount=10`);
+  await expect(modal.locator('[data-support-amount="10"]')).toHaveText('10 RLUSD');
   await modal.locator('[data-support-asset="xrp"]').click();
   await expect(modal.locator('#support-xaman')).toHaveAttribute('href', XAMAN);
   await expect(modal).not.toContainText(/minimum|min\.|activated|reserve/i);
