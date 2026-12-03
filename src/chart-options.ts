@@ -36,6 +36,9 @@ export function timeScaleInteraction(borderColor: string): DeepPartial<ChartOpti
     barSpacing: 8,
     minBarSpacing: 1.5,
     maxBarSpacing: 32,
+    // Zoom (wheel and pinch) keeps the current right edge instead of the bar under the pointer.
+    // On the latest bars that edge is this margin, so the last candle stays on screen.
+    rightBarStaysOnScroll: true,
     shiftVisibleRangeOnNewBar: true,
     ticksVisible: false,
   };
