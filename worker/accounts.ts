@@ -3,8 +3,12 @@
 
 /** Per-account auth and private drawing sync. No secrets are hard-coded. */
 
+import { isFirstPartyRequest, normalizeAppReturn, REGISTERED_OAUTH_ORIGIN } from './security';
+
 export const SESSION_COOKIE = 'opencharts_session';
-export const PBKDF2_ITERS = 100_000;
+/** OWASP PBKDF2-SHA-256 count. Older rows keep their stored count until the next successful login. */
+export const PBKDF2_ITERS = 600_000;
+const LEGACY_PBKDF2_ITERS = 100_000;
 export const SESSION_TTL_S = 60 * 60 * 24 * 30;
 export const SYNC_MAX_BYTES = 2_000_000;
 export const ACCOUNTS_UNCONFIGURED = 'Accounts are not configured on this Worker yet';
@@ -21,6 +25,12 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   APP_ORIGIN?: string;
+  /** Set to 1 only on a dev Worker so localhost preview origins pass CORS. Never on production. */
+  ALLOW_PREVIEW_ORIGINS?: string;
+  /** GitHub Pages origin fetched when this Worker also serves swapwick.com HTML. Empty keeps /api-only mode. */
+  PAGES_ORIGIN?: string;
+  /** Optional override of the registered OAuth callback origin. Empty keeps the workers.dev callback. */
+  OAUTH_CALLBACK_ORIGIN?: string;
   /** CoinGecko Demo API key, stored as a Worker secret. Never commit or log it. */
   COINGECKO_DEMO_KEY?: string;
   /** Finnhub API token, stored as a Worker secret. Never commit or log it. */
@@ -105,25 +115,28 @@ function isHttps(request: Request): boolean {
   return origin.startsWith('https:');
 }
 
-export function buildSessionCookie(token: string, request: Request, maxAge = SESSION_TTL_S, partitioned = false): string {
+/**
+ * On swapwick.com the cookie is first-party: HttpOnly, Secure, SameSite=Lax.
+ * On the workers.dev host it stays partitioned SameSite=None so a cross-site
+ * chart can still send it until the /api route is live.
+ */
+export function buildSessionCookie(token: string, request: Request, maxAge = SESSION_TTL_S): string {
   const parts = [`${SESSION_COOKIE}=${token}`, 'Path=/', 'HttpOnly', `Max-Age=${maxAge}`];
-  if (isHttps(request)) {
-    parts.push('Secure', 'SameSite=None');
-    // The chart is on another site than this Worker. A partitioned cookie is
-    // stored for that site and is still sent when third-party cookies are blocked.
-    if (partitioned) parts.push('Partitioned');
-  } else {
+  if (!isHttps(request)) {
     parts.push('SameSite=Lax');
+    return parts.join('; ');
   }
+  parts.push('Secure');
+  if (isFirstPartyRequest(request)) parts.push('SameSite=Lax');
+  else parts.push('SameSite=None', 'Partitioned');
   return parts.join('; ');
 }
 
-export function clearSessionCookie(request: Request, partitioned = false): string {
+export function clearSessionCookie(request: Request, kind: 'first-party' | 'partitioned' = 'first-party'): string {
   const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'Max-Age=0'];
-  if (isHttps(request)) {
-    parts.push('Secure', 'SameSite=None');
-    if (partitioned) parts.push('Partitioned');
-  } else parts.push('SameSite=Lax');
+  if (isHttps(request)) parts.push('Secure');
+  if (kind === 'partitioned') parts.push('SameSite=None', 'Partitioned');
+  else parts.push('SameSite=Lax');
   return parts.join('; ');
 }
 
@@ -274,7 +287,7 @@ async function register(request: Request, env: Env & { DB: D1Database; ACCOUNTS:
   }
   const token = await createSession(env, row.id);
   return jsonOk(helpers, { user: publicUser(row) }, 201, (headers) => {
-    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
+    headers.append('Set-Cookie', buildSessionCookie(token, request));
   });
 }
 
@@ -285,16 +298,25 @@ async function login(request: Request, env: Env & { DB: D1Database; ACCOUNTS: KV
   if (!email || !password) return helpers.jsonError(400, 'Email and password are required', helpers.origin);
   const row = await getUserBy(env.DB, 'email', email);
   const dummySalt = new Uint8Array(16);
+  const storedIters = row?.password_iters && row.password_iters > 0 ? row.password_iters : LEGACY_PBKDF2_ITERS;
   const hash = row?.password_hash && row.password_salt
-    ? await hashPassword(password, hexToBytes(row.password_salt), row.password_iters || PBKDF2_ITERS)
+    ? await hashPassword(password, hexToBytes(row.password_salt), storedIters)
     : await hashPassword(password, dummySalt, PBKDF2_ITERS);
   const expected = row?.password_hash ? hexToBytes(row.password_hash) : new Uint8Array(hash.length);
-  if (!row?.password_hash || !timingSafeEqual(hash, expected)) {
+  if (!row?.password_hash || !row.password_salt || !timingSafeEqual(hash, expected)) {
     return helpers.jsonError(401, 'Invalid email or password', helpers.origin);
+  }
+  if (storedIters < PBKDF2_ITERS) {
+    const upgraded = await hashPassword(password, hexToBytes(row.password_salt), PBKDF2_ITERS);
+    await env.DB.prepare('UPDATE users SET password_hash = ?, password_iters = ? WHERE id = ?')
+      .bind(bytesToHex(upgraded), PBKDF2_ITERS, row.id)
+      .run();
+    row.password_hash = bytesToHex(upgraded);
+    row.password_iters = PBKDF2_ITERS;
   }
   const token = await createSession(env, row.id);
   return jsonOk(helpers, { user: publicUser(row) }, 200, (headers) => {
-    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
+    headers.append('Set-Cookie', buildSessionCookie(token, request));
   });
 }
 
@@ -302,8 +324,8 @@ async function logout(request: Request, env: Env & { ACCOUNTS: KVNamespace }, he
   const token = readSessionToken(request);
   if (token) await env.ACCOUNTS.delete(`sess:${token}`);
   return jsonOk(helpers, { ok: true }, 200, (headers) => {
-    headers.append('Set-Cookie', clearSessionCookie(request, false));
-    headers.append('Set-Cookie', clearSessionCookie(request, true));
+    headers.append('Set-Cookie', clearSessionCookie(request, 'first-party'));
+    headers.append('Set-Cookie', clearSessionCookie(request, 'partitioned'));
   });
 }
 
@@ -374,7 +396,7 @@ async function oauthStart(request: Request, env: Env & { ACCOUNTS: KVNamespace }
   const state = randomToken(16);
   const appReturn = appOrigin(env, request);
   await env.ACCOUNTS.put(`oauth:${state}`, JSON.stringify({ provider, appReturn }), { expirationTtl: 600 });
-  const callback = oauthCallbackUrl(request, provider);
+  const callback = oauthCallbackUrl(request, provider, env);
   const auth = provider === 'github'
     ? new URL('https://github.com/login/oauth/authorize')
     : new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -400,7 +422,7 @@ async function oauthCallback(request: Request, env: Env & { DB: D1Database; ACCO
   const stored = state ? await env.ACCOUNTS.get(`oauth:${state}`) : null;
   if (stored) await env.ACCOUNTS.delete(`oauth:${state}`);
   const meta = stored ? (JSON.parse(stored) as { provider?: string; appReturn?: string }) : null;
-  const dest = meta?.appReturn || appOrigin(env, request);
+  const dest = normalizeAppReturn(meta?.appReturn) || appOrigin(env, request);
   if (err || !code || !meta || meta.provider !== provider) {
     return redirectApp(helpers, dest, 'oauth_failed');
   }
@@ -438,8 +460,8 @@ async function oauthCallback(request: Request, env: Env & { DB: D1Database; ACCO
     const token = await createSession(env, row.id);
     const loginCode = randomToken(24);
     await env.ACCOUNTS.put(`login:${loginCode}`, token, { expirationTtl: 120 });
-    // The cookie on this redirect is for the Worker host. The chart lives on
-    // another site, so the page also exchanges the one-time code for a session.
+    // The callback cookie is for this host. The page exchanges the one-time code
+    // and, on swapwick.com/api, receives a first-party cookie with no token in JSON.
     return redirectApp(helpers, dest, 'code', buildSessionCookie(token, request), loginCode);
   } catch {
     return redirectApp(helpers, dest, 'oauth_failed');
@@ -457,12 +479,33 @@ async function exchangeLoginCode(request: Request, env: Env & { DB: D1Database; 
   if (!session) return helpers.jsonError(400, 'Sign-in code expired', helpers.origin);
   const row = await getUserBy(env.DB, 'id', session.userId);
   if (!row) return helpers.jsonError(400, 'Sign-in code expired', helpers.origin);
-  return jsonOk(helpers, { user: publicUser(row), token }, 200, (headers) => {
-    headers.append('Set-Cookie', buildSessionCookie(token, request, SESSION_TTL_S, true));
+  // Same-site /api sets the cookie and does not hand the session token to JavaScript.
+  // The workers.dev host still returns it so the page can keep a tab-scoped fallback
+  // when the browser drops the cross-site cookie.
+  const payload: { user: ReturnType<typeof publicUser>; token?: string } = { user: publicUser(row) };
+  if (!isFirstPartyRequest(request)) payload.token = token;
+  return jsonOk(helpers, payload, 200, (headers) => {
+    headers.append('Set-Cookie', buildSessionCookie(token, request));
   });
 }
 
-export function oauthCallbackUrl(request: Request, provider: 'github' | 'google'): string {
+export function oauthCallbackUrl(request: Request, provider: 'github' | 'google', env?: Env): string {
+  const explicit = (env?.OAUTH_CALLBACK_ORIGIN ?? '').trim();
+  if (explicit) {
+    try {
+      const url = new URL(explicit);
+      if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
+        const path = url.pathname.replace(/\/$/, '');
+        return `${url.origin}${path}/auth/${provider}/callback`;
+      }
+    } catch {
+      /* ignore a bad override and use the rules below */
+    }
+  }
+  // Starting OAuth on swapwick.com/api must not change redirect_uri. The apps
+  // are registered on the workers.dev callback. Other hosts (local wrangler,
+  // workers.dev) keep the host that received the request.
+  if (isFirstPartyRequest(request)) return `${REGISTERED_OAUTH_ORIGIN}/auth/${provider}/callback`;
   const url = new URL(request.url);
   url.pathname = `/auth/${provider}/callback`;
   url.search = '';
@@ -471,16 +514,16 @@ export function oauthCallbackUrl(request: Request, provider: 'github' | 'google'
 }
 
 function appOrigin(env: Env, request: Request): string {
-  if (env.APP_ORIGIN) return env.APP_ORIGIN.replace(/\/$/, '') + '/';
-  const origin = request.headers.get('Origin');
-  if (origin === 'https://swapwick.com' || origin === 'https://www.swapwick.com') return origin + '/';
-  if (origin === 'https://sellthenews.github.io') return 'https://sellthenews.github.io/opencharts/';
-  if (origin) return origin + '/';
+  const configured = normalizeAppReturn(env.APP_ORIGIN);
+  if (configured) return configured;
+  const fromBrowser = normalizeAppReturn(request.headers.get('Origin'));
+  if (fromBrowser) return fromBrowser;
+  if (request.headers.get('Origin') === 'https://sellthenews.github.io') return 'https://sellthenews.github.io/opencharts/';
   return 'https://swapwick.com/';
 }
 
 function redirectApp(helpers: AccountHelpers, dest: string, status: string, cookie?: string, loginCode?: string): Response {
-  const target = new URL(dest);
+  const target = new URL(normalizeAppReturn(dest) ?? 'https://swapwick.com/');
   target.hash = status === 'code' && loginCode ? `account=code&c=${loginCode}` : status === 'ok' ? 'account=ok' : `account=${status}`;
   const headers = new Headers({ Location: target.toString(), 'Cache-Control': 'no-store' });
   helpers.applyCors(headers, helpers.origin);
@@ -502,7 +545,7 @@ async function githubEmail(headers: Record<string, string>): Promise<string | nu
 }
 
 async function fetchOAuthProfile(request: Request, env: Env, provider: 'github' | 'google', code: string): Promise<{ id: string; email: string | null; name: string | null }> {
-  const callback = oauthCallbackUrl(request, provider);
+  const callback = oauthCallbackUrl(request, provider, env);
   if (provider === 'github') {
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',

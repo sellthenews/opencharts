@@ -153,7 +153,30 @@ export interface BudgetDb {
 
 let tableReady: Promise<void> | null = null;
 const memory = new Map<string, number>();
-const MEMORY_DAILY = 100; // per isolate, only used when D1 is unavailable
+
+/** Separate counters share one D1 table. CoinGecko keeps the legacy YYYY-MM-DD key. */
+export type BudgetName = 'cg' | 'fh' | 'yh';
+
+export const FINNHUB_DAILY = 400;
+export const FINNHUB_MONTHLY = 8_000;
+export const YAHOO_DAILY = 8_000;
+export const YAHOO_MONTHLY = 200_000;
+
+const BUDGETS: Record<BudgetName, { daily: number; monthly: number; memory: number }> = {
+  cg: { daily: DAILY_CREDITS, monthly: MONTHLY_CREDITS, memory: 100 },
+  fh: { daily: FINNHUB_DAILY, monthly: FINNHUB_MONTHLY, memory: 50 },
+  yh: { daily: YAHOO_DAILY, monthly: YAHOO_MONTHLY, memory: 10_000 },
+};
+
+function budgetDay(name: BudgetName, now: Date): string {
+  const day = now.toISOString().slice(0, 10);
+  return name === 'cg' ? day : `${name}:${day}`;
+}
+
+function budgetMonthLike(name: BudgetName, now: Date): string {
+  const month = now.toISOString().slice(0, 7);
+  return name === 'cg' ? `${month}-%` : `${name}:${month}-%`;
+}
 
 export function resetBudgetForTests(): void {
   tableReady = null;
@@ -165,10 +188,6 @@ export interface Reservation {
   ok: boolean;
   /** Share of the daily budget already used (0..1+). */
   share: number;
-}
-
-function dayKey(now: Date): string {
-  return now.toISOString().slice(0, 10);
 }
 
 async function ensureTable(db: BudgetDb): Promise<void> {
@@ -184,42 +203,48 @@ async function ensureTable(db: BudgetDb): Promise<void> {
   return tableReady;
 }
 
-/** Counts one CoinGecko call against today's and this month's budget; false when it would exceed either. */
+/**
+ * Counts one upstream call against today's and this month's budget.
+ * `cg` is CoinGecko (low priority stops at half the day). `fh` is Finnhub.
+ * `yh` is Yahoo. False means do not call that upstream; serve a longer cache or another source.
+ */
 export async function reserveCredit(
   db: BudgetDb | undefined,
   priority: 'high' | 'low',
   now = new Date(),
   waitUntil?: (p: Promise<unknown>) => void,
+  budget: BudgetName = 'cg',
 ): Promise<Reservation> {
-  const day = dayKey(now);
-  const cap = priority === 'low' ? Math.floor(DAILY_CREDITS * LOW_PRIORITY_SHARE) : DAILY_CREDITS;
+  const limits = BUDGETS[budget];
+  const day = budgetDay(budget, now);
+  const dailyCap = budget === 'cg' && priority === 'low' ? Math.floor(limits.daily * LOW_PRIORITY_SHARE) : limits.daily;
   if (db) {
     try {
       await ensureTable(db);
       const today = await db.prepare('SELECT used FROM api_budget WHERE day = ?').bind(day).first<{ used: number }>();
       const month = await db
         .prepare('SELECT COALESCE(SUM(used), 0) AS used FROM api_budget WHERE day LIKE ?')
-        .bind(`${day.slice(0, 7)}-%`)
+        .bind(budgetMonthLike(budget, now))
         .first<{ used: number }>();
       const usedDay = Number(today?.used ?? 0);
       const usedMonth = Number(month?.used ?? 0);
-      const share = usedDay / DAILY_CREDITS;
-      if (usedDay >= cap || usedMonth >= MONTHLY_CREDITS) return { ok: false, share: Math.max(share, usedMonth >= MONTHLY_CREDITS ? 1 : share) };
+      const share = usedDay / limits.daily;
+      if (usedDay >= dailyCap || usedMonth >= limits.monthly) return { ok: false, share: Math.max(share, usedMonth >= limits.monthly ? 1 : share) };
       const write = db
         .prepare('INSERT INTO api_budget (day, used) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET used = used + 1')
         .bind(day)
         .run();
       if (waitUntil) waitUntil(write.catch(() => undefined));
       else await write;
-      return { ok: true, share: (usedDay + 1) / DAILY_CREDITS };
+      return { ok: true, share: (usedDay + 1) / limits.daily };
     } catch {
       /* fall through to the in-memory guard */
     }
   }
   const used = memory.get(day) ?? 0;
-  if (used >= Math.min(cap, MEMORY_DAILY)) return { ok: false, share: 1 };
+  if (used >= Math.min(dailyCap, limits.memory)) return { ok: false, share: 1 };
   memory.set(day, used + 1);
-  return { ok: true, share: (used + 1) / DAILY_CREDITS };
+  return { ok: true, share: (used + 1) / limits.daily };
 }
 
 /* ---------- Xahau pair list (all tokens vs XAH, USD and XRP) ---------- */

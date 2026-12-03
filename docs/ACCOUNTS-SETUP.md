@@ -13,10 +13,14 @@ dostępne (Worker bez D1/KV albo stary Worker bez ścieżek `/auth` i `/sync`).
 ## Co powstanie
 
 - Konta: GitHub, Google oraz e-mail + hasło.
-- Hasła są liczone w Workerze przez **PBKDF2-SHA-256** (100 000 iteracji,
-  losowa sól, WebCrypto). Jawne hasło nie jest zapisywane.
-- Sesja to losowy token w ciasteczku **HttpOnly** (`opencharts_session`),
-  `Secure` + `SameSite=None` na HTTPS. Token siedzi w KV (TTL 30 dni).
+- Hasła są liczone w Workerze przez **PBKDF2-SHA-256** (600 000 iteracji,
+  losowa sól, WebCrypto). Starsze skróty (100 000) są podnoszone przy następnym
+  udanym logowaniu, bez proszenia użytkownika o nowe hasło. Jawne hasło nie jest zapisywane.
+- Sesja to losowy token w ciasteczku **HttpOnly** (`opencharts_session`).
+  Na `swapwick.com` ciasteczko jest pierwszej strony: `Secure` + `SameSite=Lax`.
+  Na hoście `workers.dev` zostaje `Secure` + `SameSite=None` + `Partitioned`,
+  dopóki trasa `/api` nie działa. Token siedzi w KV (TTL 30 dni) i nie wraca
+  do JavaScriptu, gdy żądanie przyszło na `swapwick.com`.
 - Prywatne dane konta (klucze `opencharts:…`, w tym rysunki) są w KV pod
   `data:<userId>`. Użytkownik B nie może odczytać danych użytkownika A —
   potwierdzają to testy `npm run worker:test`.
@@ -39,10 +43,10 @@ npx wrangler d1 create opencharts-accounts
 npx wrangler kv namespace create ACCOUNTS
 ```
 
-Wrangler wypisze `database_id` oraz `id` przestrzeni KV. Odkomentuj w
-`worker/wrangler.toml` bloki `[[d1_databases]]` i `[[kv_namespaces]]` i wklej
-**prawdziwe** identyfikatory (nie wymyślaj ich). Nie commituj `account_id` ani
-sekretów.
+Wrangler wypisze `database_id` oraz `id` przestrzeni KV. Nie wklejaj ich do
+`worker/wrangler.toml`. Przy deployu ustaw zmienne środowiskowe
+`OPENCHARTS_D1_ID` i `OPENCHARTS_KV_ID` (skrypt `npm run worker:deploy` wstawia
+je do pliku, którego git nie śledzi). Nie commituj `account_id` ani sekretów.
 
 Zastosuj migrację schematu użytkowników (lokalnie do testów i na koncie
 Cloudflare):
@@ -117,14 +121,20 @@ APP_ORIGIN = "https://swapwick.com/"
 ## 6. Wdróż Workera
 
 ```bash
-cd worker
-npx wrangler deploy
+export OPENCHARTS_D1_ID="…"    # database_id z panelu D1, baza opencharts-accounts
+export OPENCHARTS_KV_ID="…"    # id namespace KV podpiętego jako ACCOUNTS
+npm run worker:deploy
 ```
 
+Nie uruchamiaj `npx wrangler deploy` wprost na `worker/wrangler.toml`: identyfikatory
+są tam znacznikami `$OPENCHARTS_D1_ID` i `$OPENCHARTS_KV_ID`, a wdrożenie bez
+podstawienia zostałoby odrzucone. Wartości są w panelu Cloudflare i w historii
+gita sprzed tej zmiany. Nie commituj ich z powrotem.
+
 Nazwa skryptu ma pozostać `opencharts-proxy`. Publiczny URL bez zmian:
-`https://opencharts-proxy.opencharts.workers.dev`. Frontend już z niego korzysta
-(`src/config.ts`), więc po wdrożeniu tego samego Workera konta zaczną działać
-bez przebudowy strony — o ile D1, KV i sekrety są na miejscu.
+`https://opencharts-proxy.opencharts.workers.dev`. Callback GitHub i Google
+zostaje na tym hoście. Frontend na `swapwick.com` woła `/api`, gdy ta trasa
+odpowiada JSON-em; do tego czasu zostaje przy `workers.dev`.
 
 Sprawdzenie:
 
@@ -148,14 +158,68 @@ npm run worker:test
   `opencharts:…`, z wyjątkiem `opencharts:stocks-proxy`) i strona odświeża się.
 - **Sync now** ponawia to scalenie. Wylogowanie nie kasuje lokalnych rysunków.
 - Przyciski GitHub / Google są zwykłymi linkami w tej samej karcie. Po zgodzie
-  GitHub wraca na callback Workera, a Worker odsyła przeglądarkę na
-  `https://swapwick.com/#account=code&c=…`. Strona wymienia ten jednorazowy kod
-  w `POST /auth/exchange`. Ciasteczko sesji jest `SameSite=None; Secure; Partitioned`,
-  żeby działało, gdy wykres i Worker są na różnych domenach. Gdy przeglądarka
-  i tak odrzuci ciasteczko, sesja jest w `localStorage` pod kluczem
-  `swapwick-session` (poza synchronizacją rysunków) i idzie w nagłówku
-  `Authorization`. Po wdrożeniu tej wersji Workera trzeba zrobić `wrangler deploy`,
-  inaczej strona woła `/auth/exchange`, którego stary Worker nie ma.
+  GitHub wraca na callback Workera (`workers.dev`), a Worker odsyła przeglądarkę
+  tylko na adres z białej listy (`https://swapwick.com/`, `https://www.swapwick.com/`
+  albo `https://sellthenews.github.io/opencharts/`), nawet gdy `APP_ORIGIN` jest puste
+  albo ustawione na inny host. W adresie jest jednorazowy kod
+  `#account=code&c=…`. Strona wymienia go w `POST /auth/exchange`.
+  Gdy API jest na `swapwick.com/api`, odpowiedź ustawia ciasteczko pierwszej strony
+  i **nie** oddaje tokenu do JavaScriptu. Gdy strona nadal woła `workers.dev`
+  i przeglądarka odrzuci ciasteczko, token z tej odpowiedzi trafia tylko do
+  `sessionStorage` (klucz `swapwick-session`). Stary zapis w `localStorage` jest usuwany.
+- Powrót OAuth nigdy nie używa dowolnego nagłówka `Origin`.
+
+## 8. Ta sama domena i nagłówki strony
+
+Dwie osobne rzeczy w Cloudflare. Żadna nie wymaga zmiany callbacku GitHub/Google.
+
+### A. API pod `https://swapwick.com/api` (wystarczy do ciasteczka pierwszej strony)
+
+1. Domena `swapwick.com` musi być strefą w Cloudflare (serwerów nazw nie da się
+   zastąpić samą regułą na GitHub Pages).
+2. DNS: rekord, który dziś wskazuje GitHub Pages, zostaw. Dopóki nie włączasz
+   punktu B, nie przekierowuj całego hosta na Workera.
+3. Workers → `opencharts-proxy` → Settings → Domains & Routes → Add route:
+   - `swapwick.com/api*`
+   - `www.swapwick.com/api*`
+   Obie na skrypt `opencharts-proxy`. Gwiazdka jest potrzebna, bo ścieżki to
+   `/api/auth/…`, `/api/v8/…`, `/api/api/stock-live`.
+4. Wdróż Workera (`npm run worker:deploy`) **zanim** zapiszesz trasy, inaczej
+   `/api` odpowie starą wersją. Po wdrożeniu strona sama wykrywa JSON z
+   `/api/auth/me` i przełącza się z `workers.dev`. Do tego momentu zostaje przy
+   starym hoście, więc wykres nie gaśnie.
+5. Sprawdzenie: `curl -sSI https://swapwick.com/api/auth/me` ma być JSON
+   (`401` bez ciasteczka) z `x-content-type-options: nosniff` i
+   `content-security-policy` zawierającym `frame-ancestors 'none'`.
+
+### B. Nagłówki HTML (CSP, zakaz ramek)
+
+GitHub Pages nie ustawia własnych nagłówków, a `frame-ancestors` w tagu `<meta>`
+przeglądarki ignorują. Dwa równoważne sposoby:
+
+**Transform Rules** (HTML zostaje na GitHub Pages; strefa musi być proxy'owana
+pomarańczową chmurką, inaczej reguła nie działa):
+
+Rules → Transform Rules → Modify Response Header, dla hosta `swapwick.com` i `www`:
+
+| Nagłówek | Wartość |
+| --- | --- |
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Content-Security-Policy` | wartość `PAGE_CSP` w `worker/security.ts` |
+
+**Albo Worker przed stroną.** Ustaw zmienną `PAGES_ORIGIN` na
+`https://sellthenews.github.io/opencharts` (bez ukośnika na końcu; nie na
+`swapwick.com`, bo to pętla) i dodaj trasy `swapwick.com/*` oraz
+`www.swapwick.com/*` na ten sam Worker. Ścieżki `/api*` obsługuje Worker,
+reszta jest pobierana z GitHub Pages i dostaje te same nagłówki, w tym
+`frame-ancestors 'none'`. Nie dodawaj trasy `/*`, dopóki `PAGES_ORIGIN` nie jest
+ustawione: bez niej Worker odpowiada `404` na HTML.
+
+Callback OAuth zostaje `https://opencharts-proxy.opencharts.workers.dev/auth/github/callback`
+(i analogicznie Google). Nie dopisuj `https://swapwick.com/api/auth/…`, dopóki
+świadomie nie ustawisz `OAUTH_CALLBACK_ORIGIN`.
 
 ## Czego nie robić
 

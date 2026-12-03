@@ -23,17 +23,13 @@ import {
   stretchTtl,
   yahooTtl,
 } from './market';
-import { loadStockCandles, parseStockLiveQuery, stockCacheKey, stockLiveTtl } from './stock-live';
+import { loadStockCandles, parseStockLiveQuery, stockBaseInterval, stockCacheKey, stockLiveTtl } from './stock-live';
+import { applyApiSecurityHeaders, applyPageSecurityHeaders, isFirstPartyHost, isFirstPartyRequest, originAllowed, unwrapSameOriginApi } from './security';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://swapwick.com',
-  'https://www.swapwick.com',
-  'https://sellthenews.github.io',
-  'http://127.0.0.1:4173',
-  'http://localhost:4173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-]);
+export interface CorsCtx {
+  env?: Env;
+  allowAuthorization: boolean;
+}
 
 const UPSTREAMS = ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com'] as const;
 
@@ -88,13 +84,15 @@ export interface WorkerRuntime {
   fetch?: typeof fetch;
 }
 
-function corsHeaders(origin: string | null): Headers {
+function corsHeaders(origin: string | null, ctx?: CorsCtx): Headers {
   const headers = new Headers();
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && originAllowed(origin, ctx?.env)) {
     headers.set('Access-Control-Allow-Origin', origin);
     headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
     headers.set('Access-Control-Allow-Credentials', 'true');
-    headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    // Authorization is only for the cross-site workers.dev fallback. The same-site
+    // /api route authenticates with the cookie and does not list that header.
+    headers.set('Access-Control-Allow-Headers', ctx?.allowAuthorization ? 'Content-Type, Authorization' : 'Content-Type');
     headers.set('Access-Control-Max-Age', '86400');
     headers.set('Access-Control-Expose-Headers', 'X-Swapwick-Cache, X-Swapwick-Upstream, X-Swapwick-Fallback');
     headers.set('Vary', 'Origin');
@@ -102,14 +100,14 @@ function corsHeaders(origin: string | null): Headers {
   return headers;
 }
 
-function applyCors(headers: Headers, origin: string | null): void {
-  const extra = corsHeaders(origin);
+function applyCors(headers: Headers, origin: string | null, ctx?: CorsCtx): void {
+  const extra = corsHeaders(origin, ctx);
   extra.forEach((value, key) => headers.set(key, value));
 }
 
-function jsonError(status: number, message: string, origin: string | null): Response {
+function jsonError(status: number, message: string, origin: string | null, ctx?: CorsCtx): Response {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   return new Response(JSON.stringify({ error: message }), { status, headers });
 }
 
@@ -250,10 +248,10 @@ function parseYieldCsv(text: string): Record<string, Array<{ time: number; close
 
 const recentVisits = new Map<string, number>();
 
-async function visitResponse(request: Request, env: Env | undefined, origin: string | null): Promise<Response> {
+async function visitResponse(request: Request, env: Env | undefined, origin: string | null, ctx?: CorsCtx): Promise<Response> {
   const kv = env?.ACCOUNTS;
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   let n = 0;
   if (kv) {
     const raw = await kv.get('meta:visits');
@@ -273,14 +271,14 @@ async function visitResponse(request: Request, env: Env | undefined, origin: str
   return new Response(JSON.stringify({ n }), { status: 200, headers });
 }
 
-async function xrpQuoteResponse(origin: string | null): Promise<Response> {
+async function xrpQuoteResponse(origin: string | null, ctx?: CorsCtx): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? caches.default : undefined;
   const cacheKey = new Request('https://opencharts-proxy.cache/quotes/xrp');
   const hit = cache ? await cache.match(cacheKey) : undefined;
   if (hit) {
     const headers = new Headers(hit.headers);
     headers.set('X-Swapwick-Cache', 'HIT');
-    applyCors(headers, origin);
+    applyCors(headers, origin, ctx);
     return new Response(hit.body, { status: 200, headers });
   }
   const read = async (url: string, pick: (data: unknown) => number): Promise<number | null> => {
@@ -312,19 +310,19 @@ async function xrpQuoteResponse(origin: string | null): Promise<Response> {
   });
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=15' });
   if (cache) await cache.put(cacheKey, new Response(body, { headers }));
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   headers.set('X-Swapwick-Cache', 'MISS');
   return new Response(body, { status: 200, headers });
 }
 
-async function treasuryYieldResponse(origin: string | null): Promise<Response> {
+async function treasuryYieldResponse(origin: string | null, ctx?: CorsCtx): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? caches.default : undefined;
   const cacheKey = new Request('https://opencharts-proxy.cache/treasury/yields');
   const hit = cache ? await cache.match(cacheKey) : undefined;
   if (hit) {
     const headers = new Headers(hit.headers);
     headers.set('X-Swapwick-Cache', 'HIT');
-    applyCors(headers, origin);
+    applyCors(headers, origin, ctx);
     return new Response(hit.body, { status: 200, headers });
   }
   const year = new Date().getUTCFullYear();
@@ -344,12 +342,12 @@ async function treasuryYieldResponse(origin: string | null): Promise<Response> {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=21600' });
   const body = JSON.stringify({ series, source: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/' });
   if (cache) await cache.put(cacheKey, new Response(body, { headers }));
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   headers.set('X-Swapwick-Cache', 'MISS');
   return new Response(body, { status: 200, headers });
 }
 
-function marketResponse(result: MarketResult, origin: string | null, clientCap?: number): Response {
+function marketResponse(result: MarketResult, origin: string | null, clientCap?: number, ctx?: CorsCtx): Response {
   const { res, hit } = result;
   const headers = new Headers();
   headers.set('Content-Type', res.headers.get('Content-Type') || 'application/json; charset=utf-8');
@@ -360,7 +358,7 @@ function marketResponse(result: MarketResult, origin: string | null, clientCap?:
   const fallback = res.headers.get('X-Swapwick-Fallback');
   if (fallback) headers.set('X-Swapwick-Fallback', fallback);
   headers.set('X-Swapwick-Cache', hit ? 'HIT' : 'MISS');
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
@@ -583,12 +581,12 @@ interface RpcCall {
 
 type RpcParse = { call: RpcCall } | { error: Response };
 
-function parseRpcBody(payload: { method?: unknown; params?: unknown }, network: 'xrpl' | 'xahau', origin: string | null): RpcParse {
+function parseRpcBody(payload: { method?: unknown; params?: unknown }, network: 'xrpl' | 'xahau', origin: string | null, ctx?: CorsCtx): RpcParse {
   const method = typeof payload.method === 'string' ? payload.method : '';
-  if (!LEDGER_METHODS.has(method)) return { error: jsonError(403, 'Method not allowed', origin) };
+  if (!LEDGER_METHODS.has(method)) return { error: jsonError(403, 'Method not allowed', origin, ctx) };
   const params = payload.params;
   if (params !== undefined && (!Array.isArray(params) || params.length > 1 || (params[0] != null && typeof params[0] !== 'object'))) {
-    return { error: jsonError(403, 'Invalid params', origin) };
+    return { error: jsonError(403, 'Invalid params', origin, ctx) };
   }
   return { call: { network, payload: { method, params: (params as unknown[] | undefined) ?? [{}] } } };
 }
@@ -632,21 +630,21 @@ async function cachedLedger(call: RpcCall, runtime: WorkerRuntime, peeked = fals
   return { res, hit: false };
 }
 
-function stockLiveResponse(cached: Response, origin: string | null, hit: boolean): Response {
+function stockLiveResponse(cached: Response, origin: string | null, hit: boolean, ctx?: CorsCtx): Response {
   const headers = new Headers(cached.headers);
   headers.set('Content-Type', 'application/json; charset=utf-8');
   headers.set('X-Swapwick-Cache', hit ? 'HIT' : 'MISS');
   headers.set('X-Swapwick-Upstream', 'stock-live');
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   return new Response(cached.body, { status: cached.status, headers });
 }
 
-function rpcResponse(result: MarketResult, origin: string | null): Response {
+function rpcResponse(result: MarketResult, origin: string | null, ctx?: CorsCtx): Response {
   const headers = new Headers();
   headers.set('Content-Type', result.res.headers.get('Content-Type') || 'application/json; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Swapwick-Cache', result.hit ? 'HIT' : 'MISS');
-  applyCors(headers, origin);
+  applyCors(headers, origin, ctx);
   return new Response(result.res.body, { status: result.res.status, statusText: result.res.statusText, headers });
 }
 
@@ -718,11 +716,12 @@ async function cachedXahauPairs(runtime: WorkerRuntime): Promise<MarketResult> {
   return { res: res.clone(), hit: false };
 }
 
-export async function handleRequest(request: Request, runtime: WorkerRuntime = {}, env?: Env): Promise<Response> {
+async function dispatch(request: Request, runtime: WorkerRuntime = {}, env?: Env): Promise<Response> {
   const origin = request.headers.get('Origin');
+  const ctx: CorsCtx = { env, allowAuthorization: !isFirstPartyRequest(request) };
 
   if (request.method === 'OPTIONS') {
-    const headers = corsHeaders(origin);
+    const headers = corsHeaders(origin, ctx);
     headers.set('Cache-Control', 'public, max-age=86400');
     return new Response(null, { status: 204, headers });
   }
@@ -738,18 +737,18 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     route = marketRoute(url);
     if (route) {
       const hit = await peekRoute(route, runtime);
-      if (hit) return marketResponse({ res: hit, hit: true }, origin, route.clientCap);
+      if (hit) return marketResponse({ res: hit, hit: true }, origin, route.clientCap, ctx);
     }
     if (url.pathname === '/api/stock-live') {
       const parsed = parseStockLiveQuery(url);
       if ('query' in parsed) {
         const hit = await cacheMatch(runtime, stockCacheKey(parsed.query));
-        if (hit) return stockLiveResponse(hit, origin, true);
+        if (hit) return stockLiveResponse(hit, origin, true, ctx);
       }
     }
   } else if (request.method === 'POST' && rpcNet) {
     try {
-      const parsed = parseRpcBody((await request.clone().json()) as { method?: unknown; params?: unknown }, rpcNet, origin);
+      const parsed = parseRpcBody((await request.clone().json()) as { method?: unknown; params?: unknown }, rpcNet, origin, ctx);
       if ('call' in parsed) {
         rpcCall = parsed.call;
         if (ledgerTtl(rpcCall.payload.method, rpcCall.payload.params) > 0) {
@@ -760,16 +759,20 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     } catch {
       /* handled below with the normal checks */
     }
-    if (rpcPeek) return rpcResponse(rpcPeek, origin);
+    if (rpcPeek) return rpcResponse(rpcPeek, origin, ctx);
   }
 
   if (rateLimited(request)) {
     const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '60' });
-    applyCors(headers, origin);
+    applyCors(headers, origin, ctx);
     return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), { status: 429, headers });
   }
 
-  const accounts = await tryHandleAccounts(request, env, { origin, jsonError, applyCors });
+  const accounts = await tryHandleAccounts(request, env, {
+    origin,
+    jsonError: (status, message, o) => jsonError(status, message, o, ctx),
+    applyCors: (headers, o) => applyCors(headers, o, ctx),
+  });
   if (accounts) return accounts;
 
   if (request.method === 'POST' && rpcNet) {
@@ -777,41 +780,41 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     try {
       payload = (await request.json()) as { method?: unknown; params?: unknown };
     } catch {
-      return jsonError(400, 'Invalid JSON', origin);
+      return jsonError(400, 'Invalid JSON', origin, ctx);
     }
-    const parsed = parseRpcBody(payload, rpcNet, origin);
+    const parsed = parseRpcBody(payload, rpcNet, origin, ctx);
     if ('error' in parsed) return parsed.error;
     try {
-      return rpcResponse(await cachedLedger(parsed.call, runtime, true), origin);
+      return rpcResponse(await cachedLedger(parsed.call, runtime, true), origin, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `Proxy error: ${message}`, origin);
+      return jsonError(502, `Proxy error: ${message}`, origin, ctx);
     }
   }
 
   if (url.pathname === '/visits' && (request.method === 'GET' || request.method === 'POST')) {
-    return visitResponse(request, env, origin);
+    return visitResponse(request, env, origin, ctx);
   }
 
   if (request.method !== 'GET') {
-    return jsonError(405, 'Method not allowed', origin);
+    return jsonError(405, 'Method not allowed', origin, ctx);
   }
 
   if (url.pathname === '/quotes/xrp' && request.method === 'GET') {
     try {
-      return await xrpQuoteResponse(origin);
+      return await xrpQuoteResponse(origin, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `XRP quotes: ${message}`, origin);
+      return jsonError(502, `XRP quotes: ${message}`, origin, ctx);
     }
   }
 
   if (url.pathname === '/treasury/yields') {
     try {
-      return await treasuryYieldResponse(origin);
+      return await treasuryYieldResponse(origin, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `Treasury: ${message}`, origin);
+      return jsonError(502, `Treasury: ${message}`, origin, ctx);
     }
   }
 
@@ -819,48 +822,64 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
     const key = (env?.XAMAN_API_KEY ?? '').trim();
     const apiKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key) ? key : null;
     const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
-    applyCors(headers, origin);
+    applyCors(headers, origin, ctx);
     return new Response(JSON.stringify({ apiKey }), { status: 200, headers });
   }
 
   if (url.pathname === '/api/stock-live') {
     const parsed = parseStockLiveQuery(url);
-    if ('error' in parsed) return jsonError(400, parsed.error, origin);
+    if ('error' in parsed) return jsonError(400, parsed.error, origin, ctx);
     try {
-      const body = await loadStockCandles(parsed.query, env, runtime.fetch ?? fetch);
-      const ttl = stockLiveTtl(parsed.query.interval);
+      let allowFinnhub = true;
+      let ttl = stockLiveTtl(parsed.query.interval);
+      const daily = stockBaseInterval(parsed.query.interval) === '1D';
+      const wantsFinnhub = daily && parsed.query.region !== 'PL' && !parsed.query.symbol.includes('.') && Boolean((env?.FINNHUB_API_KEY ?? '').trim());
+      if (wantsFinnhub) {
+        const reservation = await reserveCredit(env?.DB, 'high', new Date(), runtime.waitUntil, 'fh');
+        if (!reservation.ok) {
+          allowFinnhub = false;
+          ttl = Math.max(ttl * 4, 3600);
+        } else ttl = stretchTtl(ttl, reservation.share, true, true);
+      }
+      const usesYahoo = parsed.query.region !== 'PL' && (!wantsFinnhub || !allowFinnhub);
+      if (usesYahoo) {
+        const reservation = await reserveCredit(env?.DB, 'high', new Date(), runtime.waitUntil, 'yh');
+        if (!reservation.ok) return jsonError(503, 'Market data budget exhausted', origin, ctx);
+        ttl = Math.max(ttl, stretchTtl(stockLiveTtl(parsed.query.interval), reservation.share, true, true));
+      }
+      const body = await loadStockCandles(parsed.query, env, runtime.fetch ?? fetch, { allowFinnhub });
       const headers = new Headers({
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': `public, max-age=${ttl}`,
       });
       const stored = new Response(JSON.stringify(body), { status: 200, headers });
       await cachePut(runtime, stockCacheKey(parsed.query), stored.clone());
-      return stockLiveResponse(stored, origin, false);
+      return stockLiveResponse(stored, origin, false, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `Stock data: ${message}`, origin);
+      return jsonError(502, `Stock data: ${message}`, origin, ctx);
     }
   }
 
   if (url.pathname === '/dex/xahau/pairs') {
     try {
-      return marketResponse(await cachedXahauPairs(runtime), origin, 600);
+      return marketResponse(await cachedXahauPairs(runtime), origin, 600, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `Proxy error: ${message}`, origin);
+      return jsonError(502, `Proxy error: ${message}`, origin, ctx);
     }
   }
 
   const gtPath = parseGtPath(url.pathname);
   if (gtPath) {
     const invalid = validateQuery(url, GT_PARAMS);
-    if (invalid) return jsonError(403, invalid, origin);
-    if (!route) return jsonError(404, 'Not found', origin);
+    if (invalid) return jsonError(403, invalid, origin, ctx);
+    if (!route) return jsonError(404, 'Not found', origin, ctx);
     try {
-      return marketResponse(await proxyGecko(route.pathAndQuery, runtime, env, true), origin, route.clientCap);
+      return marketResponse(await proxyGecko(route.pathAndQuery, runtime, env, true), origin, route.clientCap, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return jsonError(502, `Proxy error: ${message}`, origin);
+      return jsonError(502, `Proxy error: ${message}`, origin, ctx);
     }
   }
 
@@ -868,26 +887,83 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
   const isSearch = url.pathname === '/v1/finance/search';
 
   if (!symbol && !isSearch) {
-    return jsonError(404, 'Not found', origin);
+    return jsonError(404, 'Not found', origin, ctx);
   }
 
   if (symbol) {
     const invalid = validateQuery(url, CHART_PARAMS);
-    if (invalid) return jsonError(403, invalid, origin);
+    if (invalid) return jsonError(403, invalid, origin, ctx);
   } else {
     const invalid = validateQuery(url, SEARCH_PARAMS);
-    if (invalid) return jsonError(403, invalid, origin);
+    if (invalid) return jsonError(403, invalid, origin, ctx);
     const q = url.searchParams.get('q') ?? '';
-    if (!q) return jsonError(403, 'Missing q', origin);
+    if (!q) return jsonError(403, 'Missing q', origin, ctx);
   }
 
-  if (!route) return jsonError(404, 'Not found', origin);
+  if (!route) return jsonError(404, 'Not found', origin, ctx);
   try {
-    return marketResponse(await cachedUpstream(route.pathAndQuery, route.ttl, runtime, true), origin, route.clientCap);
+    const yh = await reserveCredit(env?.DB, 'high', new Date(), runtime.waitUntil, 'yh');
+    if (!yh.ok) return jsonError(503, 'Market data budget exhausted', origin, ctx);
+    const ttl = stretchTtl(route.ttl, yh.share, true, true);
+    return marketResponse(await cachedUpstream(route.pathAndQuery, ttl, runtime, true), origin, route.clientCap, ctx);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return jsonError(502, `Proxy error: ${message}`, origin);
+    return jsonError(502, `Proxy error: ${message}`, origin, ctx);
   }
+}
+
+function pagesOrigin(env?: Env): string | null {
+  const raw = (env?.PAGES_ORIGIN ?? '').trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (isFirstPartyHost(url.hostname)) return null;
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** HTML for swapwick.com when this Worker is routed in front of GitHub Pages. */
+async function serveSite(request: Request, runtime: WorkerRuntime, env?: Env): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    applyPageSecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers });
+  }
+  const origin = pagesOrigin(env);
+  if (!origin) {
+    const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    applyPageSecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers });
+  }
+  const incoming = new URL(request.url);
+  const target = `${origin}${incoming.pathname}${incoming.search}`;
+  const doFetch = runtime.fetch ?? fetch;
+  const upstream = await doFetch(target, {
+    method: request.method,
+    redirect: 'follow',
+    headers: {
+      Accept: request.headers.get('Accept') ?? 'text/html,application/xhtml+xml,*/*',
+      'User-Agent': UA,
+    },
+  });
+  const headers = new Headers(upstream.headers);
+  headers.delete('set-cookie');
+  applyPageSecurityHeaders(headers);
+  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+}
+
+export async function handleRequest(request: Request, runtime: WorkerRuntime = {}, env?: Env): Promise<Response> {
+  const url = new URL(request.url);
+  if (isFirstPartyHost(url.hostname) && url.pathname !== '/api' && !url.pathname.startsWith('/api/')) {
+    return serveSite(request, runtime, env);
+  }
+  const res = await dispatch(unwrapSameOriginApi(request), runtime, env);
+  const headers = new Headers(res.headers);
+  applyApiSecurityHeaders(headers);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
 export default {
