@@ -35,7 +35,7 @@ type BinanceRow = [
 ];
 
 function rowToCandle(row: BinanceRow): Candle {
-  return {
+  const candle: Candle = {
     time: Math.floor(row[0] / 1000),
     open: Number(row[1]),
     high: Number(row[2]),
@@ -43,6 +43,9 @@ function rowToCandle(row: BinanceRow): Candle {
     close: Number(row[4]),
     volume: Number(row[5]),
   };
+  const takerBuy = Number(row[9]);
+  if (Number.isFinite(takerBuy)) candle.takerBuyBase = takerBuy;
+  return candle;
 }
 
 async function fetchKlines(

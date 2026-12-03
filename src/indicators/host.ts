@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { HistogramSeries, LineSeries, LineStyle } from 'lightweight-charts';
-import type { IChartApi, IPriceLine, ISeriesApi, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
+import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createSeriesMarkers } from 'lightweight-charts';
+import type {
+  IChartApi,
+  IPriceLine,
+  IPrimitivePaneRenderer,
+  IPrimitivePaneView,
+  ISeriesApi,
+  ISeriesMarkersPluginApi,
+  ISeriesPrimitive,
+  SeriesAttachedParameter,
+  SeriesType,
+  Time,
+  UTCTimestamp,
+} from 'lightweight-charts';
 import { t } from '../i18n';
 import type { Candle } from '../sources/types';
 import type { SessionKind } from '../timezone';
@@ -36,6 +48,61 @@ import {
 import { fibRetracementPrice } from '../drawings-math';
 import { indicatorPane, type IndicatorInstance, type LinePoint } from './types';
 import { canPatchCandles, indicatorPlots, plotsFromTail, type PlotContext, type PlotPoint } from './plot';
+import { buildSwapwickCvd, compactVolume, resolveCvdReset, swapwickCvdLegend, type CvdBuild } from './swapwick-cvd';
+
+type IndSeries = ISeriesApi<'Line'> | ISeriesApi<'Histogram'> | ISeriesApi<'Candlestick'>;
+
+/** Thin vertical ticks where Swapwick CVD returns to zero. */
+class CvdResetLines implements ISeriesPrimitive<Time> {
+  private times: Time[] = [];
+  private chart: IChartApi | null = null;
+  private readonly view: IPrimitivePaneView;
+  private readonly views: readonly IPrimitivePaneView[];
+
+  constructor() {
+    const renderer: IPrimitivePaneRenderer = {
+      draw: (target) => {
+        const chart = this.chart;
+        if (!chart || !this.times.length) return;
+        const scale = chart.timeScale();
+        target.useMediaCoordinateSpace((scope) => {
+          const { context, mediaSize } = scope as { context: CanvasRenderingContext2D; mediaSize: { height: number } };
+          context.save();
+          context.strokeStyle = 'rgba(120, 123, 134, 0.9)';
+          context.lineWidth = 1;
+          for (const time of this.times) {
+            const x = scale.timeToCoordinate(time);
+            if (x == null) continue;
+            const px = Math.round(x) + 0.5;
+            context.beginPath();
+            context.moveTo(px, 0);
+            context.lineTo(px, mediaSize.height);
+            context.stroke();
+          }
+          context.restore();
+        });
+      },
+    };
+    this.view = { renderer: () => renderer };
+    this.views = [this.view];
+  }
+
+  setTimes(times: Time[]): void {
+    this.times = times;
+  }
+
+  attached(param: SeriesAttachedParameter<Time>): void {
+    this.chart = param.chart;
+  }
+
+  detached(): void {
+    this.chart = null;
+  }
+
+  paneViews(): readonly IPrimitivePaneView[] {
+    return this.views;
+  }
+}
 
 function lineBase(color: string, width: 1 | 2 | 3 | 4 = 1) {
   return {
@@ -94,6 +161,7 @@ const KIND_COLOR: Record<string, string> = {
   autoTrend: '#42a5f5',
   maOf: '#ab47bc',
   cvd: '#ffa726',
+  swapwickCvd: '#26a69a',
   footprint: '#8d6e63',
 };
 
@@ -142,7 +210,7 @@ function valueAtOrBefore(points: PlotPoint[], time: number): number | null {
 }
 
 function formatLegendValue(kind: string, value: number): string {
-  if (kind === 'volume' || kind === 'obv' || kind === 'cvd' || kind === 'cumVol') {
+  if (kind === 'volume' || kind === 'obv' || kind === 'cvd' || kind === 'cumVol' || kind === 'swapwickCvd') {
     const abs = Math.abs(value);
     const sign = value < 0 ? '-' : '';
     if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(2)}B`;
@@ -168,8 +236,11 @@ function formatLegendValue(kind: string, value: number): string {
 }
 
 export class IndicatorHost {
-  private series: (ISeriesApi<'Line'> | ISeriesApi<'Histogram'>)[] = [];
+  private series: IndSeries[] = [];
   private pivotLines: IPriceLine[] = [];
+  private cvdMarkers = new Map<string, ISeriesMarkersPluginApi<Time>>();
+  private cvdResets = new Map<string, CvdResetLines>();
+  private marketName = '';
   private lastData: Candle[] = [];
   private lastItems: IndicatorInstance[] = [];
   private vpCanvas: HTMLCanvasElement | null = null;
@@ -179,8 +250,8 @@ export class IndicatorHost {
   private paneObs: ResizeObserver | null = null;
   private profileRange: { from: number; to: number } | null = null;
   private resizeTimer = 0;
-  private bindings: { id: string; series: (ISeriesApi<'Line'> | ISeriesApi<'Histogram'>)[] }[] = [];
-  private currentBind: (ISeriesApi<'Line'> | ISeriesApi<'Histogram'>)[] | null = null;
+  private bindings: { id: string; series: IndSeries[] }[] = [];
+  private currentBind: IndSeries[] | null = null;
   private lastMap: PaneMap = {};
   private lastPlots = new Map<string, PlotPoint[][]>();
   private lastApply: ApplyTiming = { mode: 'full', ms: 0 };
@@ -226,6 +297,26 @@ export class IndicatorHost {
 
   setChartInterval(id: string): void {
     this.chartInterval = id;
+  }
+
+  setMarketName(name: string): void {
+    this.marketName = name;
+  }
+
+  captions(): Record<string, { text: string; title: string }> {
+    const out: Record<string, { text: string; title: string }> = {};
+    if (!this.lastData.length) return out;
+    for (const item of this.lastItems) {
+      if (item.kind !== 'swapwickCvd' || !item.visible) continue;
+      const build = this.swapwickBuild(this.lastData, item);
+      const reset = resolveCvdReset(item.params.reset, this.chartInterval);
+      const text = swapwickCvdLegend(reset, build.exact, this.marketName);
+      const title = build.exact
+        ? `${text}. Aggressive buy volume minus aggressive sell volume.`
+        : `${text} Estimated from where the close sits in the candle range. This is not exchange order flow.`;
+      out[item.id] = { text, title };
+    }
+    return out;
   }
 
   setSession(kind: SessionKind): void {
@@ -371,6 +462,10 @@ export class IndicatorHost {
     const visible = items.filter((i) => i.visible && !this.isHiddenByToggle(i));
     for (const item of visible) {
       if (item.kind === 'vpvr' || item.kind === 'vpfr' || item.kind === 'autoFib' || item.kind === 'autoTrend' || item.kind === 'footprint') continue;
+      if (item.kind === 'swapwickCvd') {
+        if (!this.patchSwapwickCvd(data, item)) return false;
+        continue;
+      }
       if (item.kind === 'pivots') {
         this.patchPivots(data, item);
         continue;
@@ -437,7 +532,7 @@ export class IndicatorHost {
     return PALETTE[slot % PALETTE.length]!;
   }
 
-  private keep(series: ISeriesApi<'Line'> | ISeriesApi<'Histogram'>): void {
+  private keep(series: IndSeries): void {
     this.series.push(series);
     this.currentBind?.push(series);
   }
@@ -446,6 +541,8 @@ export class IndicatorHost {
     for (const line of this.pivotLines) this.candles.removePriceLine(line);
     this.pivotLines = [];
     for (const s of this.series) this.chart.removeSeries(s);
+    this.cvdMarkers.clear();
+    this.cvdResets.clear();
     this.series = [];
     this.bindings = [];
     this.lastPlots.clear();
@@ -718,6 +815,8 @@ export class IndicatorHost {
       this.keep(hist);
     } else if (item.kind === 'cvd') {
       this.addPlotLines(indicatorPlots(item, data, this.plotCtx()), color, width, idx, true);
+    } else if (item.kind === 'swapwickCvd') {
+      this.addSwapwickCvd(data, item, idx, color);
     } else if (item.kind === 'maOf') {
       const plots = indicatorPlots(item, data, this.plotCtx());
       const base = this.chart.addSeries(LineSeries, { ...lineBase('#787b86', 1), lastValueVisible: false }, idx);
@@ -727,6 +826,150 @@ export class IndicatorHost {
       this.keep(base);
       this.keep(ma);
     }
+  }
+
+  private swapwickBuild(data: Candle[], item: IndicatorInstance): CvdBuild {
+    const reset = resolveCvdReset(item.params.reset, this.chartInterval);
+    const quote = item.params.source === 'quote';
+    const period = Math.max(2, Math.round(item.params.period ?? 20));
+    return buildSwapwickCvd(data, reset, quote, item.params.ma === 'on' ? period : null, item.params.divergences === 'on');
+  }
+
+  private paintCvdMarks(itemId: string, build: CvdBuild): void {
+    const markers = this.cvdMarkers.get(itemId);
+    const resets = this.cvdResets.get(itemId);
+    markers?.setMarkers(
+      build.divergences.map((mark) => ({
+        time: mark.time as UTCTimestamp,
+        position: mark.kind === 'higher-high' ? 'aboveBar' : 'belowBar',
+        shape: mark.kind === 'higher-high' ? 'arrowDown' : 'arrowUp',
+        color: '#f0b429',
+        size: 1,
+      })),
+    );
+    resets?.setTimes(build.bars.filter((bar) => bar.reset).map((bar) => bar.time as UTCTimestamp));
+  }
+
+  private addSwapwickCvd(data: Candle[], item: IndicatorInstance, idx: number, color: string): void {
+    const build = this.swapwickBuild(data, item);
+    const up = '#26a69a';
+    const down = '#ef5350';
+    const line = item.params.mode === 'line';
+    const priceFormat = { type: 'custom' as const, formatter: (value: number) => compactVolume(value), minMove: 0.01 };
+    const main = line
+      ? this.chart.addSeries(LineSeries, { ...lineBase(color, strokeWidth(item)), lastValueVisible: true, priceFormat }, idx)
+      : this.chart.addSeries(
+          CandlestickSeries,
+          {
+            upColor: up,
+            downColor: down,
+            borderVisible: false,
+            wickUpColor: up,
+            wickDownColor: down,
+            priceLineVisible: false,
+            lastValueVisible: true,
+            priceFormat,
+          },
+          idx,
+        );
+    if (line) {
+      main.setData(build.bars.map((bar) => ({ time: bar.time as UTCTimestamp, value: bar.close })));
+    } else {
+      main.setData(
+        build.bars.map((bar) => ({
+          time: bar.time as UTCTimestamp,
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        })),
+      );
+    }
+    main.createPriceLine({
+      price: 0,
+      color: '#787b86',
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      axisLabelVisible: false,
+      title: '',
+    });
+    this.keep(main);
+    const resets = new CvdResetLines();
+    resets.setTimes(build.bars.filter((bar) => bar.reset).map((bar) => bar.time as UTCTimestamp));
+    main.attachPrimitive(resets);
+    this.cvdResets.set(item.id, resets);
+    this.cvdMarkers.set(
+      item.id,
+      createSeriesMarkers(
+        main,
+        build.divergences.map((mark) => ({
+          time: mark.time as UTCTimestamp,
+          position: mark.kind === 'higher-high' ? 'aboveBar' : 'belowBar',
+          shape: mark.kind === 'higher-high' ? 'arrowDown' : 'arrowUp',
+          color: '#f0b429',
+          size: 1,
+        })),
+      ),
+    );
+    if (item.params.histogram === 'on') {
+      const hist = this.chart.addSeries(
+        HistogramSeries,
+        { priceScaleId: 'left', priceLineVisible: false, lastValueVisible: false, priceFormat },
+        idx,
+      );
+      hist.priceScale().applyOptions({ visible: false, scaleMargins: { top: 0.72, bottom: 0 } });
+      hist.setData(
+        build.bars.map((bar) => ({
+          time: bar.time as UTCTimestamp,
+          value: bar.delta,
+          color: bar.delta >= 0 ? up : down,
+        })),
+      );
+      this.keep(hist);
+    }
+    if (build.ema) {
+      const ema = this.chart.addSeries(LineSeries, { ...lineBase('#ab47bc', 1), priceFormat }, idx);
+      ema.setData(build.bars.map((bar, i) => ({ time: bar.time as UTCTimestamp, value: build.ema![i]! })));
+      this.keep(ema);
+    }
+  }
+
+  private patchSwapwickCvd(data: Candle[], item: IndicatorInstance): boolean {
+    const bind = this.bindings.find((row) => row.id === item.id);
+    if (!bind?.series.length) return false;
+    const build = this.swapwickBuild(data, item);
+    const last = build.bars[build.bars.length - 1];
+    if (!last) return false;
+    const up = '#26a69a';
+    const down = '#ef5350';
+    const time = last.time as UTCTimestamp;
+    const line = item.params.mode === 'line';
+    const main = bind.series[0]!;
+    if (line) (main as ISeriesApi<'Line'>).update({ time, value: last.close });
+    else {
+      (main as ISeriesApi<'Candlestick'>).update({
+        time,
+        open: last.open,
+        high: last.high,
+        low: last.low,
+        close: last.close,
+      });
+    }
+    let cursor = 1;
+    if (item.params.histogram === 'on') {
+      const hist = bind.series[cursor];
+      if (!hist) return false;
+      (hist as ISeriesApi<'Histogram'>).update({ time, value: last.delta, color: last.delta >= 0 ? up : down });
+      cursor += 1;
+    }
+    if (item.params.ma === 'on' && build.ema) {
+      const ema = bind.series[cursor];
+      if (!ema) return false;
+      (ema as ISeriesApi<'Line'>).update({ time, value: build.ema[build.ema.length - 1]! });
+    }
+    this.paintCvdMarks(item.id, build);
+    this.lastPlots.set(item.id, [build.bars.map((bar) => ({ time: bar.time as UTCTimestamp, value: bar.close }))]);
+    return true;
   }
 
   private addPlotLines(plots: PlotPoint[][], color: string, width: 1 | 2 | 3 | 4, pane: number, lastValue = false): void {

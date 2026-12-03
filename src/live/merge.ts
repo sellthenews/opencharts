@@ -27,16 +27,12 @@ export function mergeLiveCandle(candles: Candle[], incoming: Candle, viewInterva
       last.high = Math.max(last.high, incoming.high);
       last.low = Math.min(last.low, incoming.low);
       last.close = incoming.close;
+      last.volume = incoming.volume;
+      if (typeof incoming.takerBuyBase === 'number') last.takerBuyBase = incoming.takerBuyBase;
+      else delete last.takerBuyBase;
       return next;
     }
-    next.push({
-      time: t,
-      open: incoming.open,
-      high: incoming.high,
-      low: incoming.low,
-      close: incoming.close,
-      volume: incoming.volume,
-    });
+    next.push({ ...incoming, time: t });
     return next;
   }
   const last = next[next.length - 1]!;
