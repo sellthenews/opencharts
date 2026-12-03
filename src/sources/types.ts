@@ -22,6 +22,8 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  /** Exchange taker-buy base volume, when the venue reports it (Binance klines). */
+  takerBuyBase?: number;
 }
 
 export interface Ticker {
