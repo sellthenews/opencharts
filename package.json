@@ -11,7 +11,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test:e2e": "playwright test",
     "test:unit": "node --experimental-strip-types --import ./unit/resolve-ts.mjs --test unit/*.test.ts",
-    "worker:dev": "wrangler dev --local --config worker/wrangler.toml",
+    "worker:dev": "node scripts/render-wrangler.mjs dev",
+    "worker:deploy": "node scripts/render-wrangler.mjs deploy",
     "worker:test": "node --experimental-strip-types --import ./unit/resolve-ts.mjs --test worker/test.ts"
   },
   "devDependencies": {

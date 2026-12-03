@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleRequest, resetRateLimit } from './index.ts';
-import { ACCOUNTS_UNCONFIGURED, PBKDF2_ITERS, SESSION_COOKIE, type Env } from './accounts.ts';
+import { ACCOUNTS_UNCONFIGURED, PBKDF2_ITERS, SESSION_COOKIE, hashPassword, type Env } from './accounts.ts';
 
 const PAGES = 'https://sellthenews.github.io';
 const OTHER = 'https://evil.example';
@@ -31,7 +31,19 @@ test('OPTIONS from the Pages origin gets CORS, other origins do not', async () =
 
   const local = await handleRequest(req('/v8/finance/chart/AAPL', { method: 'OPTIONS', origin: 'http://127.0.0.1:4173' }));
   assert.equal(local.status, 204);
-  assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:4173');
+  assert.equal(local.headers.get('Access-Control-Allow-Origin'), null);
+  assert.match(ok.headers.get('Access-Control-Allow-Headers') ?? '', /Authorization/);
+  assert.equal(ok.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.match(ok.headers.get('Content-Security-Policy') ?? '', /frame-ancestors 'none'/);
+
+  const preview = await handleRequest(req('/v8/finance/chart/AAPL', { method: 'OPTIONS', origin: 'http://127.0.0.1:4173' }), {}, { ALLOW_PREVIEW_ORIGINS: '1' } as Env);
+  assert.equal(preview.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:4173');
+
+  const sameSite = await handleRequest(
+    new Request('https://swapwick.com/api/v8/finance/chart/AAPL', { method: 'OPTIONS', headers: { Origin: 'https://swapwick.com' } }),
+  );
+  assert.equal(sameSite.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+  assert.equal(sameSite.headers.get('Referrer-Policy'), 'no-referrer');
 
   const denied = await handleRequest(req('/v8/finance/chart/AAPL', { method: 'OPTIONS', origin: OTHER }));
   assert.equal(denied.status, 204);
@@ -113,7 +125,11 @@ test('non-JSON upstream is rejected and a burst from one IP is rate limited', as
 });
 
 test('GET search for a GPW ticker returns quotes', async () => {
-  const res = await handleRequest(req('/v1/finance/search?q=PKN.WA&quotesCount=6&newsCount=0', { origin: 'http://127.0.0.1:4173' }));
+  const res = await handleRequest(
+    req('/v1/finance/search?q=PKN.WA&quotesCount=6&newsCount=0', { origin: 'http://127.0.0.1:4173' }),
+    {},
+    { ALLOW_PREVIEW_ORIGINS: '1' } as Env,
+  );
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:4173');
   const data = (await res.json()) as { quotes?: Array<{ symbol?: string; quoteType?: string }> };
@@ -271,7 +287,10 @@ class MemoryD1 {
       const id = String(bound[bound.length - 1]);
       const user = this.users.find((u) => u.id === id);
       if (!user) return [];
-      if (s.includes('github_id')) {
+      if (s.includes('password_hash')) {
+        user.password_hash = String(bound[0]);
+        user.password_iters = Number(bound[1]);
+      } else if (s.includes('github_id')) {
         user.github_id = String(bound[0]);
         user.email = user.email ?? (bound[1] as string | null);
         user.display_name = (bound[2] as string | null) ?? user.display_name;
@@ -453,7 +472,7 @@ test('XRPL GeckoTerminal pool addresses with dots are allowed and list responses
 
 /* ---------- CoinGecko Demo key, shared cache, credit budget ---------- */
 
-import { beyondDemoHistory, buildXahauPairs, geckoPolicy, ledgerTtl, reserveCredit, resetBudgetForTests, stretchTtl, yahooTtl, DAILY_CREDITS, type BudgetDb } from './market.ts';
+import { beyondDemoHistory, buildXahauPairs, geckoPolicy, ledgerTtl, reserveCredit, resetBudgetForTests, stretchTtl, yahooTtl, DAILY_CREDITS, FINNHUB_DAILY, YAHOO_DAILY, type BudgetDb } from './market.ts';
 import { resetGeckoStateForTests } from './index.ts';
 
 const FAKE_KEY = 'CG-test-key-not-real';
@@ -948,4 +967,186 @@ test('GitHub sign-in returns a one-time code and still works when the email list
   } finally {
     globalThis.fetch = original;
   }
+});
+
+function hex(bytes: Uint8Array): string {
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+test('a successful login rehashes a 100000-iteration password up to the current count', async () => {
+  const env = testEnv();
+  const db = env.DB as unknown as MemoryD1;
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const hash = await hashPassword('correct-horse', salt, 100_000);
+  db.users.push({
+    id: 'old-user',
+    email: 'old@example.com',
+    password_hash: hex(hash),
+    password_salt: hex(salt),
+    password_iters: 100_000,
+    github_id: null,
+    google_id: null,
+    display_name: 'Old',
+    created_at: 1,
+  });
+  const res = await handleRequest(
+    authReq('/auth/login', { method: 'POST', origin: PAGES, body: JSON.stringify({ email: 'old@example.com', password: 'correct-horse' }) }),
+    {},
+    env,
+  );
+  assert.equal(res.status, 200);
+  assert.equal(db.users[0]!.password_iters, PBKDF2_ITERS);
+  assert.notEqual(db.users[0]!.password_hash, hex(hash));
+  const again = await handleRequest(
+    authReq('/auth/login', { method: 'POST', origin: PAGES, body: JSON.stringify({ email: 'old@example.com', password: 'correct-horse' }) }),
+    {},
+    env,
+  );
+  assert.equal(again.status, 200);
+});
+
+test('OAuth returns only to an allow-listed site, even with a bad APP_ORIGIN', async () => {
+  const env = testEnv();
+  env.APP_ORIGIN = 'https://evil.example/phish';
+  env.GITHUB_CLIENT_ID = 'Iv1.test-client';
+  env.GITHUB_CLIENT_SECRET = 'not-real';
+  const start = await handleRequest(authReq('/auth/github', { origin: 'https://evil.example' }), {}, env);
+  assert.equal(start.status, 302);
+  const state = new URL(start.headers.get('Location') ?? '').searchParams.get('state') ?? '';
+  const back = await handleRequest(authReq(`/auth/github/callback?error=access_denied&state=${state}`), {}, env);
+  const loc = new URL(back.headers.get('Location') ?? 'http://invalid/');
+  assert.equal(`${loc.origin}${loc.pathname}`, 'https://swapwick.com/');
+  assert.match(loc.hash, /^#account=/);
+
+  env.APP_ORIGIN = undefined;
+  const start2 = await handleRequest(authReq('/auth/github', { origin: 'https://not-swapwick.com' }), {}, env);
+  const state2 = new URL(start2.headers.get('Location') ?? '').searchParams.get('state') ?? '';
+  const back2 = await handleRequest(authReq(`/auth/github/callback?error=access_denied&state=${state2}`), {}, env);
+  assert.equal(new URL(back2.headers.get('Location') ?? 'http://invalid/').origin, 'https://swapwick.com');
+});
+
+test('same-origin /api sets a first-party cookie and does not return the session token', async () => {
+  resetRateLimit();
+  const env = testEnv();
+  env.APP_ORIGIN = 'https://swapwick.com/';
+  env.GITHUB_CLIENT_ID = 'Iv1.test-client';
+  env.GITHUB_CLIENT_SECRET = 'github-secret-not-real';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://github.com/login/oauth/access_token')) {
+      return new Response(JSON.stringify({ access_token: 'gho_test_token' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url === 'https://api.github.com/user/emails') return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url === 'https://api.github.com/user') {
+      return new Response(JSON.stringify({ id: 7, login: 'ada', name: 'Ada', email: 'ada@example.com' }), { status: 200 });
+    }
+    return original(input as RequestInfo);
+  };
+  try {
+    const start = await handleRequest(
+      new Request('https://swapwick.com/api/auth/github', { headers: { Origin: 'https://swapwick.com' } }),
+      {},
+      env,
+    );
+    const authorize = new URL(start.headers.get('Location') ?? '');
+    assert.equal(authorize.searchParams.get('redirect_uri'), 'https://opencharts-proxy.opencharts.workers.dev/auth/github/callback');
+    const state = authorize.searchParams.get('state') ?? '';
+    const back = await handleRequest(new Request(`https://swapwick.com/api/auth/github/callback?code=abc&state=${state}`), {}, env);
+    const returned = new URL(back.headers.get('Location') ?? '');
+    assert.equal(`${returned.origin}${returned.pathname}`, 'https://swapwick.com/');
+    const code = new URLSearchParams(returned.hash.replace(/^#/, '')).get('c') ?? '';
+    const cookie = back.headers.get('Set-Cookie') ?? '';
+    assert.match(cookie, /SameSite=Lax/i);
+    assert.doesNotMatch(cookie, /Partitioned/);
+    const exchange = await handleRequest(
+      new Request('https://swapwick.com/api/auth/exchange', {
+        method: 'POST',
+        headers: { Origin: 'https://swapwick.com', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      }),
+      {},
+      env,
+    );
+    assert.equal(exchange.status, 200);
+    const body = (await exchange.json()) as { token?: string; user?: { email?: string } };
+    assert.equal(body.token, undefined);
+    assert.equal(body.user?.email, 'ada@example.com');
+    const setCookie = exchange.headers.get('Set-Cookie') ?? '';
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /Secure/);
+    assert.match(setCookie, /SameSite=Lax/i);
+    assert.doesNotMatch(setCookie, /SameSite=None/i);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('an exhausted Finnhub budget falls back to Yahoo and keeps the bar longer', async () => {
+  resetRateLimit();
+  resetBudgetForTests();
+  const day = `fh:${new Date().toISOString().slice(0, 10)}`;
+  const rows = new Map([[day, FINNHUB_DAILY]]);
+  const urls: string[] = [];
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          chart: { result: [{ timestamp: [1_700_000_000], indicators: { quote: [{ open: [1], high: [2], low: [1], close: [1.5], volume: [3] }] } }] },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    },
+  };
+  const res = await handleRequest(req('/api/stock-live?symbol=AAPL&region=USA&interval=1D&prepost=0'), runtime, {
+    FINNHUB_API_KEY: 'finnhub-test-key-not-real',
+    DB: fakeDb(rows) as unknown as Env['DB'],
+  } as Env);
+  const body = (await res.json()) as { source?: string };
+  assert.equal(res.status, 200);
+  assert.equal(body.source, 'yahoo');
+  assert.equal(urls.some((u) => u.includes('finnhub.io')), false);
+  assert.equal(res.headers.get('Cache-Control'), 'public, max-age=3600');
+});
+
+test('an exhausted Yahoo budget refuses a chart miss', async () => {
+  resetRateLimit();
+  resetBudgetForTests();
+  const day = `yh:${new Date().toISOString().slice(0, 10)}`;
+  const rows = new Map([[day, YAHOO_DAILY]]);
+  let hits = 0;
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async () => {
+      hits += 1;
+      return new Response('{"chart":{"result":[]}}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const res = await handleRequest(req('/v8/finance/chart/AAPL?interval=1d&range=1y'), runtime, { DB: fakeDb(rows) as unknown as Env['DB'] } as Env);
+  assert.equal(res.status, 503);
+  assert.equal(hits, 0);
+});
+
+test('swapwick.com outside /api can be shielded, and /api is the Worker', async () => {
+  const bare = await handleRequest(new Request('https://swapwick.com/'));
+  assert.equal(bare.status, 404);
+  assert.equal(bare.headers.get('X-Frame-Options'), 'DENY');
+  assert.match(bare.headers.get('Content-Security-Policy') ?? '', /frame-ancestors 'none'/);
+
+  const runtime = {
+    fetch: async (input: RequestInfo | URL) => new Response(`<html>${String(input)}</html>`, { status: 200, headers: { 'Content-Type': 'text/html' } }),
+  };
+  const page = await handleRequest(new Request('https://www.swapwick.com/chart'), runtime, { PAGES_ORIGIN: 'https://sellthenews.github.io/opencharts' } as Env);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /sellthenews\.github\.io\/opencharts\/chart/);
+  assert.equal(page.headers.get('X-Frame-Options'), 'DENY');
+  assert.match(page.headers.get('Content-Security-Policy') ?? '', /frame-ancestors 'none'/);
+  assert.doesNotMatch(page.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
+
+  const api = await handleRequest(new Request('https://swapwick.com/api/auth/me'));
+  assert.equal(api.status, 503);
+  assert.match(api.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
 });

@@ -276,9 +276,15 @@ async function fetchStooq(query: StockQuery, base: string, doFetch: typeof fetch
   return [];
 }
 
-export async function loadStockCandles(query: StockQuery, env: StockLiveEnv | undefined, doFetch: typeof fetch = fetch): Promise<StockLiveBody> {
+export async function loadStockCandles(
+  query: StockQuery,
+  env: StockLiveEnv | undefined,
+  doFetch: typeof fetch = fetch,
+  options?: { allowFinnhub?: boolean },
+): Promise<StockLiveBody> {
   const base = stockBaseInterval(query.interval);
   const key = (env?.FINNHUB_API_KEY ?? '').trim();
+  const allowFinnhub = options?.allowFinnhub !== false;
   let candles: StockCandle[] = [];
   let source: StockLiveBody['source'] = 'yahoo';
 
@@ -289,7 +295,7 @@ export async function loadStockCandles(query: StockQuery, env: StockLiveEnv | un
       candles = await fetchYahoo(query, base, doFetch);
       source = 'yahoo';
     }
-  } else if (base === '1D' && key && !query.symbol.includes('.')) {
+  } else if (allowFinnhub && base === '1D' && key && !query.symbol.includes('.')) {
     const bar = await fetchFinnhubDaily(query.symbol, key, doFetch);
     if (bar) {
       candles = [bar];

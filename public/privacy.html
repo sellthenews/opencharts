@@ -91,13 +91,15 @@
         <li>email address,</li>
         <li>display name,</li>
         <li>the sign-in provider id (GitHub user id and/or Google account id),</li>
-        <li>for email-and-password accounts, a password hash (PBKDF2 with SHA-256, 100,000 iterations, and a unique salt) — the password itself is not stored,</li>
+        <li>for email-and-password accounts, a password hash (PBKDF2 with SHA-256, 600,000 iterations, and a unique salt; older hashes are raised to that count on the next successful sign-in) — the password itself is not stored,</li>
         <li>your drawings and settings, if you use account sync.</li>
       </ul>
       <p>
-        After you sign in, the Worker sets an HttpOnly session cookie named <code>opencharts_session</code>
-        (on HTTPS it is also marked Secure and SameSite=None). The session lasts 30 days. A short-lived
-        record is also stored during GitHub or Google sign-in and expires after about 10 minutes.
+        After you sign in, the Worker sets an HttpOnly session cookie named <code>opencharts_session</code>.
+        On swapwick.com it is Secure and SameSite=Lax. When the API is still on another host it is
+        Secure, SameSite=None and Partitioned. The session lasts 30 days. The session token is not
+        given to page scripts when the API is on swapwick.com. A short-lived record is also stored
+        during GitHub or Google sign-in and expires after about 10 minutes.
       </p>
 
       <h2>What we do not do</h2>
@@ -153,13 +155,15 @@
         <li>adres e-mail,</li>
         <li>wyświetlaną nazwę,</li>
         <li>identyfikator dostawcy logowania (identyfikator użytkownika GitHub i/lub konta Google),</li>
-        <li>dla kont z e-mailem i hasłem: skrót hasła (PBKDF2 z SHA-256, 100&nbsp;000 iteracji i unikalną solą) — samego hasła nie zapisujemy,</li>
+        <li>dla kont z e-mailem i hasłem: skrót hasła (PBKDF2 z SHA-256, 600&nbsp;000 iteracji i unikalną solą; starsze skróty są podnoszone przy następnym udanym logowaniu) — samego hasła nie zapisujemy,</li>
         <li>Twoje rysunki i ustawienia, jeśli korzystasz z synchronizacji konta.</li>
       </ul>
       <p lang="pl">
-        Po zalogowaniu Worker ustawia ciasteczko sesji HttpOnly o nazwie <code>opencharts_session</code>
-        (przy HTTPS jest też oznaczone jako Secure i SameSite=None). Sesja trwa 30 dni. Przy logowaniu
-        przez GitHub albo Google zapisywany jest też krótkotrwały stan, który wygasa po około 10 minutach.
+        Po zalogowaniu Worker ustawia ciasteczko sesji HttpOnly o nazwie <code>opencharts_session</code>.
+        Na swapwick.com jest to Secure i SameSite=Lax. Gdy API jest jeszcze na innym hoście, ciasteczko
+        jest Secure, SameSite=None i Partitioned. Sesja trwa 30 dni. Token sesji nie trafia do skryptów
+        strony, gdy API działa na swapwick.com. Przy logowaniu przez GitHub albo Google zapisywany jest
+        też krótkotrwały stan, który wygasa po około 10 minutach.
       </p>
 
       <h2 lang="pl">Czego nie robimy</h2>

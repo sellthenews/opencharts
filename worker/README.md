@@ -22,11 +22,23 @@ an open proxy:
   Intraday bars for USA and EU come from Yahoo (`includePrePost` follows `prepost`).
   GPW bars come from Stooq, then Yahoo `.WA` if Stooq does not return CSV.
   The shared cache keeps 1m–5m for 60 seconds and every other interval for 300 seconds.
-  The token is never written into the response, the cache key, or an error.
+  Finnhub calls share the D1 `api_budget` table with CoinGecko (key `fh:YYYY-MM-DD`,
+  400/day and 8,000/month). Yahoo chart and stock calls use `yh:YYYY-MM-DD`
+  (8,000/day). CoinGecko keeps the original `YYYY-MM-DD` key. When the Finnhub
+  budget is spent the Worker uses Yahoo and stores that bar for at least an hour.
+  When the Yahoo budget is spent a cache miss returns 503. Cache hits do not
+  spend a credit. The token is never written into the response, the cache key, or an error.
 
-Client cookies and headers are never forwarded. CORS is limited to the GitHub
-Pages origin and local Vite preview/dev origins (not `*`). Each client IP is
-limited to 60 requests per minute inside one Worker isolate.
+Client cookies and headers are never forwarded. Production CORS allows
+`https://swapwick.com`, `https://www.swapwick.com` and
+`https://sellthenews.github.io` only. Localhost is allowed only when the Worker
+var `ALLOW_PREVIEW_ORIGINS` is `1` (a dev Worker, never production). The
+workers.dev host lists `Authorization` so a tab-scoped session fallback can
+call it until `swapwick.com/api` is routed. Responses from `swapwick.com`
+itself do not. Each client IP is limited to 60 requests per minute inside one
+Worker isolate. Every API response also sends `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a CSP of
+`default-src 'none'; frame-ancestors 'none'`.
 
 DEX pool data (`/dex/gt/…`) goes through this Worker first, and the browser only
 falls back to the keyless public GeckoTerminal API if the Worker fails. Ledger
@@ -93,9 +105,16 @@ This cannot be done from a machine that is not logged in to the Swapwick
 Cloudflare account. After `wrangler login` on the operator's machine:
 
 ```bash
-cd worker
-npx wrangler deploy
+export OPENCHARTS_D1_ID="…"   # D1 database_id for opencharts-accounts
+export OPENCHARTS_KV_ID="…"   # KV namespace id bound as ACCOUNTS
+npm run worker:deploy
 ```
+
+`worker/wrangler.toml` stores those ids as `$OPENCHARTS_D1_ID` and `$OPENCHARTS_KV_ID`.
+`npm run worker:deploy` writes a gitignored config and deploys that. A direct
+`wrangler deploy` of the committed file is rejected, so a deploy cannot drop
+the D1 and KV bindings by accident. Copy the ids from the Cloudflare dashboard.
+Do not commit them.
 
 Confirm the script name is still `opencharts-proxy` (see `wrangler.toml`).
 The public URL stays `https://opencharts-proxy.opencharts.workers.dev`

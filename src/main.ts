@@ -77,6 +77,9 @@ import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } f
 import { startXrpStrip } from './xrp-strip';
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { installChangeTracking } from './sync';
+import { prepareApiBase } from './config';
+
+await prepareApiBase();
 
 installChangeTracking();
 

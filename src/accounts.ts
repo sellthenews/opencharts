@@ -24,18 +24,31 @@ function apiBase(): string {
 
 const SESSION_KEY = 'swapwick-session';
 
-function storedSession(): string | null {
+/** Drop the old long-lived localStorage token. A fallback lives only in this tab. */
+function forgetLegacySession(): void {
   try {
-    return localStorage.getItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+forgetLegacySession();
+
+function storedSession(): string | null {
+  forgetLegacySession();
+  try {
+    return sessionStorage.getItem(SESSION_KEY);
   } catch {
     return null;
   }
 }
 
 function storeSession(token: string | null): void {
+  forgetLegacySession();
   try {
-    if (token) localStorage.setItem(SESSION_KEY, token);
-    else localStorage.removeItem(SESSION_KEY);
+    if (token) sessionStorage.setItem(SESSION_KEY, token);
+    else sessionStorage.removeItem(SESSION_KEY);
   } catch {
     /* private mode */
   }
@@ -262,10 +275,19 @@ async function finishProviderCode(code: string): Promise<void> {
     return;
   }
   const body = (await res.json()) as { user?: PublicUser; token?: string };
-  if (body.token) storeSession(body.token);
   user = body.user ?? null;
   paint();
-  if (await cookieKept()) storeSession(null);
+  const kept = await cookieKept();
+  if (kept || !body.token) storeSession(null);
+  else storeSession(body.token);
+  if (!kept && !body.token) {
+    user = null;
+    paint();
+    open();
+    setMsg(t('account.oauthFailed'), true);
+    return;
+  }
+  if (!kept && body.token) await refreshMe();
   open();
   if (user) {
     await syncAfterLogin();
