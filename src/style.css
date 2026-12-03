@@ -1363,25 +1363,24 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 
 #ohlc-legend {
   position: absolute;
-  top: 10px;
+  top: 8px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
-  max-width: min(560px, calc(100% - 24px));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 5px 12px;
+  max-width: min(640px, calc(100% - 16px));
+  padding: 4px 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--chart-bg) 78%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--chart-bg) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(6px);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   color: var(--text);
-  white-space: nowrap;
+  text-align: center;
+  overflow: hidden;
 }
 
 #ohlc-legend[hidden] {
@@ -1424,8 +1423,9 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 .ohlc-row {
   display: flex;
   align-items: baseline;
+  justify-content: center;
+  flex-wrap: nowrap;
   gap: 10px;
-  overflow: hidden;
 }
 
 .ohlc-item em {
@@ -3250,15 +3250,25 @@ label,
   }
 
   #ohlc-legend {
-    top: 4px;
-    left: 8px;
-    right: 8px;
-    transform: none;
-    max-width: none;
+    top: 6px;
+    max-width: calc(100% - 12px);
+    padding: 3px 8px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  #ohlc-legend .ohlc-row {
+    flex-wrap: wrap;
+    row-gap: 1px;
+    column-gap: 8px;
   }
 
   #chart-wrap #ohlc-legend:not([hidden]) ~ #ind-labels .ind-label-stack[data-pane="0"] {
-    margin-top: 28px;
+    margin-top: 40px;
+  }
+
+  #chart-wrap:has(#ohlc-legend:not([hidden])) .compare-legend {
+    top: 40px;
   }
 
   #interval-menu {
@@ -5833,11 +5843,10 @@ html[dir="rtl"] #intro-lang-menu {
   border-bottom: 1px solid var(--border);
 }
 
-.chart-readout:not(:has(#ohlc-legend:not([hidden]))):not(:has(#ind-hidden-cue:not([hidden]))) {
+.chart-readout:not(:has(#ind-hidden-cue:not([hidden]))) {
   display: none;
 }
 
-.chart-readout #ohlc-legend,
 .chart-readout #ind-hidden-cue {
   position: static;
   top: auto;
