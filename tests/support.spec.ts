@@ -14,6 +14,10 @@ test('Support button opens a modal with the address, XRP or RLUSD, QR, and Xaman
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
 
   await expect(page.locator('#support-btn')).toBeVisible();
+  const meter = page.locator('#support-meter');
+  await expect(meter).toBeVisible();
+  await expect(meter).toContainText('Keep Swapwick free — monthly costs: $20 · raised: $0 (0%)');
+  await expect(meter).toHaveAttribute('title', '2026-12');
   await page.locator('#support-btn').click();
   const modal = page.locator('#support-modal');
   await expect(modal).toBeVisible();
@@ -30,6 +34,11 @@ test('Support button opens a modal with the address, XRP or RLUSD, QR, and Xaman
   await expect(modal).not.toContainText(/minimum|min\.|activated|reserve/i);
   await page.locator('#support-close').click();
   await expect(modal).toBeHidden();
+  await meter.click();
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#support-tag')).toBeHidden();
+  await expect(modal.locator('#support-links')).toBeHidden();
+  await expect(modal.locator('#support-address-missing')).toBeHidden();
 });
 
 test('on a phone, Support lives in the gear menu', async ({ page }) => {
@@ -37,6 +46,7 @@ test('on a phone, Support lives in the gear menu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('#support-btn')).toBeHidden();
+  await expect(page.locator('#support-meter')).toBeVisible();
   await page.locator('#settings-btn').click();
   await expect(page.locator('#settings-support')).toBeVisible();
   await page.locator('#settings-support').click();

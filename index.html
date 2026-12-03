@@ -390,6 +390,10 @@
       </div>
         </div>
       <footer class="site-foot">
+        <button type="button" id="support-meter" class="support-meter" aria-label="Keep Swapwick free">
+          <span id="support-meter-text">Keep Swapwick free — monthly costs: $20 · raised: $0 (0%)</span>
+          <span class="support-meter-track" aria-hidden="true"><span class="support-meter-fill"></span></span>
+        </button>
         <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <a href="./privacy.html" data-i18n="toolbar.privacy">Privacy</a>
@@ -617,11 +621,21 @@
             <button type="button" class="is-active" data-support-asset="xrp" aria-pressed="true">XRP</button>
             <button type="button" data-support-asset="rlusd" aria-pressed="false">RLUSD</button>
           </div>
-          <div class="support-addr">
+          <p id="support-address-missing" class="support-missing" hidden>XRP address is not set yet.</p>
+          <div class="support-addr" id="support-addr">
             <code id="support-address" dir="ltr">rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ</code>
             <button type="button" id="support-copy" data-i18n="support.copy">Copy</button>
           </div>
+          <div id="support-tag" class="support-addr" hidden>
+            <span class="support-tag-label">Destination tag</span>
+            <code id="support-tag-value" dir="ltr"></code>
+            <button type="button" id="support-tag-copy" data-i18n="support.copy">Copy</button>
+          </div>
           <a id="support-xaman" class="support-xaman" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ" target="_blank" rel="noopener noreferrer" data-i18n="support.xaman">Open in Xaman</a>
+          <div id="support-links" class="support-links" hidden>
+            <a id="support-kofi" href="https://ko-fi.com/" target="_blank" rel="noopener noreferrer" hidden>Ko-fi</a>
+            <a id="support-github" href="https://github.com/sponsors" target="_blank" rel="noopener noreferrer" hidden>GitHub Sponsors</a>
+          </div>
         </div>
       </div>
       <div id="backup-modal" hidden>
