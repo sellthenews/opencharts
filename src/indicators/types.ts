@@ -98,9 +98,10 @@ export type IndicatorKind =
   | 'footprint'
   | 'chop'
   | 'ribbon'
-  | 'cumVol';
+  | 'cumVol'
+  | 'swapwickCvd';
 
-export type IndicatorGroupId = 'trend' | 'momentum' | 'volatility' | 'volume';
+export type IndicatorGroupId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'swapwick';
 
 export interface IndicatorParams {
   period?: number;
@@ -128,6 +129,10 @@ export interface IndicatorParams {
   tf?: string;
   source?: string;
   ma?: string;
+  /** Swapwick CVD: session, week, month, none, or auto. */
+  reset?: string;
+  /** Swapwick CVD: on shows the per-candle delta histogram. */
+  histogram?: string;
 }
 
 export interface IndicatorStyle {
@@ -171,7 +176,11 @@ export const INDICATOR_GROUPS: { id: IndicatorGroupId; label: string }[] = [
   { id: 'momentum', label: 'Momentum' },
   { id: 'volatility', label: 'Volatility' },
   { id: 'volume', label: 'Volume' },
+  { id: 'swapwick', label: 'Swapwick' },
 ];
+
+/** Swapwick's own indicators. Add a catalog entry with group `swapwick` and list its kind here. */
+export const SWAPWICK_KINDS: readonly IndicatorKind[] = ['swapwickCvd'];
 
 function periodField(label = 'Period'): IndicatorField {
   return { key: 'period', label, min: 2, max: 400, step: 1 };
@@ -400,6 +409,30 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   { kind: 'chop', name: 'Choppiness Index', short: 'CHOP', aliases: ['chop', 'choppiness', 'ci'], group: 'momentum', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
   { kind: 'ribbon', name: 'MA Ribbon', short: 'Ribbon', aliases: ['ribbon', 'ema ribbon', 'ma ribbon'], group: 'trend', defaults: {}, fields: [], pane: 'price' },
   { kind: 'cumVol', name: 'Cumulative Volume', short: 'Cum Vol', aliases: ['cumulative volume', 'cum vol', 'cumvol'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
+  {
+    kind: 'swapwickCvd',
+    name: 'Swapwick CVD',
+    short: 'Swapwick CVD',
+    aliases: ['swapwick cvd', 'cumulative volume delta', 'order flow', 'delta'],
+    group: 'swapwick',
+    defaults: { mode: 'candles', reset: 'auto', source: 'base', ma: 'off', period: 20, histogram: 'off', divergences: 'off' },
+    fields: [
+      { key: 'mode', label: 'Style', type: 'select', options: [{ value: 'candles', label: 'Candles' }, { value: 'line', label: 'Line' }] },
+      { key: 'reset', label: 'Reset', type: 'select', options: [
+        { value: 'auto', label: 'Auto' },
+        { value: 'session', label: 'Session' },
+        { value: 'week', label: 'Week' },
+        { value: 'month', label: 'Month' },
+        { value: 'none', label: 'None' },
+      ] },
+      { key: 'source', label: 'Unit', type: 'select', options: [{ value: 'base', label: 'Base volume' }, { value: 'quote', label: 'Quote (× close)' }] },
+      { key: 'histogram', label: 'Delta bars', type: 'select', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }] },
+      { key: 'ma', label: 'EMA', type: 'select', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }] },
+      periodField('EMA length'),
+      { key: 'divergences', label: 'Divergence marks', type: 'select', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }] },
+    ],
+    pane: 'osc',
+  },
 ];
 
 /** Named setups. Adding one here is enough for it to show up in search. */
@@ -545,6 +578,11 @@ export function formatIndicatorLabel(item: IndicatorInstance): string {
       return `MA of ${p.source ?? 'rsi'} ${fmtNum(p.period, 14)}`;
     case 'cvd':
       return 'CVD · experimental';
+    case 'swapwickCvd': {
+      const reset = p.reset === 'week' || p.reset === 'month' || p.reset === 'none' || p.reset === 'session' ? p.reset : 'auto';
+      const name = reset === 'auto' ? 'Auto' : reset === 'none' ? 'All' : reset[0]!.toUpperCase() + reset.slice(1);
+      return `Swapwick CVD (${name})`;
+    }
     case 'footprint':
       return `Footprint ${fmtNum(p.rows, 8)} · experimental`;
     default:

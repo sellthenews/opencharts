@@ -510,14 +510,19 @@
             <button type="button" id="ind-clear" hidden aria-label="Clear" data-i18n-aria="sym.clear">×</button>
           </div>
           <div class="sym-controls">
-            <div id="ind-cats" class="sym-tabs" role="tablist" aria-label="Indicator category" data-i18n-aria="ind.cat.aria">
-              <button type="button" role="tab" data-ind-cat="all" class="is-active" aria-selected="true" data-i18n="sym.all">All</button>
-              <button type="button" role="tab" data-ind-cat="favorites" aria-selected="false" data-i18n="ind.favorites">Favorites</button>
-              <button type="button" role="tab" data-ind-cat="trend" aria-selected="false" data-i18n="ind.cat.trend">Trend / Moving averages</button>
-              <button type="button" role="tab" data-ind-cat="momentum" aria-selected="false" data-i18n="ind.cat.momentum">Momentum / Oscillators</button>
-              <button type="button" role="tab" data-ind-cat="volatility" aria-selected="false" data-i18n="ind.group.volatility">Volatility</button>
-              <button type="button" role="tab" data-ind-cat="volume" aria-selected="false" data-i18n="ind.group.volume">Volume</button>
-              <button type="button" role="tab" data-ind-cat="bands" aria-selected="false" data-i18n="ind.cat.bands">Bands &amp; channels</button>
+            <div class="ind-cat-scroll">
+              <button type="button" class="ind-cat-arrow" data-ind-cat-dir="-1" hidden aria-label="Previous categories" data-i18n-aria="ind.cat.prev">‹</button>
+              <div id="ind-cats" class="sym-tabs" role="tablist" aria-label="Indicator category" data-i18n-aria="ind.cat.aria">
+                <button type="button" role="tab" data-ind-cat="all" class="is-active" aria-selected="true" data-i18n="sym.all">All</button>
+                <button type="button" role="tab" data-ind-cat="favorites" aria-selected="false" data-i18n="ind.favorites">Favorites</button>
+                <button type="button" role="tab" data-ind-cat="trend" aria-selected="false" data-i18n="ind.cat.trend">Trend / Moving averages</button>
+                <button type="button" role="tab" data-ind-cat="momentum" aria-selected="false" data-i18n="ind.cat.momentum">Momentum / Oscillators</button>
+                <button type="button" role="tab" data-ind-cat="volatility" aria-selected="false" data-i18n="ind.group.volatility">Volatility</button>
+                <button type="button" role="tab" data-ind-cat="volume" aria-selected="false" data-i18n="ind.group.volume">Volume</button>
+                <button type="button" role="tab" data-ind-cat="bands" aria-selected="false" data-i18n="ind.cat.bands">Bands &amp; channels</button>
+                <button type="button" role="tab" data-ind-cat="swapwick" aria-selected="false" data-i18n="ind.cat.swapwick">Swapwick</button>
+              </div>
+              <button type="button" class="ind-cat-arrow" data-ind-cat-dir="1" hidden aria-label="Next categories" data-i18n-aria="ind.cat.next">›</button>
             </div>
           </div>
           <div id="ind-catalog" class="sym-results" role="listbox"></div>

@@ -1671,6 +1671,49 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   color: #ffffff;
 }
 
+.ind-cat-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ind-cat-arrow {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn-hover);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ind-cat-arrow[hidden] {
+  display: none;
+}
+
+#ind-cats.sym-tabs {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+#ind-cats.is-overflow-left {
+  mask-image: linear-gradient(to right, transparent, #000 18px);
+}
+
+#ind-cats.is-overflow-right {
+  mask-image: linear-gradient(to left, transparent, #000 18px);
+}
+
+#ind-cats.is-overflow-left.is-overflow-right {
+  mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+
 .sym-source select {
   max-width: 168px;
   padding: 6px 8px;

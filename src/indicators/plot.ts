@@ -4,6 +4,7 @@
 import type { UTCTimestamp } from 'lightweight-charts';
 import type { Candle } from '../sources';
 import type { SessionKind } from '../timezone';
+import { buildSwapwickCvd, resolveCvdReset } from './swapwick-cvd';
 import type { IndicatorInstance, LinePoint } from './types';
 import {
   adx,
@@ -219,6 +220,12 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
     }
     case 'cvd':
       return [line(cvd(src.length ? src : data))];
+    case 'swapwickCvd': {
+      const reset = resolveCvdReset(p.reset, ctx?.chartInterval ?? '1D');
+      const period = Math.max(2, Math.round(p.period ?? 20));
+      const build = buildSwapwickCvd(data, reset, p.source === 'quote', p.ma === 'on' ? period : null, p.divergences === 'on');
+      return [build.bars.map((bar) => ({ time: bar.time as UTCTimestamp, value: bar.close }))];
+    }
     case 'maOf': {
       const source = p.source ?? 'rsi';
       const period = p.period ?? 14;

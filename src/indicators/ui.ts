@@ -72,7 +72,7 @@ function optionLabel(label: string, value: string): string {
   return label;
 }
 
-type BrowseId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'bands';
+type BrowseId = 'trend' | 'momentum' | 'volatility' | 'volume' | 'bands' | 'swapwick';
 type IndTab = 'all' | 'favorites' | BrowseId;
 
 interface IndEntry {
@@ -84,7 +84,7 @@ interface IndEntry {
   terms: string[];
 }
 
-const BROWSE_ORDER: BrowseId[] = ['trend', 'momentum', 'volatility', 'volume', 'bands'];
+const BROWSE_ORDER: BrowseId[] = ['trend', 'momentum', 'volatility', 'volume', 'bands', 'swapwick'];
 const BAND_KINDS = new Set<IndicatorKind>(['bb', 'keltner', 'donchian']);
 const EXTRA_TERMS: Partial<Record<IndicatorKind, string[]>> = {
   sma: ['simple moving average', 'moving average'],
@@ -212,6 +212,7 @@ export function renderIndicatorCatalog(catalogEl: HTMLElement, query: string, fa
     btn.classList.toggle('is-active', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  queueMicrotask(() => revealActiveCategory());
   const clear = document.querySelector<HTMLButtonElement>('#ind-clear');
   if (clear) clear.hidden = query.length === 0;
 
@@ -285,10 +286,61 @@ function choose(index = indActive): void {
   modalAdd?.(entry.kind, entry.presetId);
 }
 
+let revealActiveCategory = (): void => {};
+
+function bindCategoryScroller(root: ParentNode): void {
+  const scroller = root.querySelector<HTMLElement>('#ind-cats');
+  if (!scroller || scroller.dataset.scrollBound === '1') return;
+  scroller.dataset.scrollBound = '1';
+  const prev = root.querySelector<HTMLButtonElement>('[data-ind-cat-dir="-1"]');
+  const next = root.querySelector<HTMLButtonElement>('[data-ind-cat-dir="1"]');
+  const edge = (): void => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    const overflow = max > 2;
+    scroller.classList.toggle('is-overflow-left', overflow && scroller.scrollLeft > 2);
+    scroller.classList.toggle('is-overflow-right', overflow && scroller.scrollLeft < max - 2);
+    if (prev) prev.hidden = !(overflow && scroller.scrollLeft > 2);
+    if (next) next.hidden = !(overflow && scroller.scrollLeft < max - 2);
+  };
+  revealActiveCategory = (): void => {
+    const active = scroller.querySelector<HTMLElement>('.is-active');
+    if (active) {
+      const box = scroller.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.left < box.left - 1 || item.right > box.right + 1) {
+        active.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }
+    }
+    edge();
+  };
+  scroller.addEventListener('scroll', () => edge(), { passive: true });
+  scroller.addEventListener(
+    'wheel',
+    (ev) => {
+      const horizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const delta = horizontal ? ev.deltaX : ev.deltaY;
+      if (!delta || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+      ev.preventDefault();
+      scroller.scrollLeft += delta;
+    },
+    { passive: false },
+  );
+  const step = (): number => Math.max(140, Math.round(scroller.clientWidth * 0.8));
+  prev?.addEventListener('click', () => {
+    scroller.scrollLeft -= step();
+  });
+  next?.addEventListener('click', () => {
+    scroller.scrollLeft += step();
+  });
+  const ro = new ResizeObserver(() => edge());
+  ro.observe(scroller);
+}
+
 export function initIndicatorModal(els: IndicatorModalEls): void {
   modalEls = els;
   if (modalBound) return;
   modalBound = true;
+  bindCategoryScroller(els.modal);
   els.closeBtn.addEventListener('click', closeIndicatorModal);
   els.modal.querySelector('.ind-modal-backdrop')?.addEventListener('click', closeIndicatorModal);
   els.search.addEventListener('input', () => {
@@ -439,9 +491,16 @@ export class IndicatorHud {
     this.hooks.onAdded?.(item);
   }
 
+  private lastCaptions: Record<string, { text: string; title: string }> = {};
+
   setValues(values: Record<string, string>): void {
     this.lastValues = values;
     this.applyValues();
+  }
+
+  setCaptions(captions: Record<string, { text: string; title: string }>): void {
+    this.lastCaptions = captions;
+    this.applyCaptions();
   }
 
   private applyValues(): void {
@@ -451,6 +510,17 @@ export class IndicatorHud {
       if (!span || !id) continue;
       const value = this.lastValues[id];
       span.textContent = value ? ` ${value}` : '';
+    }
+    this.applyCaptions();
+  }
+
+  private applyCaptions(): void {
+    for (const [id, caption] of Object.entries(this.lastCaptions)) {
+      const el = this.labelsRoot.querySelector<HTMLElement>(`.ind-label[data-ind-id="${id}"]`);
+      if (!el) continue;
+      const text = el.querySelector('.ind-label-text');
+      if (text) text.textContent = caption.text;
+      el.title = caption.title;
     }
   }
 
@@ -517,6 +587,7 @@ export class IndicatorHud {
     }
     this.labelsRoot.innerHTML = html.join('');
     this.applyValues();
+    this.applyCaptions();
     if (keepOpen && this.items.some((i) => i.id === keepOpen)) this.showPopover(keepOpen);
   }
 

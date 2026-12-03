@@ -940,6 +940,7 @@ function visibleKinds(): Set<string> {
 function updateLegendValues(): void {
   const time = lastCrosshair?.time ?? lastCandles[lastCandles.length - 1]?.time ?? null;
   indicatorHud?.setValues(indicators.valuesAt(time));
+  indicatorHud?.setCaptions(indicators.captions());
 }
 
 function syncIndVisibilityChrome(): void {
@@ -974,6 +975,7 @@ function setIndicatorsHidden(hidden: boolean, announce = true): void {
 function applyIndicators(): void {
   try {
     indicators.setChartInterval(intervalId);
+    indicators.setMarketName(getSource(sourceId)?.name ?? sourceId);
     indicators.setPaneStretches(paneStretches);
     paneMap = indicators.apply(indicatorSourceBars(), indicatorItems);
   } catch (err) {
@@ -1504,7 +1506,14 @@ async function refreshOpenCandle(): Promise<void> {
     const last = merged[merged.length - 1];
     const prev = lastCandles[lastCandles.length - 1];
     if (!last || !prev) return;
-    const changed = last.time !== prev.time || last.close !== prev.close || last.high !== prev.high || last.low !== prev.low || last.open !== prev.open;
+    const changed =
+      last.time !== prev.time ||
+      last.close !== prev.close ||
+      last.high !== prev.high ||
+      last.low !== prev.low ||
+      last.open !== prev.open ||
+      last.volume !== prev.volume ||
+      last.takerBuyBase !== prev.takerBuyBase;
     lastCandles = merged;
     if (changed) {
       if (isSyntheticChartType(chartType) || chartType === 'heikin') {

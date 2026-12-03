@@ -58,12 +58,15 @@ export function aggregateCandles(candles: Candle[], interval: IntervalId): Candl
         low: c.low,
         close: c.close,
         volume: c.volume,
+        ...(typeof c.takerBuyBase === 'number' ? { takerBuyBase: c.takerBuyBase } : {}),
       });
     } else {
       existing.high = Math.max(existing.high, c.high);
       existing.low = Math.min(existing.low, c.low);
       existing.close = c.close;
       existing.volume += c.volume;
+      if (typeof existing.takerBuyBase === 'number' && typeof c.takerBuyBase === 'number') existing.takerBuyBase += c.takerBuyBase;
+      else delete existing.takerBuyBase;
     }
   }
   return [...buckets.values()].sort((a, b) => a.time - b.time);
