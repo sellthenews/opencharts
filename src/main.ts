@@ -79,7 +79,52 @@ import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
-await prepareApiBase();
+declare global {
+  interface Window {
+    __opencharts: {
+      getDrawings: () => ReturnType<DrawingLayer['getDrawings']>;
+      getSelectedId: () => string | null;
+      fibLevelPrice: (k: number) => number | null;
+      fibExtensionLevelPrice: (k: number) => number | null;
+      getAbcdScreen: () => ReturnType<DrawingLayer['getAbcdScreen']>;
+      exportDrawings: () => string;
+      importDrawings: (raw: string) => void;
+      getIndicators: () => IndicatorInstance[];
+      undo: () => boolean;
+      redo: () => boolean;
+      getInterval: () => IntervalId;
+      getTool: () => Tool;
+      getAlerts: () => PriceAlert[];
+      lastApplyInfo: () => { mode: 'full' | 'patch'; ms: number };
+      requestFullApply: () => void;
+      tickLastCandle: () => void;
+      seedIndicators: (kinds: string[]) => void;
+      parseInterval: (raw: string) => IntervalId | null;
+      checkAlert: typeof checkAlert;
+      trendPriceAt: typeof trendPriceAt;
+      getWatchState: () => WatchState;
+      applySelection: (sourceId: string, pairId: PairId) => void;
+      getVisibleLogicalRange: () => { from: number; to: number } | null;
+      getCandles: () => { time: number; open: number; high: number; low: number; close: number }[];
+      loadOlderHistory: () => Promise<number>;
+      timePriceToPage: (time: number, price: number) => { x: number; y: number } | null;
+      handlePage: (handle: string, drawingId?: string | null) => { x: number; y: number } | null;
+      getPriceRange: () => { from: number; to: number } | null;
+      getBarSpacing: () => number;
+      getCrosshair: () => { time: number; price: number } | null;
+      isIndicatorsHidden: () => boolean;
+      setIndicatorsHidden: (hidden: boolean) => void;
+      getChartType: () => ChartTypeId;
+      setChartType: (type: ChartTypeId) => void;
+      priceToCoordinate: (price: number) => number | null;
+    };
+  }
+}
+
+void boot();
+
+async function boot(): Promise<void> {
+  await prepareApiBase();
 
 installChangeTracking();
 
@@ -1915,50 +1960,6 @@ chart.subscribeClick((param) => {
   }
 });
 
-
-
-declare global {
-  interface Window {
-    __opencharts: {
-      getDrawings: () => ReturnType<DrawingLayer['getDrawings']>;
-      getSelectedId: () => string | null;
-      fibLevelPrice: (k: number) => number | null;
-      fibExtensionLevelPrice: (k: number) => number | null;
-      getAbcdScreen: () => ReturnType<DrawingLayer['getAbcdScreen']>;
-      exportDrawings: () => string;
-      importDrawings: (raw: string) => void;
-      getIndicators: () => IndicatorInstance[];
-      undo: () => boolean;
-      redo: () => boolean;
-      getInterval: () => IntervalId;
-      getTool: () => Tool;
-      getAlerts: () => PriceAlert[];
-      lastApplyInfo: () => { mode: 'full' | 'patch'; ms: number };
-      requestFullApply: () => void;
-      tickLastCandle: () => void;
-      seedIndicators: (kinds: string[]) => void;
-      parseInterval: (raw: string) => IntervalId | null;
-      checkAlert: typeof checkAlert;
-      trendPriceAt: typeof trendPriceAt;
-      getWatchState: () => WatchState;
-      applySelection: (sourceId: string, pairId: PairId) => void;
-      getVisibleLogicalRange: () => { from: number; to: number } | null;
-      getCandles: () => { time: number; open: number; high: number; low: number; close: number }[];
-      loadOlderHistory: () => Promise<number>;
-      timePriceToPage: (time: number, price: number) => { x: number; y: number } | null;
-      handlePage: (handle: string, drawingId?: string | null) => { x: number; y: number } | null;
-      getPriceRange: () => { from: number; to: number } | null;
-      getBarSpacing: () => number;
-      getCrosshair: () => { time: number; price: number } | null;
-      isIndicatorsHidden: () => boolean;
-      setIndicatorsHidden: (hidden: boolean) => void;
-      getChartType: () => ChartTypeId;
-      setChartType: (type: ChartTypeId) => void;
-      priceToCoordinate: (price: number) => number | null;
-    };
-  }
-}
-
 let openFibSettings: () => void = () => {};
 
 let lastCrosshair: { time: number; price: number } | null = null;
@@ -2690,3 +2691,4 @@ async function checkFreshBuild(): Promise<void> {
 }
 
 void checkFreshBuild();
+}
