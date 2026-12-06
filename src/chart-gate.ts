@@ -17,10 +17,12 @@ function applyGate(): void {
   const gate = document.querySelector<HTMLElement>('#sign-gate');
   const introOpen = document.documentElement.classList.contains('show-intro');
   if (gate) gate.hidden = !on || introOpen;
-  for (const id of ['#intro-open', '#intro-open-hero']) {
+  const header = document.querySelector<HTMLElement>('#intro-open');
+  if (header) header.textContent = on ? t('land.signIn') : t('land.openApp');
+  for (const id of ['#intro-open-hero', '#intro-final']) {
     const btn = document.querySelector<HTMLElement>(id);
     if (!btn) continue;
-    btn.textContent = on ? t('land.signIn') : t('land.openApp');
+    btn.textContent = on ? t('land.signIn') : t('land.openFree');
   }
 }
 

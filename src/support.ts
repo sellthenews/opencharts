@@ -127,14 +127,23 @@ export function initSupport(): void {
   const amountLinks = modal.querySelectorAll<HTMLAnchorElement>('[data-support-amount]');
   const xamanLink = xaman;
   let asset: 'xrp' | 'rlusd' = 'xrp';
+  const introAmounts = document.querySelector<HTMLElement>('#intro-fund-amounts');
   function paintXaman(): void {
-    if (!address) return;
+    if (!address) {
+      if (introAmounts) introAmounts.hidden = true;
+      return;
+    }
+    if (introAmounts) introAmounts.hidden = false;
     xamanLink.href = xamanPayUrl(address, asset, tag, ISSUED);
     const unit = asset === 'rlusd' ? 'RLUSD' : 'XRP';
     for (const link of amountLinks) {
       const n = Number(link.dataset.supportAmount);
       link.href = xamanPayUrl(address, asset, tag, ISSUED, n);
       link.textContent = `${n} ${unit}`;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-intro-amount]')) {
+      const n = Number(link.dataset.introAmount);
+      link.href = xamanPayUrl(address, 'xrp', tag, ISSUED, n);
     }
   }
   paintXaman();
@@ -161,7 +170,7 @@ export function initSupport(): void {
     }
   }
 
-  for (const sel of ['#support-btn', '#support-meter', '#settings-support', '#intro-support', '#intro-support-hero', '#intro-fund']) {
+  for (const sel of ['#support-btn', '#support-meter', '#settings-support', '#intro-support', '#intro-support-hero', '#intro-fund', '#intro-support-end']) {
     document.querySelector(sel)?.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();

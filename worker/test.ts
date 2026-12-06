@@ -235,8 +235,17 @@ interface UserRec {
   created_at: number;
 }
 
+interface FeedbackRec {
+  id: string;
+  created_at: number;
+  category: string;
+  message: string;
+  contact: string | null;
+}
+
 class MemoryD1 {
   users: UserRec[] = [];
+  feedback: FeedbackRec[] = [];
   prepare(sql: string) {
     const db = this;
     const bound: unknown[] = [];
@@ -258,6 +267,17 @@ class MemoryD1 {
   }
   query(sql: string, bound: unknown[]): UserRec[] {
     const s = sql.replace(/\s+/g, ' ').trim();
+    if (s.startsWith('CREATE TABLE') || s.startsWith('CREATE INDEX')) return [];
+    if (s.startsWith('INSERT INTO feedback')) {
+      this.feedback.push({
+        id: String(bound[0]),
+        created_at: Number(bound[1]),
+        category: String(bound[2]),
+        message: String(bound[3]),
+        contact: (bound[4] as string | null) ?? null,
+      });
+      return [];
+    }
     if (s.startsWith('SELECT COUNT(*) AS n FROM users')) {
       return [{ n: this.users.length } as unknown as UserRec];
     }
@@ -348,6 +368,78 @@ test('public account count needs no session and stays 503 until accounts are con
   assert.equal(created.status, 201);
   const one = await handleRequest(authReq('/auth/count', { origin: PAGES }), {}, env);
   assert.equal(((await one.json()) as { n: number }).n, 1);
+});
+
+test('landing feedback stores a note, hides the honeypot, and limits one IP', async () => {
+  const missing = await handleRequest(
+    authReq('/feedback', { method: 'POST', origin: PAGES, body: JSON.stringify({ message: 'Add a session VWAP please' }) }),
+  );
+  assert.equal(missing.status, 503);
+
+  const env = testEnv();
+  const db = env.DB as unknown as MemoryD1;
+  const sent = await handleRequest(
+    authReq('/feedback', {
+      method: 'POST',
+      origin: PAGES,
+      headers: { 'CF-Connecting-IP': '203.0.113.8' },
+      body: JSON.stringify({ message: 'Add a session VWAP please', category: 'indicator', contact: '@trader' }),
+    }),
+    {},
+    env,
+  );
+  assert.equal(sent.status, 200);
+  assert.equal(db.feedback.length, 1);
+  assert.equal(db.feedback[0]?.category, 'indicator');
+  assert.equal(db.feedback[0]?.contact, '@trader');
+  assert.equal(((await sent.json()) as { ok?: boolean }).ok, true);
+
+  const bot = await handleRequest(
+    authReq('/feedback', {
+      method: 'POST',
+      origin: PAGES,
+      headers: { 'CF-Connecting-IP': '203.0.113.8' },
+      body: JSON.stringify({ message: 'Buy followers now please', website: 'https://spam.example' }),
+    }),
+    {},
+    env,
+  );
+  assert.equal(bot.status, 200);
+  assert.equal(db.feedback.length, 1);
+
+  const short = await handleRequest(
+    authReq('/feedback', { method: 'POST', origin: PAGES, body: JSON.stringify({ message: 'hi' }) }),
+    {},
+    env,
+  );
+  assert.equal(short.status, 400);
+
+  const ip = '203.0.113.9';
+  for (let i = 0; i < 5; i++) {
+    const ok = await handleRequest(
+      authReq('/feedback', {
+        method: 'POST',
+        origin: PAGES,
+        headers: { 'CF-Connecting-IP': ip },
+        body: JSON.stringify({ message: `A real note about drawings ${i}` }),
+      }),
+      {},
+      env,
+    );
+    assert.equal(ok.status, 200);
+  }
+  const limited = await handleRequest(
+    authReq('/feedback', {
+      method: 'POST',
+      origin: PAGES,
+      headers: { 'CF-Connecting-IP': ip },
+      body: JSON.stringify({ message: 'Another real note about drawings' }),
+    }),
+    {},
+    env,
+  );
+  assert.equal(limited.status, 429);
+  assert.equal(db.feedback.length, 6);
 });
 
 test('accounts return 503 until D1 and KV bindings are configured', async () => {
