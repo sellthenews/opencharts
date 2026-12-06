@@ -148,7 +148,7 @@ export function initIntro(): void {
       document.querySelector<HTMLElement>('#intro-title')?.focus();
     });
   }
-  for (const id of ['#intro-open', '#intro-open-hero']) {
+  for (const id of ['#intro-open', '#intro-open-hero', '#intro-final']) {
     document.querySelector(id)?.addEventListener('click', () => enterApp());
   }
   const langBtn = document.querySelector<HTMLButtonElement>('#intro-lang-btn');

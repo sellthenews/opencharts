@@ -64,95 +64,150 @@
       </header>
       <div class="intro-scroll">
         <div class="intro-hero">
-          <p class="intro-kicker" data-i18n="land.heroKicker">Free charting, open to everyone</p>
-          <h1 id="intro-title" tabindex="-1" data-i18n="land.heroTitle">Mark up the chart. Keep every tool free.</h1>
-          <p class="intro-lead" data-i18n="land.heroLead">Swapwick is a free, open-source candlestick chart for crypto, stocks, and DEX pairs. Indicators, drawings, and alerts stay with you. Nothing on the chart is locked behind a paid plan.</p>
+          <p class="intro-kicker" data-i18n="land.heroKicker">Free and open source</p>
+          <h1 id="intro-title" tabindex="-1" data-i18n="land.heroTitle">Your chart is one click away.</h1>
+          <p class="intro-lead" data-i18n="land.heroLead">Crypto, stocks, and DEX pairs. Indicator settings, four price scales, and a drawing list are on the chart when it opens.</p>
           <div class="intro-cta">
-            <button type="button" id="intro-open-hero" class="intro-btn intro-btn-primary" data-i18n="land.openApp">Open the chart</button>
+            <button type="button" id="intro-open-hero" class="intro-btn intro-btn-primary" data-i18n="land.openFree">Open the chart, free</button>
             <button type="button" id="intro-support-hero" class="intro-btn intro-btn-ghost" data-i18n="land.support">Help us ship DEX trading</button>
           </div>
           <p class="intro-proof" id="intro-proof">
-            <span id="hero-visits" hidden></span>
+            <span id="hero-visits" class="proof-n" hidden></span>
             <span id="hero-visits-sep" hidden data-i18n="land.proofVisits">visits</span>
             <span id="member-sep" hidden aria-hidden="true">·</span>
-            <span id="member-count" hidden></span>
+            <span id="member-count" class="proof-n" hidden></span>
             <span id="member-label" hidden data-i18n="land.proofMembers">accounts</span>
           </p>
-          <p class="intro-note" data-i18n="land.freeNote">The same chart for every visitor. A gift never unlocks a hidden tool.</p>
+          <p class="intro-note" data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</p>
+          <ul class="why-strip">
+            <li>
+              <strong data-i18n="land.why1">Indicators you can set</strong>
+              <span data-i18n="land.why1Body">RSI, MACD, averages, bands, and volume. Length, source, colors, and intervals.</span>
+            </li>
+            <li>
+              <strong data-i18n="land.why2">Four price scales</strong>
+              <span data-i18n="land.why2Body">Logarithmic, percent, indexed to 100, and inverted.</span>
+            </li>
+            <li>
+              <strong data-i18n="land.why3">Free, and private</strong>
+              <span data-i18n="land.why3Body">Open source. An account is an email or a provider id, plus a public count. We do not sell that list.</span>
+            </li>
+          </ul>
         </div>
-        <section class="intro-shots" aria-labelledby="intro-shots-title">
-          <h2 id="intro-shots-title" data-i18n="land.shotsTitle">The chart, not a mockup</h2>
-          <div class="intro-shot-grid">
-            <figure>
-              <img src="./landing/chart-light.webp" width="960" height="600" alt="Swapwick chart in the light theme with RSI and a moving average" />
-              <figcaption data-i18n="land.shotLight">Light theme, indicators on</figcaption>
-            </figure>
-            <figure>
-              <img src="./landing/chart-swapwick.webp" width="960" height="600" alt="Swapwick chart in the Swapwick theme" />
-              <figcaption data-i18n="land.shotSwapwick">Swapwick theme</figcaption>
-            </figure>
-            <figure>
-              <img src="./landing/rsi-settings.webp" width="960" height="600" alt="RSI settings with length, source, and levels" />
-              <figcaption data-i18n="land.shotRsi">RSI settings</figcaption>
-            </figure>
-            <figure>
-              <img src="./landing/chart-look.webp" width="960" height="600" alt="Chart appearance settings for background and grid lines" />
-              <figcaption data-i18n="land.shotLook">Chart appearance</figcaption>
-            </figure>
-            <figure>
-              <img src="./landing/drawings.webp" width="960" height="600" alt="Drawings list with hide and delete next to a trend line" />
-              <figcaption data-i18n="land.shotDraw">Drawings list</figcaption>
-            </figure>
-            <figure>
-              <img src="./landing/phone.webp" width="390" height="844" alt="Swapwick on a phone, with the bottom toolbar" />
-              <figcaption data-i18n="land.shotPhone">On a phone</figcaption>
-            </figure>
+        <div class="intro-stage reveal">
+          <div class="browser-frame">
+            <div class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img src="./landing/hero.webp" width="1440" height="900" alt="Swapwick chart with RSI and a moving average" />
           </div>
-        </section>
-        <section class="intro-block" aria-labelledby="intro-diff-title">
-          <h2 id="intro-diff-title" data-i18n="land.diffTitle">A chart you can actually work on</h2>
-          <p class="intro-lead" data-i18n="land.diffLead">Candles, indicators, and drawings are the product today. Trading from the chart comes after the project can pay for it.</p>
-          <div class="intro-diff-grid">
+        </div>
+        <section class="intro-block reveal" aria-labelledby="intro-shots-title">
+          <h2 id="intro-shots-title" data-i18n="land.shotsTitle">The toolset</h2>
+          <div class="feature-grid">
             <article>
-              <h3 data-i18n="land.diffChart">Indicators with real settings</h3>
-              <p data-i18n="land.diffChartBody">RSI, MACD, moving averages, and cumulative volume. Change the length, the source, the colors, and which intervals they appear on.</p>
+              <div class="feature-media">
+                <img src="./landing/feat-rsi.webp" width="960" height="600" alt="RSI settings: length, source, smoothing, and levels" />
+              </div>
+              <h3 data-i18n="land.shotRsi">Indicator settings</h3>
+              <p data-i18n="land.diffChartBody">RSI, MACD, averages, bands, and cumulative volume. Set length, source, colors, and the intervals they use.</p>
             </article>
             <article>
-              <h3 data-i18n="land.diffSwap">Drawings that stay put</h3>
-              <p data-i18n="land.diffSwapBody">Trend lines and Fibonacci levels stay on the same price when you change the interval or switch the scale to log.</p>
+              <div class="feature-media">
+                <img src="./landing/feat-look.webp" width="960" height="600" alt="Chart appearance settings for background, grid, and candles" />
+              </div>
+              <h3 data-i18n="land.shotLook">Appearance</h3>
+              <p data-i18n="land.adv2Body">Light, dark, dim, and Swapwick. Control the background, grid, crosshair, scales, and candles.</p>
             </article>
             <article>
-              <h3 data-i18n="land.diffFree">The same tools for everyone</h3>
-              <p data-i18n="land.diffFreeBody">There is no paid chart tier. A donation does not unlock a feature. It helps pay for the work.</p>
+              <div class="feature-media">
+                <img src="./landing/feat-scales.webp" width="960" height="600" alt="Log, percent, indexed, and inverted price scales" />
+              </div>
+              <h3 data-i18n="land.diffSwap">Price scales</h3>
+              <p data-i18n="land.diffSwapBody">Logarithmic, percent, indexed to 100, and inverted.</p>
+            </article>
+            <article>
+              <div class="feature-media">
+                <img src="./landing/feat-draw.webp" width="960" height="600" alt="Drawing tools and the list to hide or delete a drawing" />
+              </div>
+              <h3 data-i18n="land.shotDraw">Drawings</h3>
+              <p data-i18n="land.adv3Body">Trend lines, Fibonacci, and the rest of the set. Hide or delete any drawing from the list.</p>
             </article>
           </div>
-        </section>
-        <section class="intro-block" aria-labelledby="intro-adv-title">
-          <h2 id="intro-adv-title" data-i18n="land.advTitle">What you can do today</h2>
-          <div class="intro-adv-grid">
+          <div class="spec-grid">
             <article>
-              <h3 data-i18n="land.adv1Title">One screen for the work</h3>
-              <p data-i18n="land.adv1Body">Search a symbol, add RSI or a moving average, and read the level without leaving the chart.</p>
+              <h3 data-i18n="land.adv1Title">Intervals</h3>
+              <p data-i18n="land.adv1Body">One minute through one month. Limit an indicator to the intervals you trade.</p>
             </article>
             <article>
-              <h3 data-i18n="land.adv2Title">DEX trading is the next build</h3>
-              <p data-i18n="land.adv2Body">Live XRPL and Xahau trading is not connected. APIs, servers, and a security review are not free. The chart does not pretend that a trade can be sent today.</p>
+              <h3 data-i18n="land.diffFree">Open source</h3>
+              <p data-i18n="land.diffFreeBody">AGPL-3.0. One chart for every account, with the source on GitHub.</p>
             </article>
             <article>
-              <h3 data-i18n="land.adv3Title">Compare without a second window</h3>
-              <p data-i18n="land.adv3Body">Add another symbol on a percent scale. Crypto, stocks, and DEX pairs share one search.</p>
-            </article>
-            <article>
-              <h3 data-i18n="land.adv4Title">Comfortable on a phone</h3>
-              <p data-i18n="land.adv4Body">One bottom bar, a large chart, and drawing tools you can reach with a thumb.</p>
+              <h3 data-i18n="land.shotLight">Privacy</h3>
+              <p data-i18n="land.diffLead">An account stores an email or a provider id, and adds one to the public count. We do not sell that list.</p>
             </article>
           </div>
         </section>
-        <section class="intro-fund" aria-labelledby="intro-fund-title">
+        <section class="intro-mobile reveal" aria-labelledby="intro-mobile-title">
+          <div class="phone-frame">
+            <img src="./landing/phone.webp" width="390" height="844" alt="Swapwick on a phone" />
+          </div>
+          <div class="intro-mobile-copy">
+            <h2 id="intro-mobile-title" data-i18n="land.adv4Title">Works on mobile</h2>
+            <p data-i18n="land.adv4Body">The same chart, intervals, and drawing tools, laid out for a phone.</p>
+          </div>
+        </section>
+        <section class="intro-ask reveal" aria-labelledby="intro-ask-title">
+          <h2 id="intro-ask-title" data-i18n="land.askTitle">What's missing? Tell us what to build next.</h2>
+          <p data-i18n="land.askLead">A short note is enough. You do not need an account.</p>
+          <form id="feedback-form" class="ask-form" novalidate>
+            <label class="ask-field">
+              <span data-i18n="land.askCategory">Category</span>
+              <select id="feedback-category" name="category">
+                <option value="indicator" data-i18n="land.askCatIndicator">Indicator</option>
+                <option value="drawing" data-i18n="land.askCatDrawing">Drawing tool</option>
+                <option value="exchange" data-i18n="land.askCatExchange">Exchange</option>
+                <option value="other" selected data-i18n="land.askCatOther">Other</option>
+              </select>
+            </label>
+            <label class="ask-field">
+              <span data-i18n="land.askMessage">What should we build?</span>
+              <textarea id="feedback-message" name="message" required minlength="8" maxlength="800" rows="4" data-i18n-placeholder="land.askMessage" placeholder="What should we build?"></textarea>
+            </label>
+            <label class="ask-field">
+              <span data-i18n="land.askContact">Email or X handle, optional</span>
+              <input id="feedback-contact" name="contact" type="text" maxlength="80" autocomplete="email" data-i18n-placeholder="land.askContact" placeholder="Email or X handle, optional" />
+            </label>
+            <label class="ask-trap" aria-hidden="true">
+              <span>Website</span>
+              <input name="website" type="text" tabindex="-1" autocomplete="off" />
+            </label>
+            <div class="ask-row">
+              <button type="submit" class="intro-btn intro-btn-primary" data-i18n="land.askSend">Send</button>
+              <p id="feedback-status" class="ask-status" role="status"></p>
+            </div>
+          </form>
+        </section>
+        <section class="intro-fund reveal" aria-labelledby="intro-fund-title">
           <h2 id="intro-fund-title" data-i18n="land.fundTitle">Help us ship DEX trading</h2>
-          <p data-i18n="land.fundBody">Swapwick is free and open source. Connecting live trading on the XRP Ledger and Xahau is not: market data, servers, and security work all cost money. When that funding is there, trading gets built. A gift is welcome. It is never required, and it never hides a tool.</p>
+          <p data-i18n="land.fundBody">The goal is live trading on the XRP Ledger and Xahau. Swapwick stays free and open source while that is built.</p>
+          <p data-i18n="land.fundUse">A gift pays for market data, servers, and the security work that connection needs.</p>
+          <p class="fund-perk" data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</p>
+          <div class="fund-amounts" id="intro-fund-amounts">
+            <a data-intro-amount="1" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=1" target="_blank" rel="noopener noreferrer">1 XRP</a>
+            <a data-intro-amount="5" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=5" target="_blank" rel="noopener noreferrer">5 XRP</a>
+            <a data-intro-amount="10" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=10" target="_blank" rel="noopener noreferrer">10 XRP</a>
+          </div>
           <p class="intro-note" data-i18n="land.walletSoon">Wallet connection and live DEX trading are not available yet.</p>
-          <button type="button" id="intro-fund" class="intro-btn intro-btn-primary" data-i18n="land.fundCta">Contribute</button>
+          <button type="button" id="intro-fund" class="intro-btn intro-btn-ghost" data-i18n="land.fundCta">More ways to give</button>
+        </section>
+        <section class="intro-final reveal" aria-labelledby="intro-final-title">
+          <h2 id="intro-final-title" data-i18n="land.finalTitle">The chart is open.</h2>
+          <p data-i18n="land.finalBody">Same tools for every account.</p>
+          <button type="button" id="intro-final" class="intro-btn intro-btn-primary" data-i18n="land.openFree">Open the chart, free</button>
+          <p class="final-support">
+            <button type="button" id="intro-support-end" data-i18n="land.support">Help us ship DEX trading</button>
+            <span data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</span>
+          </p>
         </section>
         <footer class="intro-foot">
           <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
@@ -801,7 +856,7 @@
             <h2 id="support-title" data-i18n="support.title">Support Swapwick</h2>
             <button type="button" id="support-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
           </div>
-          <p class="support-body" data-i18n="support.body">Swapwick is free, with no ads and no paywall. It's run by one person, and servers, data and domain cost money every month. Help us hit this month's goal of $20 and pick what we build next: supporters vote on the next Swapwick indicator. Any amount helps, even 1 XRP.</p>
+          <p class="support-body" data-i18n="support.body">Swapwick is free and open source. One person runs it. Servers, market data, and the domain cost money every month. Live trading on the XRP Ledger and Xahau is not connected yet, and building it is not free. Gifts pay for that work. We plan to recognize early supporters when premium features arrive.</p>
           <div id="support-goal" class="support-goal">
             <p id="support-goal-text">Keep Swapwick free — monthly costs: $20 · raised: $0 (0%)</p>
             <span class="support-meter-track" aria-hidden="true"><span class="support-meter-fill" id="support-goal-fill"></span></span>

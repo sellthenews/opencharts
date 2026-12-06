@@ -72,6 +72,7 @@ import type { Tool } from './drawings-types';
 import { initLang, localeOf, onLangChange, t } from './i18n';
 import { initIntro } from './intro';
 import { initChartGate } from './chart-gate';
+import { initLandingAsk } from './landing-ask';
 import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
@@ -606,6 +607,7 @@ initAccounts({
   onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
 });
 initChartGate();
+initLandingAsk();
 
 /** Newer data arrived from the account (another device). */
 function applyRemoteChange(keys: string[], first: boolean): void {

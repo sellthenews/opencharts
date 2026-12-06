@@ -11,6 +11,7 @@
  */
 
 import { tryHandleAccounts, type Env } from './accounts';
+import { tryHandleFeedback } from './feedback';
 import {
   CG_ONCHAIN_BASE,
   allowBurst,
@@ -768,12 +769,15 @@ async function dispatch(request: Request, runtime: WorkerRuntime = {}, env?: Env
     return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), { status: 429, headers });
   }
 
-  const accounts = await tryHandleAccounts(request, env, {
+  const accountHelpers = {
     origin,
-    jsonError: (status, message, o) => jsonError(status, message, o, ctx),
-    applyCors: (headers, o) => applyCors(headers, o, ctx),
-  });
+    jsonError: (status: number, message: string, o: string | null) => jsonError(status, message, o, ctx),
+    applyCors: (headers: Headers, o: string | null) => applyCors(headers, o, ctx),
+  };
+  const accounts = await tryHandleAccounts(request, env, accountHelpers);
   if (accounts) return accounts;
+  const feedback = await tryHandleFeedback(request, env, accountHelpers);
+  if (feedback) return feedback;
 
   if (request.method === 'POST' && rpcNet) {
     let payload: { method?: unknown; params?: unknown };

@@ -233,6 +233,34 @@ Callback OAuth zostaje `https://opencharts-proxy.opencharts.workers.dev/auth/git
 (i analogicznie Google). Nie dopisuj `https://swapwick.com/api/auth/…`, dopóki
 świadomie nie ustawisz `OAUTH_CALLBACK_ORIGIN`.
 
+## 9. Notatki ze strony głównej (`POST /feedback`)
+
+Formularz na stronie głównej działa bez logowania. Zapis to jeden wiersz w D1
+(`feedback`: kategoria, treść, opcjonalny kontakt). Adres IP nie jest
+zapisywany. KV trzyma tylko licznik, 5 notatek na godzinę z jednego IP.
+Pole `website` jest pułapką: wypełnione znika bez zapisu.
+
+Przy pierwszym `POST` Worker sam wykonuje `CREATE TABLE IF NOT EXISTS`.
+Migrację i tak trzeba zastosować, a Workera wdrożyć tymi samymi
+identyfikatorami co dotychczas. Nowego sekretu ani nowej bazy nie ma.
+
+```bash
+cd worker
+npx wrangler d1 migrations apply opencharts-accounts --remote
+cd ..
+export OPENCHARTS_D1_ID="…"
+export OPENCHARTS_KV_ID="…"
+npm run worker:deploy
+```
+
+Sprawdzenie (oczekiwane `400`, bo treść jest za krótka, a nie `404` ani `503`):
+
+```bash
+curl -sS -X POST https://opencharts-proxy.opencharts.workers.dev/feedback \
+  -H 'content-type: application/json' \
+  -d '{"message":"hi"}'
+```
+
 ## Czego nie robić
 
 - Nie wklejaj sekretów, haseł ani `account_id` do repozytorium.
