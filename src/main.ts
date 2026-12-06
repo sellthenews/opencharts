@@ -33,7 +33,7 @@ import { IndicatorHost } from './indicators/host';
 import type { PaneMap } from './indicators/host';
 import { createInstance, indicatorStorageKey, loadIndicatorSettings, saveIndicatorSettings } from './indicators/settings';
 import { IndicatorHud, initIndicatorModal } from './indicators/ui';
-import { indicatorPane, type IndicatorInstance, type IndicatorKind } from './indicators/types';
+import { type IndicatorInstance, type IndicatorKind } from './indicators/types';
 import { macd, rsi } from './indicators/math';
 import { describeLoadError } from './load-error';
 import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
@@ -974,7 +974,9 @@ function setIndicatorsHidden(hidden: boolean, announce = true): void {
   } catch {
     /* quota */
   }
+  if (!hidden) indicatorItems = indicatorItems.map((item) => (item.visible ? item : { ...item, visible: true }));
   applyIndicators();
+  if (!hidden) saveIndicatorSettings(indicatorItems, sourceId, pairId, paneStretches);
   if (announce) setStatus(hidden ? t('status.indicatorsHidden') : t('status.indicatorsShown'));
 }
 
@@ -992,10 +994,9 @@ function applyIndicators(): void {
   const kinds = indicators.isGlobalHidden() ? new Set<string>() : visibleKinds();
   appEl.dataset.rsi = kinds.has('rsi') ? 'on' : 'off';
   appEl.dataset.macd = kinds.has('macd') ? 'on' : 'off';
+  indicatorHud?.setOscHidden(indicators.isGlobalHidden());
   indicatorHud?.setPaneMap(paneMap);
-  indicatorHud?.setItems(
-    indicators.isGlobalHidden() ? indicatorItems.filter((i) => indicatorPane(i) !== 'osc') : indicatorItems,
-  );
+  indicatorHud?.setItems(indicatorItems);
   updateLegendValues();
   requestAnimationFrame(() => {
     drawings.syncSize();

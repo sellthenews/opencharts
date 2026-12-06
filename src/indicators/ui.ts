@@ -10,6 +10,7 @@ import {
   INDICATOR_PRESETS,
   STANDARD_COLOR,
   formatIndicatorLabel,
+  indicatorPane,
 } from './types';
 import type { IndicatorInstance, IndicatorKind, IndicatorParams, IndicatorStyle } from './types';
 import type { PaneMap } from './host';
@@ -49,6 +50,7 @@ const FIELD_KEY: Record<string, string> = {
   'Lower line': 'ind.field.lowerLine',
   'RSI length': 'ind.field.rsiLength',
   Length: 'ind.field.length',
+  Reset: 'ind.field.reset',
   Signal: 'ind.field.signal',
   'Bands (±σ)': 'ind.field.bands',
   'Session high/low': 'ind.field.highs',
@@ -78,7 +80,10 @@ function optionLabel(label: string, value: string): string {
   if (FIELD_KEY[label]) return fieldLabel(label);
   if (value === 'chart') return t('ind.field.chart');
   if (value === 'on') return t('ind.field.on');
-  if (value === 'off') return t('ind.field.off');
+  if (value === 'off' || value === 'none') return t(value === 'none' ? 'ind.field.none' : 'ind.field.off');
+  if (value === 'session') return t('ind.field.session');
+  if (value === 'week') return t('ind.field.week');
+  if (value === 'month') return t('ind.field.month');
   if (value === 'standard') return t('ind.field.standard');
   if (value === 'fib') return t('ind.field.fibonacci');
   return label;
@@ -449,6 +454,9 @@ export class IndicatorHud {
   private popoverLocked = false;
   private openSettingsId: string | null = null;
   private lastValues: Record<string, string> = {};
+  /** Oscillator panes are hidden, but the saved list stays complete. */
+  private oscHidden = false;
+  private labelsCollapsed = false;
 
   constructor(
     private items: IndicatorInstance[],
@@ -461,6 +469,11 @@ export class IndicatorHud {
     openBtn: HTMLButtonElement,
   ) {
     openBtn.addEventListener('click', () => openIndicatorModal((kind, presetId) => this.add(kind, presetId)));
+    try {
+      this.labelsCollapsed = localStorage.getItem('opencharts:indicator-labels') === 'off';
+    } catch {
+      /* ignore */
+    }
     this.labelsRoot.addEventListener('click', (ev) => this.onLabelClick(ev));
     document.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape' || !this.openSettingsId) return;
@@ -542,6 +555,15 @@ export class IndicatorHud {
     if (!this.openSettingsId) this.renderLabels();
   }
 
+  setOscHidden(hidden: boolean): void {
+    this.oscHidden = hidden;
+    if (this.openSettingsId) {
+      const open = this.items.find((item) => item.id === this.openSettingsId);
+      if (open && hidden && indicatorPane(open) === 'osc') this.openSettingsId = null;
+    }
+    if (!this.openSettingsId) this.renderLabels();
+  }
+
   setPaneMap(map: PaneMap): void {
     this.paneMap = map;
     if (!this.openSettingsId) this.renderLabels();
@@ -566,16 +588,29 @@ export class IndicatorHud {
   renderLabels(): void {
     const keepOpen = this.openSettingsId;
     const groups = new Map<number, IndicatorInstance[]>();
-    for (const item of this.items) {
+    const visibleItems = this.oscHidden ? this.items.filter((item) => indicatorPane(item) !== 'osc') : this.items;
+    for (const item of visibleItems) {
       const pane = this.paneMap[item.id] ?? 0;
       const list = groups.get(pane) ?? [];
       list.push(item);
       groups.set(pane, list);
     }
     const html: string[] = [];
+    const collapsed = this.labelsCollapsed;
+    const chevron = collapsed
+      ? '<path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    const labelsTitle = t(collapsed ? 'ind.show' : 'ind.hide');
     for (const [pane, list] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
       const top = this.hooks.paneOffset(pane);
-      html.push(`<div class="ind-label-stack" data-pane="${pane}" style="top:${top + 6}px">`);
+      html.push(`<div class="ind-label-stack${collapsed ? ' is-collapsed' : ''}" data-pane="${pane}" style="top:${top + 6}px">`);
+      html.push(
+        `<button type="button" class="ind-ico ind-labels-toggle" data-ind-act="labels" title="${labelsTitle}" aria-label="${labelsTitle}" aria-expanded="${collapsed ? 'false' : 'true'}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${chevron}</svg></button>`,
+      );
+      if (collapsed) {
+        html.push('</div>');
+        continue;
+      }
       for (const item of list) {
         const label = formatIndicatorLabel(item);
         const vis = item.visible ? 'on' : 'off';
@@ -606,8 +641,19 @@ export class IndicatorHud {
   private onLabelClick(ev: MouseEvent): void {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ind-act]');
     if (!btn) return;
-    const id = btn.dataset.indId;
     const act = btn.dataset.indAct;
+    if (act === 'labels') {
+      this.labelsCollapsed = !this.labelsCollapsed;
+      this.openSettingsId = null;
+      try {
+        localStorage.setItem('opencharts:indicator-labels', this.labelsCollapsed ? 'off' : 'on');
+      } catch {
+        /* quota */
+      }
+      this.renderLabels();
+      return;
+    }
+    const id = btn.dataset.indId;
     if (!id || !act) return;
     if (act === 'remove') {
       this.openSettingsId = null;
