@@ -252,6 +252,12 @@ let alerts: PriceAlert[] = loadAlerts();
 const alertListEl = document.querySelector<HTMLDivElement>('#alert-list');
 const ALERT_LIST_COLLAPSE_KEY = 'opencharts:alerts-list-collapsed';
 let alertListCollapsed = localStorage.getItem(ALERT_LIST_COLLAPSE_KEY) === 'on';
+if (
+  localStorage.getItem(ALERT_LIST_COLLAPSE_KEY) == null &&
+  window.matchMedia('(max-width: 900px), (max-height: 500px) and (orientation: landscape)').matches
+) {
+  alertListCollapsed = true;
+}
 
 function syncAlertListCollapse(): void {
   const panel = document.querySelector('#alerts-panel');

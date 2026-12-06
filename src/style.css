@@ -3537,8 +3537,21 @@ label,
   }
 
   #alerts-panel {
-    max-height: none;
-    flex: 1;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 34%;
+  }
+
+  #side-watch #watchlist {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .watch-del {
+    min-width: 24px;
+    min-height: 24px;
+    font-size: 14px;
+    color: var(--muted);
   }
 
   #ind-modal .ind-modal-box,
