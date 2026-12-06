@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { cvdPeriodId, type CvdReset } from './swapwick-cvd';
 import type { BandPoint, Candle, LinePoint, MacdPoint } from './types';
 import { intervalSeconds } from '../sources/intervals';
 import { nyDateId, usRthSessionId, type SessionKind } from '../timezone';
@@ -859,6 +860,26 @@ export function smaLine(points: LinePoint[], period: number): LinePoint[] {
 
 export function emaLine(points: LinePoint[], period: number): LinePoint[] {
   return emaValues(points, period);
+}
+
+export function cumulativeVolume(
+  candles: Candle[],
+  reset: CvdReset,
+): { time: number; value: number; up: boolean }[] {
+  let sum = 0;
+  let period = '';
+  const out: { time: number; value: number; up: boolean }[] = [];
+  for (const candle of candles) {
+    const id = cvdPeriodId(candle.time, reset);
+    if (id !== period) {
+      sum = 0;
+      period = id;
+    }
+    const volume = Number.isFinite(candle.volume) ? candle.volume : 0;
+    sum += volume;
+    out.push({ time: candle.time, value: sum, up: candle.close >= candle.open });
+  }
+  return out;
 }
 
 export function wmaLine(points: LinePoint[], period: number): LinePoint[] {

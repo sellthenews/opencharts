@@ -432,6 +432,12 @@ button.interval.is-active:hover,
   max-width: min(280px, calc(100% - 16px));
 }
 
+.ind-labels-toggle {
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
 .ind-label {
   display: inline-flex;
   align-items: center;

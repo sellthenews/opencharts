@@ -15,6 +15,7 @@ import {
   cci,
   cmf,
   choppiness,
+  cumulativeVolume,
   cvd,
   donchian,
   ema,
@@ -43,6 +44,15 @@ import {
 } from './math';
 
 export type PlotPoint = { time: UTCTimestamp; value: number; color?: string };
+
+function hexAlpha(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return `rgba(38, 166, 154, ${alpha})`;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 function asLine(points: LinePoint[]): PlotPoint[] {
   return points
@@ -152,15 +162,13 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
     case 'chop':
       return [line(choppiness(data, p.period ?? 14))];
     case 'cumVol': {
-      let sum = 0;
-      const hist: PlotPoint[] = data.map((c) => {
-        sum += Number.isFinite(c.volume) ? c.volume : 0;
-        return {
-          time: c.time as UTCTimestamp,
-          value: sum,
-          color: c.close >= c.open ? 'rgba(38, 166, 154, 0.75)' : 'rgba(239, 83, 80, 0.75)',
-        };
-      });
+      const up = item.style?.color ?? '#26a69a';
+      const reset = p.reset === 'session' || p.reset === 'week' || p.reset === 'month' ? p.reset : 'none';
+      const hist: PlotPoint[] = cumulativeVolume(data, reset).map((bar) => ({
+        time: bar.time as UTCTimestamp,
+        value: bar.value,
+        color: bar.up ? hexAlpha(up, 0.82) : 'rgba(239, 83, 80, 0.82)',
+      }));
       return [hist];
     }
     case 'volume': {

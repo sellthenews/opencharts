@@ -478,7 +478,26 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   { kind: 'footprint', name: 'Footprint (experimental, approximate from OHLCV)', short: 'Footprint', aliases: ['footprint', 'cluster', 'experimental'], group: 'volume', defaults: { rows: 8 }, fields: [{ key: 'rows', label: 'Rows', min: 4, max: 24, step: 1 }], pane: 'price' },
   { kind: 'chop', name: 'Choppiness Index', short: 'CHOP', aliases: ['chop', 'choppiness', 'ci'], group: 'momentum', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
   { kind: 'ribbon', name: 'MA Ribbon', short: 'Ribbon', aliases: ['ribbon', 'ema ribbon', 'ma ribbon'], group: 'trend', defaults: {}, fields: [], pane: 'price' },
-  { kind: 'cumVol', name: 'Cumulative Volume', short: 'Cum Vol', aliases: ['cumulative volume', 'cum vol', 'cumvol'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
+  {
+    kind: 'cumVol',
+    name: 'Cumulative Volume',
+    short: 'Cum Vol',
+    aliases: ['cumulative volume', 'cum vol', 'cumvol', 'wolumen skumulowany', 'volume cumulative'],
+    group: 'volume',
+    defaults: { reset: 'none' },
+    fields: [{
+      key: 'reset',
+      label: 'Reset',
+      type: 'select',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'session', label: 'Session' },
+        { value: 'week', label: 'Week' },
+        { value: 'month', label: 'Month' },
+      ],
+    }],
+    pane: 'osc',
+  },
   {
     kind: 'swapwickCvd',
     name: 'Swapwick CVD',
@@ -585,7 +604,7 @@ export function formatIndicatorLabel(item: IndicatorInstance): string {
     case 'ribbon':
       return 'MA Ribbon 8 13 21 34 55';
     case 'cumVol':
-      return 'Cum Vol';
+      return p.reset && p.reset !== 'none' ? `Cum Vol ${p.reset}` : 'Cum Vol';
     case 'rsi': {
       const ma = p.mode && p.mode !== 'off' ? ` ${String(p.mode).toUpperCase()} ${fmtNum(p.signal, 14)}` : '';
       return `RSI ${fmtNum(p.period, 14)}${ma}${tf}`;
