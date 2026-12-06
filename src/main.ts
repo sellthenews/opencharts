@@ -75,7 +75,6 @@ import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
-import { startXrpStrip } from './xrp-strip';
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
@@ -2683,8 +2682,6 @@ function initChartChrome(): void {
   drawings.setOnStorageIssue((kind) => {
     setStatus(kind === 'cap' ? t('status.drawingsTooLarge') : t('status.drawingsQuota'), true);
   });
-  const strip = document.querySelector<HTMLElement>('#xrp-strip');
-  if (strip) startXrpStrip(strip);
   initDialogA11y();
   startCandlePoll();
   window.setInterval(paintCountdown, 1000);

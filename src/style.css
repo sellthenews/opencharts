@@ -492,7 +492,9 @@ button.interval.is-active:hover,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 150px;
+  min-width: 180px;
+  max-height: min(70vh, 440px);
+  overflow: auto;
   padding: 8px;
   background: var(--bar);
   border: 1px solid var(--border);
@@ -960,25 +962,6 @@ html[data-theme="light"] .live-status[data-live="error"] {
 
 .field-tz select {
   min-height: 28px;
-}
-
-.xrp-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  padding: 6px 16px 7px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  background: var(--bar);
-}
-
-.xrp-quote b {
-  color: var(--heading);
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  margin-right: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3232,10 +3215,6 @@ label,
     min-height: 22px;
   }
 
-  .xrp-strip {
-    display: flex !important;
-  }
-
   .toolbar {
     gap: 6px;
     padding: 6px 8px;
@@ -4095,20 +4074,6 @@ html[data-theme="light"] .watch-del {
   #chart-type-menu [data-chart-type]:active,
   #rail-flyout .fly-row:active {
     transform: scale(0.97);
-  }
-
-  .xrp-strip {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
-    gap: 14px;
-    padding: 4px 10px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .xrp-strip::-webkit-scrollbar {
-    display: none;
   }
 
   #tool-rail {

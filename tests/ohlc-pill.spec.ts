@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 
-test('OHLC readout is a centered pill under the exchange strip', async ({ page }) => {
+test('OHLC readout is a centered pill on the chart', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   const pill = page.locator('#ohlc-legend');
@@ -14,17 +14,14 @@ test('OHLC readout is a centered pill under the exchange strip', async ({ page }
   const place = await page.evaluate(() => {
     const legend = document.querySelector<HTMLElement>('#ohlc-legend')!;
     const chart = document.querySelector<HTMLElement>('#chart-wrap')!;
-    const strip = document.querySelector<HTMLElement>('#xrp-strip')!;
     const label = document.querySelector<HTMLElement>('#ind-labels .ind-label-stack[data-pane="0"]');
     const lr = legend.getBoundingClientRect();
     const cr = chart.getBoundingClientRect();
-    const sr = strip.getBoundingClientRect();
     const row = legend.querySelector('.ohlc-row');
     return {
       inside: chart.contains(legend),
       legendCenter: lr.left + lr.width / 2,
       chartCenter: cr.left + cr.width / 2,
-      belowStrip: lr.top - sr.bottom,
       withinChartTop: lr.top - cr.top,
       withinChart: lr.left >= cr.left - 1 && lr.right <= cr.right + 1,
       dir: row?.getAttribute('data-dir') ?? '',
@@ -38,8 +35,6 @@ test('OHLC readout is a centered pill under the exchange strip', async ({ page }
 
   expect(place.inside).toBe(true);
   expect(Math.abs(place.legendCenter - place.chartCenter)).toBeLessThan(8);
-  expect(place.belowStrip).toBeGreaterThan(-2);
-  expect(place.belowStrip).toBeLessThan(24);
   expect(place.withinChartTop).toBeGreaterThan(0);
   expect(place.withinChartTop).toBeLessThan(20);
   expect(place.withinChart).toBe(true);
