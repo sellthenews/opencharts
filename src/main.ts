@@ -71,6 +71,7 @@ import type { SymbolInfo } from './sources/catalog';
 import type { Tool } from './drawings-types';
 import { initLang, localeOf, onLangChange, t } from './i18n';
 import { initIntro } from './intro';
+import { initChartGate } from './chart-gate';
 import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
@@ -604,6 +605,7 @@ initAccounts({
   onStatus: (message, error) => setStatus(message, error),
   onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
 });
+initChartGate();
 
 /** Newer data arrived from the account (another device). */
 function applyRemoteChange(keys: string[], first: boolean): void {

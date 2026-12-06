@@ -61,14 +61,23 @@ async function fallbackCount(): Promise<number | null> {
 }
 
 export function initVisits(): void {
-  const el = document.querySelector<HTMLElement>('#visit-count');
-  const sep = document.querySelector<HTMLElement>('#visit-sep');
-  if (!el || !sep) return;
+  const pairs: Array<[string, string]> = [
+    ['#visit-count', '#visit-sep'],
+    ['#hero-visits', '#hero-visits-sep'],
+  ];
+  const nodes = pairs
+    .map(([count, sep]) => {
+      const el = document.querySelector<HTMLElement>(count);
+      const mark = document.querySelector<HTMLElement>(sep);
+      return el && mark ? ([el, mark] as const) : null;
+    })
+    .filter((pair): pair is readonly [HTMLElement, HTMLElement] => pair !== null);
+  if (!nodes.length) return;
   void (async () => {
     const base = getStocksProxyUrl();
     const fromWorker = base ? await workerCount(base) : null;
     const n = fromWorker ?? (await fallbackCount());
     if (n === null) return;
-    show(el, sep, n);
+    for (const [el, sep] of nodes) show(el, sep, n);
   })();
 }

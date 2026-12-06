@@ -4019,7 +4019,7 @@ html[data-theme="light"] .watch-del {
 #account-modal:not([hidden]) {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 80;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5890,9 +5890,85 @@ html[dir="rtl"] #intro-lang-menu {
 
 .intro-hero,
 .intro-block,
+.intro-shots,
+.intro-fund,
 .intro-foot {
   width: min(1080px, 100%);
   margin-inline: auto;
+}
+
+.intro-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: baseline;
+  margin: 18px 0 0;
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.intro-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.intro-shot-grid figure {
+  margin: 0;
+}
+
+.intro-shot-grid img {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.intro-shot-grid figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.intro-fund {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
+
+.intro-fund h2 {
+  margin: 0 0 8px;
+}
+
+#sign-gate[hidden] {
+  display: none;
+}
+
+#sign-gate:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+
+.sign-gate-card {
+  width: min(440px, 100%);
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bar);
+}
+
+.sign-gate-card h2 {
+  margin: 0 0 8px;
 }
 
 .intro-hero {
@@ -6502,7 +6578,8 @@ html[dir="rtl"] #intro-lang-menu {
   }
 
   .intro-diff-grid,
-  .intro-adv-grid {
+  .intro-adv-grid,
+  .intro-shot-grid {
     grid-template-columns: 1fr;
   }
 

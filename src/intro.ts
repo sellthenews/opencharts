@@ -111,11 +111,22 @@ function fillIntroLang(): void {
   paintIntroLang();
 }
 
-function enterApp(): void {
+let beforeEnter: (() => boolean) | null = null;
+
+export function setEnterGuard(fn: () => boolean): void {
+  beforeEnter = fn;
+}
+
+export function enterChart(): void {
   rememberEntered();
   history.pushState(null, '', urlFor('#app'));
   closeIntroLang();
   applyIntro(false);
+}
+
+function enterApp(): void {
+  if (beforeEnter && !beforeEnter()) return;
+  enterChart();
 }
 
 export function initIntro(): void {
@@ -140,7 +151,6 @@ export function initIntro(): void {
   for (const id of ['#intro-open', '#intro-open-hero']) {
     document.querySelector(id)?.addEventListener('click', () => enterApp());
   }
-
   const langBtn = document.querySelector<HTMLButtonElement>('#intro-lang-btn');
   const langMenu = document.querySelector<HTMLElement>('#intro-lang-menu');
   langBtn?.addEventListener('click', (ev) => {

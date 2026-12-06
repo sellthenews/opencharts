@@ -161,7 +161,7 @@ export function initSupport(): void {
     }
   }
 
-  for (const sel of ['#support-btn', '#support-meter', '#settings-support', '#intro-support', '#intro-support-hero']) {
+  for (const sel of ['#support-btn', '#support-meter', '#settings-support', '#intro-support', '#intro-support-hero', '#intro-fund']) {
     document.querySelector(sel)?.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
