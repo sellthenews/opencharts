@@ -1814,6 +1814,7 @@ const watchRoot = document.querySelector<HTMLElement>('#watchlist')!;
 watchlist = new WatchlistPanel(
   watchRoot,
   (src, pair) => {
+    if (isPhoneLayout()) setSidebar(false);
     applySelection(src, pair, true);
   },
   (pairs) => live.setTickers(pairs),

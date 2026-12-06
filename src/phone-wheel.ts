@@ -64,6 +64,11 @@ function bind(root: HTMLElement): void {
     const idx = buttonsOf(root).indexOf(btn);
     if (idx < 0) return;
     root.scrollTo({ top: idx * ITEM, behavior: 'smooth' });
+    const id = btn.dataset.wheelId;
+    if (!id || id === root.dataset.wheelSelected) return;
+    root.dataset.wheelSelected = id;
+    mark(root);
+    picks.get(root)?.(id);
   });
 }
 
