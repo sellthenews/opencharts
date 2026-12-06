@@ -72,6 +72,7 @@ import type { Tool } from './drawings-types';
 import { initLang, localeOf, onLangChange, t } from './i18n';
 import { initIntro } from './intro';
 import { initChartGate } from './chart-gate';
+import { initSideTabs } from './side-tabs';
 import { initLandingAsk } from './landing-ask';
 import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
@@ -497,11 +498,11 @@ function refreshLangChrome(): void {
 onLangChange(() => refreshLangChrome());
 
 function renderDrawList(): void {
-  const root = document.querySelector<HTMLElement>('#draw-list');
   const rows = document.querySelector<HTMLElement>('#draw-list-rows');
-  if (!root || !rows) return;
+  const empty = document.querySelector<HTMLElement>('#draw-list-empty');
+  if (!rows) return;
   const list = drawings.getDrawings();
-  root.hidden = list.length === 0;
+  if (empty) empty.hidden = list.length > 0;
   rows.replaceChildren(
     ...list.map((d) => {
       const row = document.createElement('div');
@@ -607,6 +608,7 @@ initAccounts({
   onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
 });
 initChartGate();
+initSideTabs();
 initLandingAsk();
 
 /** Newer data arrived from the account (another device). */

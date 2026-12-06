@@ -68,12 +68,30 @@ function urlFor(hash: string): string {
   return `${location.pathname}${query ? `?${query}` : ''}${hash}`;
 }
 
-function applyIntro(show: boolean): void {
+const introListeners = new Set<() => void>();
+
+export function onIntroChange(fn: () => void): void {
+  introListeners.add(fn);
+}
+
+export function applyIntro(show: boolean): void {
   document.documentElement.classList.toggle('show-intro', show);
   const app = document.querySelector('#app');
   if (show) app?.setAttribute('inert', '');
   else app?.removeAttribute('inert');
   if (!show) window.dispatchEvent(new Event('opencharts-resize'));
+  for (const fn of introListeners) fn();
+}
+
+export function showHome(): void {
+  const modal = document.querySelector<HTMLElement>('#account-modal');
+  if (modal) modal.hidden = true;
+  const menu = document.querySelector<HTMLElement>('#settings-menu');
+  if (menu) menu.hidden = true;
+  document.querySelector('#settings-btn')?.setAttribute('aria-expanded', 'false');
+  history.pushState(null, '', urlFor('#home'));
+  applyIntro(true);
+  document.querySelector<HTMLElement>('#intro-title')?.focus();
 }
 
 function closeIntroLang(): void {
@@ -139,14 +157,7 @@ export function initIntro(): void {
   if (!show && !gate.automated && isDeep(gate)) rememberEntered();
 
   for (const id of ['#brand-home', '#settings-home']) {
-    document.querySelector(id)?.addEventListener('click', () => {
-      const menu = document.querySelector<HTMLElement>('#settings-menu');
-      if (menu) menu.hidden = true;
-      document.querySelector('#settings-btn')?.setAttribute('aria-expanded', 'false');
-      history.pushState(null, '', urlFor('#home'));
-      applyIntro(true);
-      document.querySelector<HTMLElement>('#intro-title')?.focus();
-    });
+    document.querySelector(id)?.addEventListener('click', () => showHome());
   }
   for (const id of ['#intro-open', '#intro-open-hero', '#intro-final']) {
     document.querySelector(id)?.addEventListener('click', () => enterApp());

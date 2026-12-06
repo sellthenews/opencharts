@@ -272,7 +272,12 @@ export function initAccounts(opts: {
     if (wrap && !wrap.contains(ev.target as Node)) closeHeaderMenu();
   });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') closeHeaderMenu();
+    if (ev.key !== 'Escape') return;
+    if (!modal.hidden) {
+      close();
+      return;
+    }
+    closeHeaderMenu();
   });
   onLangChange(() => paintHeader());
   closeBtn?.addEventListener('click', () => close());
@@ -293,11 +298,15 @@ export function initAccounts(opts: {
   document.querySelector('#account-logout')?.addEventListener('click', () => void signOut());
   document.querySelector('#account-sync')?.addEventListener('click', () => void syncNow());
 
-  const github = document.querySelector<HTMLAnchorElement>('#account-github');
-  const google = document.querySelector<HTMLAnchorElement>('#account-google');
   const base = apiBase();
-  if (github) github.href = base ? `${base}/auth/github` : '#';
-  if (google) google.href = base ? `${base}/auth/google` : '#';
+  for (const id of ['#account-github', '#gate-github']) {
+    const link = document.querySelector<HTMLAnchorElement>(id);
+    if (link) link.href = base ? `${base}/auth/github` : '#';
+  }
+  for (const id of ['#account-google', '#gate-google']) {
+    const link = document.querySelector<HTMLAnchorElement>(id);
+    if (link) link.href = base ? `${base}/auth/google` : '#';
+  }
 
   void finishReturn().then(() => {
     if (user) void runSync();
@@ -379,39 +388,57 @@ async function finishReturn(): Promise<void> {
   }
 }
 
+export async function signInWithPassword(email: string, password: string): Promise<string | null> {
+  if (!email.includes('@')) return t('account.badEmail');
+  if (password.length < 8) return t('account.badPassword');
+  try {
+    const res = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    if (!res.ok) return await readError(res);
+    const body = (await res.json()) as { user?: PublicUser };
+    user = body.user ?? null;
+    notifyAuth();
+    await syncAfterLogin();
+    return null;
+  } catch (err) {
+    return t('account.error', { message: String(err instanceof Error ? err.message : err) });
+  }
+}
+
 async function submitAuth(mode: 'login' | 'register'): Promise<void> {
   const email = document.querySelector<HTMLInputElement>('#account-email')?.value ?? '';
   const password = document.querySelector<HTMLInputElement>('#account-password')?.value ?? '';
   const confirm = document.querySelector<HTMLInputElement>('#account-confirm')?.value ?? '';
-  if (!email.includes('@')) {
-    setMsg(t('account.badEmail'), true);
-    return;
-  }
-  if (password.length < 8) {
-    setMsg(t('account.badPassword'), true);
-    return;
-  }
-  if (mode === 'register' && password !== confirm) {
-    setMsg(t('account.passwordMismatch'), true);
-    return;
-  }
-  try {
-    const res = await api(mode === 'register' ? '/auth/register' : '/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) {
-      setMsg(await readError(res), true);
+  if (mode === 'register') {
+    if (!email.includes('@')) {
+      setMsg(t('account.badEmail'), true);
       return;
     }
-    const body = (await res.json()) as { user?: PublicUser };
-    user = body.user ?? null;
-    notifyAuth();
-    setMsg('');
-    await syncAfterLogin();
-  } catch (err) {
-    setMsg(t('account.error', { message: String(err instanceof Error ? err.message : err) }), true);
+    if (password.length < 8) {
+      setMsg(t('account.badPassword'), true);
+      return;
+    }
+    if (password !== confirm) {
+      setMsg(t('account.passwordMismatch'), true);
+      return;
+    }
+    try {
+      const res = await api('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) });
+      if (!res.ok) {
+        setMsg(await readError(res), true);
+        return;
+      }
+      const body = (await res.json()) as { user?: PublicUser };
+      user = body.user ?? null;
+      notifyAuth();
+      setMsg('');
+      await syncAfterLogin();
+    } catch (err) {
+      setMsg(t('account.error', { message: String(err instanceof Error ? err.message : err) }), true);
+    }
+    return;
   }
+  const err = await signInWithPassword(email, password);
+  setMsg(err ?? '', Boolean(err));
 }
 
 async function signOut(): Promise<void> {
