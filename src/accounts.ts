@@ -141,21 +141,21 @@ async function refreshMe(): Promise<void> {
     const res = await api('/auth/me');
     if (res.status === 401) {
       user = null;
-      paint();
+      notifyAuth();
       return;
     }
     if (!res.ok) {
       user = null;
-      paint();
+      notifyAuth();
       if (res.status === 404 || res.status === 503) setMsg(t('account.unavailable'), true);
       return;
     }
     const body = (await res.json()) as { user?: PublicUser };
     user = body.user ?? null;
-    paint();
+    notifyAuth();
   } catch {
     user = null;
-    paint();
+    notifyAuth();
   }
 }
 
@@ -167,6 +167,56 @@ async function syncAfterLogin(): Promise<void> {
 
 export function isSignedIn(): boolean {
   return Boolean(user);
+}
+
+let openAccount: () => void = () => {};
+
+export function openAccountModal(): void {
+  openAccount();
+}
+
+const authListeners = new Set<() => void>();
+
+export function onAuthChange(cb: () => void): void {
+  authListeners.add(cb);
+}
+
+function notifyAuth(): void {
+  paint();
+  for (const cb of authListeners) cb();
+}
+
+/** Accounts are required only when the Worker answers /auth/me. A missing or unconfigured Worker leaves the chart open. */
+export async function resolveAuthGate(): Promise<'off' | 'on'> {
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return 'off';
+  try {
+    const res = await api('/auth/me');
+    if (res.ok) {
+      const body = (await res.json()) as { user?: PublicUser };
+      user = body.user ?? null;
+      notifyAuth();
+      return 'on';
+    }
+    if (res.status === 401) {
+      user = null;
+      notifyAuth();
+      return 'on';
+    }
+    return 'off';
+  } catch {
+    return 'off';
+  }
+}
+
+export async function fetchMemberCount(): Promise<number | null> {
+  try {
+    const res = await api('/auth/count');
+    if (!res.ok) return null;
+    const body = (await res.json()) as { n?: unknown };
+    return typeof body.n === 'number' && Number.isFinite(body.n) && body.n >= 0 ? body.n : null;
+  } catch {
+    return null;
+  }
 }
 
 export function initAccounts(opts: {
@@ -184,6 +234,8 @@ export function initAccounts(opts: {
   const closeBtn = document.querySelector<HTMLButtonElement>('#account-close');
   const headerBtn = document.querySelector<HTMLButtonElement>('#header-account-btn');
   if (!modal) return;
+
+  openAccount = () => open();
 
   function open(): void {
     closeHeaderMenu();
@@ -276,13 +328,13 @@ async function finishProviderCode(code: string): Promise<void> {
   }
   const body = (await res.json()) as { user?: PublicUser; token?: string };
   user = body.user ?? null;
-  paint();
+  notifyAuth();
   const kept = await cookieKept();
   if (kept || !body.token) storeSession(null);
   else storeSession(body.token);
   if (!kept && !body.token) {
     user = null;
-    paint();
+    notifyAuth();
     open();
     setMsg(t('account.oauthFailed'), true);
     return;
@@ -354,7 +406,7 @@ async function submitAuth(mode: 'login' | 'register'): Promise<void> {
     }
     const body = (await res.json()) as { user?: PublicUser };
     user = body.user ?? null;
-    paint();
+    notifyAuth();
     setMsg('');
     await syncAfterLogin();
   } catch (err) {
@@ -370,7 +422,7 @@ async function signOut(): Promise<void> {
   }
   storeSession(null);
   user = null;
-  paint();
+  notifyAuth();
   setMsg(t('account.logoutDone'));
   onStatus?.(t('account.logoutDone'));
 }

@@ -152,7 +152,19 @@ npm run worker:test
 
 ## 7. Zachowanie aplikacji po wdrożeniu
 
-- Bez logowania: rysunki i pozostałe ustawienia zostają lokalnie, jak dziś.
+- Strona główna zostaje publiczna. Wykres otwiera się dopiero po zalogowaniu,
+  gdy `GET /auth/me` odpowiada `401` (konta są wdrożone, brak ciasteczka) albo
+  `200` z użytkownikiem. Gdy Worker zwraca `503` albo `404`, albo przeglądarka
+  nie może go dosięgnąć, wykres zostaje otwarty jak dotychczas — nikt nie utyka
+  na zepsutym logowaniu.
+- `GET /auth/count` zwraca wyłącznie `{ "n": <liczba wierszy users> }`, bez
+  e-maili i bez identyfikatorów. Strona pokazuje tę liczbę obok licznika
+  odwiedzin. Dopóki ta ścieżka nie jest wdrożona (dziś produkcja odpowiada
+  `405`), liczba kont jest ukryta. Nie trzeba nowego sekretu ani nowej bazy:
+  wystarczy ponowne `npm run worker:deploy` z tymi samymi `OPENCHARTS_D1_ID`
+  i `OPENCHARTS_KV_ID`.
+- Bez logowania rysunki zostają w tej przeglądarce. Po zalogowaniu synchronizacja
+  działa tak jak niżej.
 - Po rejestracji / logowaniu: jeśli konto nie ma jeszcze chmury, wysyłany jest
   lokalny stan; jeśli chmura ma dane, są scalane z przeglądarką (klucze
   `opencharts:…`, z wyjątkiem `opencharts:stocks-proxy`) i strona odświeża się.

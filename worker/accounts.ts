@@ -206,6 +206,14 @@ async function createSession(env: { ACCOUNTS: KVNamespace }, userId: string): Pr
   return token;
 }
 
+async function memberCount(env: Env, helpers: AccountHelpers): Promise<Response> {
+  const row = await env.DB?.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number | string }>();
+  const n = Number(row?.n ?? 0);
+  return jsonOk(helpers, { n: Number.isFinite(n) && n >= 0 ? n : 0 }, 200, (headers) => {
+    headers.set('Cache-Control', 'public, max-age=60');
+  });
+}
+
 function jsonOk(helpers: AccountHelpers, body: unknown, status: number, extra?: (headers: Headers) => void): Response {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   helpers.applyCors(headers, helpers.origin);
@@ -237,6 +245,7 @@ export async function tryHandleAccounts(request: Request, env: Env | undefined, 
   if (path === '/auth/login' && request.method === 'POST') return login(request, env, helpers);
   if (path === '/auth/logout' && request.method === 'POST') return logout(request, env, helpers);
   if (path === '/auth/me' && request.method === 'GET') return me(request, env, helpers);
+  if (path === '/auth/count' && request.method === 'GET') return memberCount(env, helpers);
   if (path === '/auth/github' && request.method === 'GET') return oauthStart(request, env, helpers, 'github');
   if (path === '/auth/google' && request.method === 'GET') return oauthStart(request, env, helpers, 'google');
   if (path === '/auth/github/callback' && request.method === 'GET') return oauthCallback(request, env, helpers, 'github');

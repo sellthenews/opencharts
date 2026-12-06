@@ -258,6 +258,9 @@ class MemoryD1 {
   }
   query(sql: string, bound: unknown[]): UserRec[] {
     const s = sql.replace(/\s+/g, ' ').trim();
+    if (s.startsWith('SELECT COUNT(*) AS n FROM users')) {
+      return [{ n: this.users.length } as unknown as UserRec];
+    }
     if (s.startsWith('SELECT * FROM users WHERE')) {
       const col = /WHERE (\w+) = \?/.exec(s)?.[1];
       const value = bound[0];
@@ -325,6 +328,27 @@ function authReq(path: string, init: RequestInit & { origin?: string } = {}): Re
     body: init.body,
   });
 }
+
+test('public account count needs no session and stays 503 until accounts are configured', async () => {
+  const missing = await handleRequest(authReq('/auth/count', { origin: PAGES }));
+  assert.equal(missing.status, 503);
+  const env = testEnv();
+  const empty = await handleRequest(authReq('/auth/count', { origin: PAGES }), {}, env);
+  assert.equal(empty.status, 200);
+  assert.equal(((await empty.json()) as { n: number }).n, 0);
+  const created = await handleRequest(
+    authReq('/auth/register', {
+      method: 'POST',
+      origin: PAGES,
+      body: JSON.stringify({ email: 'count@example.com', password: 'correct-horse' }),
+    }),
+    {},
+    env,
+  );
+  assert.equal(created.status, 201);
+  const one = await handleRequest(authReq('/auth/count', { origin: PAGES }), {}, env);
+  assert.equal(((await one.json()) as { n: number }).n, 1);
+});
 
 test('accounts return 503 until D1 and KV bindings are configured', async () => {
   const res = await handleRequest(authReq('/auth/me', { origin: PAGES }));
