@@ -37,6 +37,18 @@ const FIELD_KEY: Record<string, string> = {
   Slow: 'ind.field.slow',
   Overbought: 'ind.field.overbought',
   Oversold: 'ind.field.oversold',
+  Middle: 'ind.field.middle',
+  Open: 'ind.field.open',
+  High: 'ind.field.high',
+  Low: 'ind.field.low',
+  'MA length': 'ind.field.maLength',
+  'MA type': 'ind.field.maType',
+  Background: 'ind.field.background',
+  'Upper line': 'ind.field.upperLine',
+  'Middle line': 'ind.field.middleLine',
+  'Lower line': 'ind.field.lowerLine',
+  'RSI length': 'ind.field.rsiLength',
+  Length: 'ind.field.length',
   Signal: 'ind.field.signal',
   'Bands (±σ)': 'ind.field.bands',
   'Session high/low': 'ind.field.highs',
@@ -646,12 +658,31 @@ export class IndicatorHud {
         return `<label>${fieldLabel(f.label, f.key)}<input type="number" data-ind-field="${f.key}" min="${f.min ?? ''}" max="${f.max ?? ''}" step="${f.step ?? 1}" value="${val}" /></label>`;
       })
       .join('');
+    const extraColor = (key: 'maColor' | 'upperColor' | 'midColor' | 'lowerColor', label: string, fallback: string): string => {
+      const value = item.style?.[key] || fallback;
+      return `<label>${label}<input type="color" data-ind-style="${key}" value="${value}" /></label>`;
+    };
+    const rsiColors =
+      item.kind === 'rsi'
+        ? extraColor('maColor', t('ind.maColor'), '#f5d76e') +
+          extraColor('upperColor', t('ind.field.upperLine'), '#787b86') +
+          extraColor('midColor', t('ind.field.middleLine'), '#787b86') +
+          extraColor('lowerColor', t('ind.field.lowerLine'), '#787b86')
+        : '';
     pop.innerHTML =
       `<label>${item.kind === 'volume' ? t('ind.maColor') : t('ind.color')}<input type="color" data-ind-style="color" value="${color || '#5b9cf6'}" /></label>` +
       `<label>${t('ind.width')}<select data-ind-style="width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === width ? ' selected' : ''}>${t('draw.px', { n: w })}</option>`).join('')}</select></label>` +
+      rsiColors +
       fieldHtml;
     if (labelEl) labelEl.append(pop);
     else this.labelsRoot.append(pop);
+    requestAnimationFrame(() => {
+      const rect = pop.getBoundingClientRect();
+      if (rect.bottom > window.innerHeight - 8) {
+        pop.style.top = 'auto';
+        pop.style.bottom = '0';
+      }
+    });
     const applyForm = (): void => {
       if (this.popoverLocked || !pop.isConnected) return;
       const next: IndicatorParams = { ...item.params };
@@ -669,6 +700,10 @@ export class IndicatorHud {
       const widthEl = pop.querySelector<HTMLSelectElement>('[data-ind-style="width"]');
       if (colorEl) style.color = colorEl.value;
       if (widthEl) style.width = Number(widthEl.value);
+      for (const key of ['maColor', 'upperColor', 'midColor', 'lowerColor'] as const) {
+        const el = pop.querySelector<HTMLInputElement>(`[data-ind-style="${key}"]`);
+        if (el) style[key] = el.value;
+      }
       const clamped = clampParams(item.kind, next);
       const nextStyle = clampStyle(style);
       this.items = this.items.map((i) => (i.id === id ? { ...i, params: clamped, style: nextStyle } : i));

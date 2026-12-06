@@ -129,6 +129,8 @@ export interface IndicatorParams {
   tf?: string;
   source?: string;
   ma?: string;
+  /** RSI: show the upper, middle, and lower level lines, and the background fill. */
+  fill?: string;
   /** Swapwick CVD: session, week, month, none, or auto. */
   reset?: string;
   /** Swapwick CVD: on shows the per-candle delta histogram. */
@@ -138,6 +140,10 @@ export interface IndicatorParams {
 export interface IndicatorStyle {
   color?: string;
   width?: number;
+  maColor?: string;
+  upperColor?: string;
+  midColor?: string;
+  lowerColor?: string;
 }
 
 export interface IndicatorInstance {
@@ -209,6 +215,33 @@ const DIV_FIELD: IndicatorField = {
   ],
 };
 
+const SOURCE_FIELD: IndicatorField = {
+  key: 'source',
+  label: 'Source',
+  type: 'select',
+  options: [
+    { value: 'close', label: 'Close' },
+    { value: 'open', label: 'Open' },
+    { value: 'high', label: 'High' },
+    { value: 'low', label: 'Low' },
+    { value: 'hl2', label: 'HL2' },
+    { value: 'hlc3', label: 'HLC3' },
+    { value: 'ohlc4', label: 'OHLC4' },
+  ],
+};
+
+const MA_TYPE_FIELD: IndicatorField = {
+  key: 'mode',
+  label: 'MA type',
+  type: 'select',
+  options: [
+    { value: 'sma', label: 'SMA' },
+    { value: 'ema', label: 'EMA' },
+    { value: 'wma', label: 'WMA' },
+    { value: 'off', label: 'Off' },
+  ],
+};
+
 const MA_FIELD: IndicatorField = {
   key: 'ma',
   label: 'Moving average',
@@ -220,9 +253,9 @@ const MA_FIELD: IndicatorField = {
 };
 
 export const INDICATOR_CATALOG: IndicatorMeta[] = [
-  { kind: 'sma', name: 'Simple Moving Average', short: 'SMA', aliases: ['ma', 'sma'], group: 'trend', defaults: { period: 20, tf: 'chart' }, fields: [periodField(), TF_FIELD], pane: 'price' },
-  { kind: 'ema', name: 'Exponential Moving Average', short: 'EMA', aliases: ['ema'], group: 'trend', defaults: { period: 20, tf: 'chart' }, fields: [periodField(), TF_FIELD], pane: 'price' },
-  { kind: 'wma', name: 'Weighted Moving Average', short: 'WMA', aliases: ['wma'], group: 'trend', defaults: { period: 20 }, fields: [periodField()], pane: 'price' },
+  { kind: 'sma', name: 'Simple Moving Average', short: 'SMA', aliases: ['ma', 'sma', 'sma 50', 'sma 100', 'sma 200'], group: 'trend', defaults: { period: 20, source: 'close', tf: 'chart' }, fields: [periodField('Length'), SOURCE_FIELD, TF_FIELD], pane: 'price' },
+  { kind: 'ema', name: 'Exponential Moving Average', short: 'EMA', aliases: ['ema', 'ema 9', 'ema 21', 'ema 50', 'ema 200'], group: 'trend', defaults: { period: 20, source: 'close', tf: 'chart' }, fields: [periodField('Length'), SOURCE_FIELD, TF_FIELD], pane: 'price' },
+  { kind: 'wma', name: 'Weighted Moving Average', short: 'WMA', aliases: ['wma'], group: 'trend', defaults: { period: 20, source: 'close' }, fields: [periodField('Length'), SOURCE_FIELD], pane: 'price' },
   {
     kind: 'ichimoku',
     name: 'Ichimoku',
@@ -263,7 +296,44 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   },
   { kind: 'aroon', name: 'Aroon', short: 'Aroon', aliases: ['aroon'], group: 'trend', defaults: { period: 25 }, fields: [periodField()], pane: 'osc' },
   { kind: 'adx', name: 'ADX/DMI', short: 'ADX', aliases: ['dmi', 'adx'], group: 'trend', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
-  { kind: 'rsi', name: 'RSI', short: 'RSI', aliases: ['rsi'], group: 'momentum', defaults: { period: 14, fast: 70, slow: 30, divergences: 'off', tf: 'chart' }, fields: [periodField(), { key: 'fast', label: 'Overbought', min: 50, max: 95, step: 1 }, { key: 'slow', label: 'Oversold', min: 5, max: 50, step: 1 }, DIV_FIELD, TF_FIELD], pane: 'osc' },
+  {
+    kind: 'rsi',
+    name: 'RSI',
+    short: 'RSI',
+    aliases: ['rsi'],
+    group: 'momentum',
+    defaults: {
+      period: 14,
+      source: 'close',
+      mode: 'sma',
+      signal: 14,
+      fast: 70,
+      std: 50,
+      slow: 30,
+      highs: 'on',
+      extensions: 'on',
+      histogram: 'on',
+      fill: 'on',
+      divergences: 'off',
+      tf: 'chart',
+    },
+    fields: [
+      periodField('RSI length'),
+      SOURCE_FIELD,
+      MA_TYPE_FIELD,
+      { key: 'signal', label: 'MA length', min: 1, max: 200, step: 1 },
+      { key: 'fast', label: 'Overbought', min: 1, max: 100, step: 1 },
+      { key: 'std', label: 'Middle', min: 1, max: 100, step: 1 },
+      { key: 'slow', label: 'Oversold', min: 1, max: 100, step: 1 },
+      { key: 'highs', label: 'Upper line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'extensions', label: 'Middle line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'histogram', label: 'Lower line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'fill', label: 'Background', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      DIV_FIELD,
+      TF_FIELD,
+    ],
+    pane: 'osc',
+  },
   {
     kind: 'macd',
     name: 'MACD',
@@ -448,15 +518,8 @@ export interface IndicatorPreset {
   aliases?: string[];
 }
 
-export const INDICATOR_PRESETS: IndicatorPreset[] = [
-  { id: 'sma-50', kind: 'sma', name: 'SMA 50', short: 'SMA 50', group: 'trend', params: { period: 50 }, color: '#26a69a' },
-  { id: 'sma-100', kind: 'sma', name: 'SMA 100', short: 'SMA 100', group: 'trend', params: { period: 100 }, color: '#42a5f5' },
-  { id: 'sma-200', kind: 'sma', name: 'SMA 200', short: 'SMA 200', group: 'trend', params: { period: 200 }, color: '#ef5350' },
-  { id: 'ema-9', kind: 'ema', name: 'EMA 9', short: 'EMA 9', group: 'trend', params: { period: 9 }, color: '#26c6da' },
-  { id: 'ema-21', kind: 'ema', name: 'EMA 21', short: 'EMA 21', group: 'trend', params: { period: 21 }, color: '#7e57c2' },
-  { id: 'ema-50', kind: 'ema', name: 'EMA 50', short: 'EMA 50', group: 'trend', params: { period: 50 }, color: '#7e57c2' },
-  { id: 'ema-200', kind: 'ema', name: 'EMA 200', short: 'EMA 200', group: 'trend', params: { period: 200 }, color: '#ffa726' },
-];
+/** Length-specific averages are the same indicator with a different length, chosen in its settings. */
+export const INDICATOR_PRESETS: IndicatorPreset[] = [];
 
 export const STANDARD_COLOR: Partial<Record<IndicatorKind, string>> = {
   sma: '#f5d76e',
@@ -515,7 +578,6 @@ export function formatIndicatorLabel(item: IndicatorInstance): string {
     case 'sma':
     case 'ema':
     case 'wma':
-    case 'rsi':
     case 'atr':
     case 'adx':
     case 'chop':
@@ -524,6 +586,10 @@ export function formatIndicatorLabel(item: IndicatorInstance): string {
       return 'MA Ribbon 8 13 21 34 55';
     case 'cumVol':
       return 'Cum Vol';
+    case 'rsi': {
+      const ma = p.mode && p.mode !== 'off' ? ` ${String(p.mode).toUpperCase()} ${fmtNum(p.signal, 14)}` : '';
+      return `RSI ${fmtNum(p.period, 14)}${ma}${tf}`;
+    }
     case 'bb':
       return `Bollinger ${fmtNum(p.period, 20)} ${fmtNum(p.std, 2)}`;
     case 'stoch':

@@ -5,21 +5,31 @@ import type { BandPoint, Candle, LinePoint, MacdPoint } from './types';
 import { intervalSeconds } from '../sources/intervals';
 import { nyDateId, usRthSessionId, type SessionKind } from '../timezone';
 
-export function sma(candles: Candle[], period: number): LinePoint[] {
+export function priceOf(candle: Candle, source = 'close'): number {
+  if (source === 'open') return candle.open;
+  if (source === 'high') return candle.high;
+  if (source === 'low') return candle.low;
+  if (source === 'hl2') return (candle.high + candle.low) / 2;
+  if (source === 'hlc3') return (candle.high + candle.low + candle.close) / 3;
+  if (source === 'ohlc4') return (candle.open + candle.high + candle.low + candle.close) / 4;
+  return candle.close;
+}
+
+export function sma(candles: Candle[], period: number, source = 'close'): LinePoint[] {
   if (period < 1 || candles.length < period) return [];
   const out: LinePoint[] = [];
   let sum = 0;
   for (let i = 0; i < candles.length; i++) {
-    sum += candles[i]!.close;
-    if (i >= period) sum -= candles[i - period]!.close;
+    sum += priceOf(candles[i]!, source);
+    if (i >= period) sum -= priceOf(candles[i - period]!, source);
     if (i >= period - 1) out.push({ time: candles[i]!.time, value: sum / period });
   }
   return out;
 }
 
-export function ema(candles: Candle[], period: number): LinePoint[] {
+export function ema(candles: Candle[], period: number, source = 'close'): LinePoint[] {
   return emaValues(
-    candles.map((c) => ({ time: c.time, value: c.close })),
+    candles.map((c) => ({ time: c.time, value: priceOf(c, source) })),
     period,
   );
 }
@@ -67,12 +77,12 @@ function rsiValue(avgGain: number, avgLoss: number): number {
 }
 
 /** Wilder RSI. */
-export function rsi(candles: Candle[], period = 14): LinePoint[] {
+export function rsi(candles: Candle[], period = 14, source = 'close'): LinePoint[] {
   if (period < 1 || candles.length < period + 1) return [];
   let gain = 0;
   let loss = 0;
   for (let i = 1; i <= period; i++) {
-    const d = candles[i]!.close - candles[i - 1]!.close;
+    const d = priceOf(candles[i]!, source) - priceOf(candles[i - 1]!, source);
     if (d >= 0) gain += d;
     else loss -= d;
   }
@@ -80,7 +90,7 @@ export function rsi(candles: Candle[], period = 14): LinePoint[] {
   loss /= period;
   const out: LinePoint[] = [{ time: candles[period]!.time, value: rsiValue(gain, loss) }];
   for (let i = period + 1; i < candles.length; i++) {
-    const d = candles[i]!.close - candles[i - 1]!.close;
+    const d = priceOf(candles[i]!, source) - priceOf(candles[i - 1]!, source);
     const g = d > 0 ? d : 0;
     const l = d < 0 ? -d : 0;
     gain = (gain * (period - 1) + g) / period;
@@ -114,13 +124,13 @@ export function macd(candles: Candle[], fast = 12, slow = 26, signal = 9): MacdP
   return out;
 }
 
-export function wma(candles: Candle[], period: number): LinePoint[] {
+export function wma(candles: Candle[], period: number, source = 'close'): LinePoint[] {
   if (period < 1 || candles.length < period) return [];
   const denom = (period * (period + 1)) / 2;
   const out: LinePoint[] = [];
   for (let i = period - 1; i < candles.length; i++) {
     let sum = 0;
-    for (let j = 0; j < period; j++) sum += candles[i - period + 1 + j]!.close * (j + 1);
+    for (let j = 0; j < period; j++) sum += priceOf(candles[i - period + 1 + j]!, source) * (j + 1);
     out.push({ time: candles[i]!.time, value: sum / denom });
   }
   return out;
@@ -849,6 +859,18 @@ export function smaLine(points: LinePoint[], period: number): LinePoint[] {
 
 export function emaLine(points: LinePoint[], period: number): LinePoint[] {
   return emaValues(points, period);
+}
+
+export function wmaLine(points: LinePoint[], period: number): LinePoint[] {
+  if (period < 1 || points.length < period) return [];
+  const denom = (period * (period + 1)) / 2;
+  const out: LinePoint[] = [];
+  for (let i = period - 1; i < points.length; i++) {
+    let sum = 0;
+    for (let j = 0; j < period; j++) sum += points[i - period + 1 + j]!.value * (j + 1);
+    out.push({ time: points[i]!.time, value: sum / denom });
+  }
+  return out;
 }
 
 /** Map a higher-timeframe series onto chart bars (step hold of the last completed higher bar). */

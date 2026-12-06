@@ -59,7 +59,11 @@ export function clampStyle(style: IndicatorStyle | undefined): IndicatorStyle | 
   const out: IndicatorStyle = {};
   if (typeof style.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(style.color)) out.color = style.color;
   if (typeof style.width === 'number' && style.width >= 1 && style.width <= 4) out.width = Math.round(style.width);
-  return out.color || out.width ? out : undefined;
+  for (const key of ['maColor', 'upperColor', 'midColor', 'lowerColor'] as const) {
+    const value = style[key];
+    if (typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) out[key] = value;
+  }
+  return out.color || out.width || out.maColor || out.upperColor || out.midColor || out.lowerColor ? out : undefined;
 }
 
 export function createInstance(kind: IndicatorKind, params?: IndicatorParams, visible = true): IndicatorInstance {

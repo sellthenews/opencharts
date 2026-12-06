@@ -39,6 +39,7 @@ import {
   supertrend,
   williamsR,
   wma,
+  wmaLine,
 } from './math';
 
 export type PlotPoint = { time: UTCTimestamp; value: number; color?: string };
@@ -79,11 +80,11 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
   const line = (points: LinePoint[]) => projectLine(item, data, src, ctx, points);
   switch (item.kind) {
     case 'sma':
-      return [line(sma(src, p.period ?? 20))];
+      return [line(sma(src, p.period ?? 20, p.source ?? 'close'))];
     case 'ema':
-      return [line(ema(src, p.period ?? 20))];
+      return [line(ema(src, p.period ?? 20, p.source ?? 'close'))];
     case 'wma':
-      return [line(wma(src, p.period ?? 20))];
+      return [line(wma(src, p.period ?? 20, p.source ?? 'close'))];
     case 'vwap': {
       const prof = sessionVwapProfile(src, ctx?.session ?? 'utc-day');
       const bands = Math.max(0, Math.min(3, Math.round(p.bands ?? 0)));
@@ -172,8 +173,17 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
       if ((p.ma ?? 'on') === 'on' && period >= 1) return [hist, asLine(smaVolume(data, period))];
       return [hist];
     }
-    case 'rsi':
-      return [line(rsi(src, p.period ?? 14))];
+    case 'rsi': {
+      const values = rsi(src, p.period ?? 14, p.source ?? 'close');
+      const plots = [line(values)];
+      const maType = p.mode ?? 'sma';
+      const maLen = Math.max(1, Math.round(p.signal ?? 14));
+      if (maType !== 'off') {
+        const smoothed = maType === 'ema' ? emaLine(values, maLen) : maType === 'wma' ? wmaLine(values, maLen) : smaLine(values, maLen);
+        plots.push(line(smoothed));
+      }
+      return plots;
+    }
     case 'stoch': {
       const pts = stochastic(data, p.kPeriod ?? 14, p.dPeriod ?? 3);
       return [asLine(pts.map((x) => ({ time: x.time, value: x.k }))), asLine(pts.map((x) => ({ time: x.time, value: x.d })))];

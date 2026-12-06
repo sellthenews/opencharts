@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createSeriesMarkers } from 'lightweight-charts';
+import { BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type {
   IChartApi,
   IPriceLine,
@@ -50,7 +50,7 @@ import { indicatorPane, type IndicatorInstance, type LinePoint } from './types';
 import { canPatchCandles, indicatorPlots, plotsFromTail, type PlotContext, type PlotPoint } from './plot';
 import { buildSwapwickCvd, compactVolume, resolveCvdReset, swapwickCvdLegend, type CvdBuild } from './swapwick-cvd';
 
-type IndSeries = ISeriesApi<'Line'> | ISeriesApi<'Histogram'> | ISeriesApi<'Candlestick'>;
+type IndSeries = ISeriesApi<'Line'> | ISeriesApi<'Histogram'> | ISeriesApi<'Candlestick'> | ISeriesApi<'Baseline'>;
 
 /** Thin vertical ticks where Swapwick CVD returns to zero. */
 class CvdResetLines implements ISeriesPrimitive<Time> {
@@ -705,10 +705,41 @@ export class IndicatorHost {
     const dotted = { lineWidth: 1 as const, lineStyle: LineStyle.Dotted, axisLabelVisible: false };
     if (item.kind === 'rsi') {
       const plots = indicatorPlots(item, data, this.plotCtx());
+      const style = item.style;
+      if ((p.fill ?? 'on') !== 'off') {
+        const fill = this.chart.addSeries(
+          BaselineSeries,
+          {
+            baseValue: { type: 'price', price: p.std ?? 50 },
+            topLineColor: 'transparent',
+            bottomLineColor: 'transparent',
+            topFillColor1: 'rgba(171, 71, 188, 0.18)',
+            topFillColor2: 'rgba(171, 71, 188, 0.02)',
+            bottomFillColor1: 'rgba(171, 71, 188, 0.02)',
+            bottomFillColor2: 'rgba(171, 71, 188, 0.18)',
+            lineWidth: 1,
+            lastValueVisible: false,
+            priceLineVisible: false,
+            crosshairMarkerVisible: false,
+          },
+          idx,
+        );
+        fill.setData(plots[0] ?? []);
+        this.keep(fill);
+      }
       const s = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
       s.setData(plots[0] ?? []);
-      s.createPriceLine({ price: p.fast ?? 70, color: '#6d5a78', title: '', ...dotted });
-      s.createPriceLine({ price: p.slow ?? 30, color: '#6d5a78', title: '', ...dotted });
+      if (plots[1]) {
+        const ma = this.chart.addSeries(LineSeries, { ...lineBase(style?.maColor ?? '#f5d76e', width), lastValueVisible: false }, idx);
+        ma.setData(plots[1]);
+        this.keep(ma);
+      }
+      const level = (price: number, lineColor: string): void => {
+        s.createPriceLine({ price, color: lineColor, title: '', ...dotted });
+      };
+      if ((p.highs ?? 'on') !== 'off') level(p.fast ?? 70, style?.upperColor ?? '#787b86');
+      if ((p.extensions ?? 'on') !== 'off') level(p.std ?? 50, style?.midColor ?? '#787b86');
+      if ((p.histogram ?? 'on') !== 'off') level(p.slow ?? 30, style?.lowerColor ?? '#787b86');
       this.keep(s);
     } else if (item.kind === 'stoch') {
       const pts = stochastic(data, p.kPeriod ?? 14, p.dPeriod ?? 3);
