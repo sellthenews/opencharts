@@ -220,9 +220,30 @@
     </section>
     <div id="sign-gate" hidden>
       <div class="sign-gate-card" role="dialog" aria-modal="true" aria-labelledby="sign-gate-title">
+        <button type="button" class="sign-gate-brand" id="sign-gate-home">
+          <img class="brand-mark" src="./favicon.svg" width="28" height="28" alt="" />
+          <span class="brand-name">Swapwick</span>
+        </button>
         <h2 id="sign-gate-title" data-i18n="land.gateTitle">No sign-in, no analysis</h2>
-        <p data-i18n="land.gateBody">The chart opens after you sign in. We keep an email or the sign-in provider id, and a count of accounts. We do not sell that list.</p>
-        <button type="button" id="sign-gate-open" class="intro-btn intro-btn-primary" data-i18n="land.signIn">Sign in to analyze</button>
+        <p class="sign-gate-lead" data-i18n="land.gateBody">Your indicators, drawings, and layouts stay with your account.</p>
+        <div class="account-oauth">
+          <a id="gate-github" class="account-oauth-btn" data-i18n="account.github">Continue with GitHub</a>
+          <a id="gate-google" class="account-oauth-btn" data-i18n="account.google">Continue with Google</a>
+        </div>
+        <p class="account-or" data-i18n="account.orEmail">Or use email and password</p>
+        <form id="gate-form" class="account-form">
+          <label>
+            <span data-i18n="account.email">Email</span>
+            <input id="gate-email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            <span data-i18n="account.password">Password</span>
+            <input id="gate-password" type="password" autocomplete="current-password" required minlength="8" />
+          </label>
+          <p id="gate-msg" class="sign-gate-msg" role="status" hidden></p>
+          <button type="submit" class="intro-btn intro-btn-primary" data-i18n="account.signIn">Sign in</button>
+        </form>
+        <button type="button" id="sign-gate-back" class="sign-gate-back" data-i18n="land.backHome">Back to home</button>
       </div>
     </div>
     <div id="app">
@@ -543,11 +564,13 @@
           <button type="button" id="sidebar-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
         </div>
         <aside id="dex-panel" class="dex-panel" aria-label="DEX" hidden></aside>
+        <div class="side-tabs" role="tablist" aria-label="Sidebar">
+          <button type="button" id="side-tab-watch" role="tab" aria-selected="true" aria-controls="side-watch" data-i18n="watch.title">Watchlist</button>
+          <button type="button" id="side-tab-draw" role="tab" aria-selected="false" aria-controls="side-draw" data-i18n="draw.list">Drawings</button>
+        </div>
+        <div class="side-panels">
+        <div id="side-watch" role="tabpanel" aria-labelledby="side-tab-watch">
         <aside id="watchlist" aria-label="Watchlists" data-i18n-aria="watch.lists"></aside>
-        <aside id="draw-list" class="draw-list" hidden>
-          <h2 data-i18n="draw.list">Drawings</h2>
-          <div id="draw-list-rows"></div>
-        </aside>
         <aside id="alerts-panel" aria-label="Price alerts" data-i18n-aria="alerts.title">
           <div class="alerts-head">
             <h2 data-i18n="alerts.title">Price alerts</h2>
@@ -572,6 +595,14 @@
           <button type="button" id="alert-notify-btn" class="alert-notify-btn" data-i18n="alerts.enableNotify">Enable notifications</button>
           <div id="alert-list" class="alert-list"></div>
         </aside>
+        </div>
+        <div id="side-draw" role="tabpanel" aria-labelledby="side-tab-draw" hidden>
+        <aside id="draw-list" class="draw-list">
+          <div id="draw-list-rows"></div>
+          <p id="draw-list-empty" class="watch-empty" hidden data-i18n="draw.listEmpty">No drawings on this chart yet.</p>
+        </aside>
+        </div>
+        </div>
       </div>
       <div id="sym-modal" hidden>
         <div class="sym-modal-backdrop"></div>
@@ -942,9 +973,10 @@
             </label>
             <div class="account-actions">
               <button type="button" id="account-login" data-i18n="account.signIn">Sign in</button>
-              <button type="submit" id="account-register" data-i18n="account.register">Create account</button>
-            </div>
-          </form>
+            <button type="submit" id="account-register" data-i18n="account.register">Create account</button>
+          </div>
+        </form>
+        <button type="button" id="account-home" class="sign-gate-back" data-i18n="land.backHome">Back to home</button>
         </div>
       </div>
     </div>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { fetchMemberCount, isSignedIn, onAuthChange, openAccountModal, resolveAuthGate } from './accounts';
-import { enterChart, setEnterGuard } from './intro';
+import { fetchMemberCount, isSignedIn, onAuthChange, resolveAuthGate, signInWithPassword } from './accounts';
+import { applyIntro, enterChart, onIntroChange, setEnterGuard, showHome } from './intro';
 import { t } from './i18n';
 
 let accountsOn = false;
@@ -26,6 +26,20 @@ function applyGate(): void {
   }
 }
 
+function gateMessage(text: string): void {
+  const el = document.querySelector<HTMLElement>('#gate-msg');
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+function urlForApp(): string {
+  const params = new URLSearchParams(location.search);
+  params.delete('home');
+  const query = params.toString();
+  return `${location.pathname}${query ? `?${query}` : ''}#app`;
+}
+
 async function paintMembers(): Promise<void> {
   const count = document.querySelector<HTMLElement>('#member-count');
   const sep = document.querySelector<HTMLElement>('#member-sep');
@@ -41,11 +55,42 @@ async function paintMembers(): Promise<void> {
 export function initChartGate(): void {
   setEnterGuard(() => {
     if (!locked()) return true;
-    applyGate();
-    openAccountModal();
+    if (location.hash !== '#app') history.pushState(null, '', urlForApp());
+    applyIntro(false);
+    document.querySelector<HTMLElement>('#sign-gate-back')?.focus();
     return false;
   });
-  document.querySelector('#sign-gate-open')?.addEventListener('click', () => openAccountModal());
+  onIntroChange(() => applyGate());
+  document.querySelector('#sign-gate-back')?.addEventListener('click', () => showHome());
+  document.querySelector('#sign-gate-home')?.addEventListener('click', () => showHome());
+  document.querySelector('#account-home')?.addEventListener('click', () => showHome());
+  document.querySelector('#gate-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const email = document.querySelector<HTMLInputElement>('#gate-email')?.value ?? '';
+    const password = document.querySelector<HTMLInputElement>('#gate-password')?.value ?? '';
+    gateMessage('');
+    void signInWithPassword(email, password).then((err) => {
+      if (err) gateMessage(err);
+    });
+  });
+  for (const id of ['#gate-github', '#gate-google']) {
+    document.querySelector<HTMLAnchorElement>(id)?.addEventListener('click', (ev) => {
+      const href = (ev.currentTarget as HTMLAnchorElement).getAttribute('href');
+      if (!href || href === '#') {
+        ev.preventDefault();
+        gateMessage(t('account.unavailable'));
+      }
+    });
+  }
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const modal = document.querySelector<HTMLElement>('#account-modal');
+    if (modal && !modal.hidden) return;
+    const gate = document.querySelector<HTMLElement>('#sign-gate');
+    if (!gate || gate.hidden) return;
+    ev.preventDefault();
+    showHome();
+  });
   onAuthChange(() => {
     if (isSignedIn() && document.documentElement.classList.contains('need-sign-in')) enterChart();
     applyGate();

@@ -165,6 +165,7 @@ export const MESSAGES: Record<string, Record<string, string>> = {
     'alerts.rsi70': 'RSI crosses 70',
     'alerts.rsiLevel': 'RSI crosses level',
     'draw.list': 'Drawings',
+    'draw.listEmpty': 'No drawings on this chart yet.',
     'ind.field.showOn': 'Show on',
     'ind.field.allIntervals': 'All intervals',
     'ind.field.hours1d': '1h and 1D',

@@ -439,13 +439,10 @@ button.interval.is-active:hover,
 }
 
 .draw-list {
-  padding: 8px 10px 4px;
-  border-bottom: 1px solid var(--border);
-}
-
-.draw-list h2 {
-  margin: 0 0 6px;
-  font-size: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px 12px;
 }
 
 .draw-row {
@@ -696,11 +693,57 @@ button.interval.is-active:hover,
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   background: var(--bar);
   border-left: 1px solid var(--border);
 }
 
 #app[data-sidebar="off"] #sidebar {
+  display: none;
+}
+
+.side-tabs {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-tabs button {
+  flex: 1;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.side-tabs button.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.side-panels {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.side-panels > [role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.side-panels > [role="tabpanel"][hidden] {
   display: none;
 }
 
@@ -3193,7 +3236,7 @@ label,
     max-width: 100%;
   }
 
-  .brand-name,
+  .toolbar .brand-name,
   .toolbar-left .field span,
   .interval-favs {
     display: none !important;
@@ -4368,6 +4411,8 @@ html[data-theme="light"] .watch-del {
   margin-left: 0;
 }
 
+html[data-mode="dex"] .side-tabs,
+html[data-mode="dex"] .side-panels,
 html[data-mode="dex"] #watchlist,
 html[data-mode="dex"] #alerts-panel {
   display: none;
@@ -5297,7 +5342,7 @@ html[dir="rtl"] #lang-menu {
 
 
 @media (min-width: 501px) and (max-width: 1200px) {
-  .brand-name,
+  .toolbar .brand-name,
   .interval-favs {
     display: none;
   }
@@ -6306,19 +6351,71 @@ html[dir="rtl"] #intro-lang-menu {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background:
+    radial-gradient(900px 380px at 12% -10%, rgba(38, 166, 154, 0.18), transparent 58%),
+    var(--bg);
 }
 
 .sign-gate-card {
-  width: min(440px, 100%);
+  width: min(420px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
   padding: 22px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--bar);
+}
+
+.sign-gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--heading);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .sign-gate-card h2 {
   margin: 0 0 8px;
+}
+
+.sign-gate-lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.sign-gate-msg {
+  margin: 0;
+  color: var(--down, #e25b45);
+  font-size: 13px;
+}
+
+.sign-gate-back {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sign-gate-back:hover,
+.sign-gate-brand:hover {
+  color: var(--heading);
+}
+
+#gate-form .intro-btn {
+  margin-top: 4px;
 }
 
 .intro-hero {
