@@ -494,6 +494,37 @@ function refreshLangChrome(): void {
 
 onLangChange(() => refreshLangChrome());
 
+function renderDrawList(): void {
+  const root = document.querySelector<HTMLElement>('#draw-list');
+  const rows = document.querySelector<HTMLElement>('#draw-list-rows');
+  if (!root || !rows) return;
+  const list = drawings.getDrawings();
+  root.hidden = list.length === 0;
+  rows.replaceChildren(
+    ...list.map((d) => {
+      const row = document.createElement('div');
+      row.className = 'draw-row';
+      if (d.style?.hidden) row.classList.add('is-off');
+      const name = document.createElement('span');
+      const label = t(`tool.${d.type}`);
+      name.textContent = label === `tool.${d.type}` ? d.type : label;
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.dataset.drawEye = d.id;
+      eye.textContent = d.style?.hidden ? '◌' : '●';
+      eye.title = d.style?.hidden ? t('ind.show') : t('ind.hide');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.dataset.drawDel = d.id;
+      del.textContent = '×';
+      del.title = t('ind.remove');
+      row.append(name, eye, del);
+      return row;
+    }),
+  );
+}
+
+drawings.setOnList(() => renderDrawList());
 drawings.setOnPersist(() => recordHistory());
 const indicators = new IndicatorHost(chart, series);
 try {
@@ -845,8 +876,10 @@ document.querySelector('#theme-btns')?.addEventListener('click', (ev) => {
 
 function selectedAlertSpec(): { kind: PriceAlert['kind']; price: number; direction: PriceAlert['direction']; indicatorKind?: string } | null {
   const type = document.querySelector<HTMLSelectElement>('#alert-kind')?.value ?? 'price';
-  if (type === 'rsi-70' || type === 'rsi-30') {
-    return { kind: 'indicator', price: type === 'rsi-70' ? 70 : 30, direction: 'cross', indicatorKind: 'rsi' };
+  if (type === 'rsi-70' || type === 'rsi-30' || type === 'rsi-level') {
+    const level = type === 'rsi-level' ? Number(document.querySelector<HTMLInputElement>('#alert-price')?.value) : type === 'rsi-70' ? 70 : 30;
+    if (type === 'rsi-level' && !Number.isFinite(level)) return null;
+    return { kind: 'indicator', price: level, direction: 'cross', indicatorKind: 'rsi' };
   }
   if (type === 'macd-signal') {
     return { kind: 'indicator', price: 0, direction: 'cross', indicatorKind: 'macd' };
@@ -896,11 +929,13 @@ alertListEl?.addEventListener('click', (ev) => {
       kindEl.value =
         item.kind === 'indicator' && item.indicatorKind === 'macd'
           ? 'macd-signal'
-          : item.kind === 'indicator' && item.indicatorKind === 'rsi' && item.price === 30
+          :         item.kind === 'indicator' && item.indicatorKind === 'rsi' && item.price === 30
             ? 'rsi-30'
-            : item.kind === 'indicator' && item.indicatorKind === 'rsi'
+            : item.kind === 'indicator' && item.indicatorKind === 'rsi' && item.price === 70
               ? 'rsi-70'
-              : 'price';
+              : item.kind === 'indicator' && item.indicatorKind === 'rsi'
+                ? 'rsi-level'
+                : 'price';
     }
     const submit = alertForm?.querySelector('button[type="submit"]');
     if (submit) submit.textContent = t('alerts.save');
@@ -914,6 +949,18 @@ alertListEl?.addEventListener('click', (ev) => {
   if (editingAlertId === id) editingAlertId = null;
   saveAlerts(alerts);
   renderAlerts();
+});
+
+document.querySelector('#draw-list-rows')?.addEventListener('click', (ev) => {
+  const eye = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-draw-eye]');
+  if (eye?.dataset.drawEye) {
+    const id = eye.dataset.drawEye;
+    const hidden = drawings.getDrawings().find((d) => d.id === id)?.style?.hidden === true;
+    drawings.setDrawingHidden(id, !hidden);
+    return;
+  }
+  const del = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-draw-del]');
+  if (del?.dataset.drawDel) drawings.deleteById(del.dataset.drawDel);
 });
 
 document.querySelector('#alert-list-toggle')?.addEventListener('click', () => {

@@ -190,13 +190,13 @@ export function sessionVwap(candles: Candle[], session: SessionKind = 'utc-day')
 }
 
 /** Anchored VWAP from the first candle with time >= fromTime. */
-export function anchoredVwap(candles: Candle[], fromTime = 0): LinePoint[] {
+export function anchoredVwap(candles: Candle[], fromTime = 0, source = 'hlc3'): LinePoint[] {
   const out: LinePoint[] = [];
   let pv = 0;
   let vol = 0;
   for (const c of candles) {
     if (c.time < fromTime) continue;
-    pv += typicalPrice(c) * c.volume;
+    pv += priceOf(c, source) * c.volume;
     vol += c.volume;
     if (vol > 0) out.push({ time: c.time, value: pv / vol });
   }
@@ -1014,10 +1014,16 @@ export function findDivergences(candles: Candle[], indicator: LinePoint[], left 
 }
 
 /** Cumulative volume delta approximated from OHLCV: +volume on up candles, −volume on down candles. */
-export function cvd(candles: Candle[]): LinePoint[] {
+export function cvd(candles: Candle[], reset: CvdReset = 'none'): LinePoint[] {
   const out: LinePoint[] = [];
   let sum = 0;
+  let period = '';
   for (const c of candles) {
+    const id = cvdPeriodId(c.time, reset);
+    if (id !== period) {
+      sum = 0;
+      period = id;
+    }
     if (c.close > c.open) sum += c.volume;
     else if (c.close < c.open) sum -= c.volume;
     out.push({ time: c.time, value: sum });

@@ -345,6 +345,7 @@ export class DrawingLayer {
   private onToolDone: (() => void) | null = null;
   private onSelect: ((d: Drawing | null) => void) | null = null;
   private onPersist: (() => void) | null = null;
+  private onList: (() => void) | null = null;
   private onStorageIssue: ((kind: 'cap' | 'quota') => void) | null = null;
   private muteHistory = false;
   private defaultStyle = loadLineDefaults();
@@ -417,6 +418,10 @@ export class DrawingLayer {
 
   setOnPersist(cb: () => void): void {
     this.onPersist = cb;
+  }
+
+  setOnList(cb: () => void): void {
+    this.onList = cb;
   }
 
   setOnStorageIssue(cb: (kind: 'cap' | 'quota') => void): void {
@@ -642,6 +647,27 @@ export class DrawingLayer {
     this.draft = null;
     this.redraw();
     this.emitSelect();
+    this.onList?.();
+  }
+
+  setDrawingHidden(id: string, hidden: boolean): void {
+    const found = this.drawings.some((d) => d.id === id);
+    if (!found) return;
+    this.drawings = this.drawings.map((d) => (d.id === id ? { ...d, style: { ...d.style, hidden } } : d));
+    if (hidden && this.selectedId === id) this.selectedId = null;
+    this.persist();
+    this.redraw();
+    this.emitSelect();
+  }
+
+  deleteById(id: string): boolean {
+    if (!this.drawings.some((d) => d.id === id)) return false;
+    this.drawings = this.drawings.filter((d) => d.id !== id);
+    if (this.selectedId === id) this.selectedId = null;
+    this.persist();
+    this.redraw();
+    this.emitSelect();
+    return true;
   }
 
   deleteSelected(): boolean {
@@ -788,6 +814,7 @@ export class DrawingLayer {
     const result = save(this.sourceId, this.pairId, this.drawings);
     if (result !== 'ok') this.onStorageIssue?.(result);
     if (!this.muteHistory) this.onPersist?.();
+    this.onList?.();
   }
 
   private resize(): void {
@@ -2143,6 +2170,7 @@ export class DrawingLayer {
 
   private hitHandle(x: number, y: number): { id: string; handle: HandleName; priceOnly?: boolean } | null {
     for (const d of this.drawings) {
+      if (d.style?.hidden) continue;
       for (const h of this.handleScreens(d)) {
         if (h.box) {
           if (Math.abs(x - h.x) <= 72 && Math.abs(y - h.y) <= 14) {
@@ -2161,6 +2189,7 @@ export class DrawingLayer {
   private hitBody(x: number, y: number): string | null {
     let best: { id: string; dist: number } | null = null;
     for (const d of this.drawings) {
+      if (d.style?.hidden) continue;
       const dist = this.hitDistance(d, x, y);
       if (dist === null || dist > this.hitPx) continue;
       if (!best || dist < best.dist) best = { id: d.id, dist };
@@ -2603,7 +2632,10 @@ export class DrawingLayer {
     const height = this.canvas.getBoundingClientRect().height;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.layerHidden) return;
-    for (const d of this.drawings) this.paint(ctx, d, width, height, d.id === this.selectedId);
+    for (const d of this.drawings) {
+      if (d.style?.hidden) continue;
+      this.paint(ctx, d, width, height, d.id === this.selectedId);
+    }
     if (this.draft) this.paintDraft(ctx, width, height);
     if (this.selectedId) {
       const sel = this.drawings.find((d) => d.id === this.selectedId);

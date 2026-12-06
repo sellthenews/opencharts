@@ -31,7 +31,6 @@ import {
   keltner,
   mfi,
   momentum,
-  obv,
   parabolicSar,
   pivotPoints,
   roc,
@@ -349,6 +348,12 @@ export class IndicatorHost {
     return this.globalHidden && this.itemPane(item) === 'osc';
   }
 
+  private shownNow(item: IndicatorInstance): boolean {
+    const raw = item.params.showOn;
+    if (!raw || raw === 'all') return true;
+    return raw.split(/[, ]+/).some((part) => part === this.chartInterval);
+  }
+
   private requestMissingTf(items: IndicatorInstance[]): void {
     const needed = new Set<string>();
     for (const item of items) {
@@ -405,7 +410,7 @@ export class IndicatorHost {
     this.lastData = data;
     this.lastItems = items;
     const map: PaneMap = {};
-    const visible = items.filter((i) => i.visible && !this.isHiddenByToggle(i));
+    const visible = items.filter((i) => i.visible && !this.isHiddenByToggle(i) && this.shownNow(i));
     const kindCount: Record<string, number> = {};
     let hasVolume = false;
 
@@ -459,7 +464,7 @@ export class IndicatorHost {
   private tryPatch(data: Candle[], items: IndicatorInstance[]): boolean {
     if (!this.lastData.length || itemsSignature(this.lastItems) !== itemsSignature(items)) return false;
     if (!canPatchCandles(this.lastData, data)) return false;
-    const visible = items.filter((i) => i.visible && !this.isHiddenByToggle(i));
+    const visible = items.filter((i) => i.visible && !this.isHiddenByToggle(i) && this.shownNow(i));
     for (const item of visible) {
       if (item.kind === 'vpvr' || item.kind === 'vpfr' || item.kind === 'autoFib' || item.kind === 'autoTrend' || item.kind === 'footprint') continue;
       if (item.kind === 'swapwickCvd') {
@@ -563,21 +568,28 @@ export class IndicatorHost {
       /* painted on the overlay canvas */
     } else if (item.kind === 'vwapAnchor') {
       const s = this.chart.addSeries(LineSeries, lineBase(color, width), 0);
-      s.setData(asLine(anchoredVwap(data, p.anchor ?? 0)));
+      s.setData(asLine(anchoredVwap(data, p.anchor ?? 0, p.source ?? 'hlc3')));
       this.keep(s);
     } else if (item.kind === 'vpvr' || item.kind === 'vpfr') {
       /* painted on the overlay canvas */
     } else if (item.kind === 'bb') {
       const bands = bollinger(data, p.period ?? 20, p.std ?? 2);
-      const mid = this.chart.addSeries(LineSeries, lineBase(color, width), 0);
-      const up = this.chart.addSeries(LineSeries, lineBase(color, width), 0);
-      const lo = this.chart.addSeries(LineSeries, lineBase(color, width), 0);
-      mid.setData(asLine(bands.map((b) => ({ time: b.time, value: b.mid }))));
-      up.setData(asLine(bands.map((b) => ({ time: b.time, value: b.upper }))));
-      lo.setData(asLine(bands.map((b) => ({ time: b.time, value: b.lower }))));
-      this.keep(mid);
-      this.keep(up);
-      this.keep(lo);
+      const style = item.style;
+      if ((p.extensions ?? 'on') !== 'off') {
+        const mid = this.chart.addSeries(LineSeries, lineBase(color, width), 0);
+        mid.setData(asLine(bands.map((b) => ({ time: b.time, value: b.mid }))));
+        this.keep(mid);
+      }
+      if ((p.highs ?? 'on') !== 'off') {
+        const up = this.chart.addSeries(LineSeries, lineBase(style?.upperColor ?? color, width), 0);
+        up.setData(asLine(bands.map((b) => ({ time: b.time, value: b.upper }))));
+        this.keep(up);
+      }
+      if ((p.histogram ?? 'on') !== 'off') {
+        const lo = this.chart.addSeries(LineSeries, lineBase(style?.lowerColor ?? color, width), 0);
+        lo.setData(asLine(bands.map((b) => ({ time: b.time, value: b.lower }))));
+        this.keep(lo);
+      }
     } else if (item.kind === 'ichimoku') {
       const cloud = ichimoku(data, p.tenkan ?? 9, p.kijun ?? 26, p.senkou ?? 52, p.shift ?? 26);
       const tenkan = this.chart.addSeries(LineSeries, lineBase('#f44336', width), 0);
@@ -743,12 +755,13 @@ export class IndicatorHost {
       this.keep(s);
     } else if (item.kind === 'stoch') {
       const pts = stochastic(data, p.kPeriod ?? 14, p.dPeriod ?? 3);
-      const k = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
-      const d = this.chart.addSeries(LineSeries, lineBase('#ef5350', width), idx);
+      const style = item.style;
+      const k = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true, visible: (p.highs ?? 'on') !== 'off' }, idx);
+      const d = this.chart.addSeries(LineSeries, { ...lineBase(style?.maColor ?? '#ef5350', width), visible: (p.extensions ?? 'on') !== 'off' }, idx);
       k.setData(asLine(pts.map((x) => ({ time: x.time, value: x.k }))));
       d.setData(asLine(pts.map((x) => ({ time: x.time, value: x.d }))));
-      k.createPriceLine({ price: 80, color: '#6d5a78', title: '', ...dotted });
-      k.createPriceLine({ price: 20, color: '#6d5a78', title: '', ...dotted });
+      k.createPriceLine({ price: p.fast ?? 80, color: style?.upperColor ?? '#787b86', title: '', ...dotted });
+      k.createPriceLine({ price: p.slow ?? 20, color: style?.lowerColor ?? '#787b86', title: '', ...dotted });
       this.keep(k);
       this.keep(d);
     } else if (item.kind === 'atr') {
@@ -757,9 +770,10 @@ export class IndicatorHost {
       this.keep(s);
     } else if (item.kind === 'adx') {
       const pts = adx(data, p.period ?? 14);
-      const line = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
-      const plus = this.chart.addSeries(LineSeries, lineBase('#26a69a', width), idx);
-      const minus = this.chart.addSeries(LineSeries, lineBase('#ef5350', width), idx);
+      const style = item.style;
+      const line = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true, visible: (p.highs ?? 'on') !== 'off' }, idx);
+      const plus = this.chart.addSeries(LineSeries, { ...lineBase(style?.upperColor ?? '#26a69a', width), visible: (p.extensions ?? 'on') !== 'off' }, idx);
+      const minus = this.chart.addSeries(LineSeries, { ...lineBase(style?.lowerColor ?? '#ef5350', width), visible: (p.histogram ?? 'on') !== 'off' }, idx);
       line.setData(asLine(pts.map((x) => ({ time: x.time, value: x.adx }))));
       plus.setData(asLine(pts.map((x) => ({ time: x.time, value: x.pdi }))));
       minus.setData(asLine(pts.map((x) => ({ time: x.time, value: x.mdi }))));
@@ -810,9 +824,7 @@ export class IndicatorHost {
       s.createPriceLine({ price: 20, color: '#6d5a78', title: '', ...dotted });
       this.keep(s);
     } else if (item.kind === 'obv') {
-      const s = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
-      s.setData(asLine(obv(data)));
-      this.keep(s);
+      this.addPlotLines(indicatorPlots(item, data, this.plotCtx()), color, width, idx, true);
     } else if (item.kind === 'aroon') {
       const pts = aroon(data, p.period ?? 25);
       const up = this.chart.addSeries(LineSeries, { ...lineBase('#26a69a', width), lastValueVisible: true }, idx);
@@ -823,15 +835,22 @@ export class IndicatorHost {
       this.keep(down);
     } else if (item.kind === 'macd') {
       const plots = indicatorPlots(item, data, this.plotCtx());
-      const hist = this.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, idx);
-      hist.setData(plots[0] ?? []);
-      const line = this.chart.addSeries(LineSeries, lineBase(color, width), idx);
-      const signal = this.chart.addSeries(LineSeries, lineBase('#ff9800', width), idx);
-      line.setData(plots[1] ?? []);
-      signal.setData(plots[2] ?? []);
-      this.keep(hist);
-      this.keep(line);
-      this.keep(signal);
+      const style = item.style;
+      if ((p.histogram ?? 'on') !== 'off') {
+        const hist = this.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, idx);
+        hist.setData(plots[0] ?? []);
+        this.keep(hist);
+      }
+      if ((p.highs ?? 'on') !== 'off') {
+        const line = this.chart.addSeries(LineSeries, lineBase(color, width), idx);
+        line.setData(plots[1] ?? []);
+        this.keep(line);
+      }
+      if ((p.extensions ?? 'on') !== 'off') {
+        const signal = this.chart.addSeries(LineSeries, lineBase(style?.maColor ?? '#ff9800', width), idx);
+        signal.setData(plots[2] ?? []);
+        this.keep(signal);
+      }
     } else if (item.kind === 'chop') {
       const plots = indicatorPlots(item, data, this.plotCtx());
       const s = this.chart.addSeries(LineSeries, { ...lineBase(color, width), lastValueVisible: true }, idx);
@@ -841,9 +860,14 @@ export class IndicatorHost {
       this.keep(s);
     } else if (item.kind === 'cumVol') {
       const plots = indicatorPlots(item, data, this.plotCtx());
-      const hist = this.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: true }, idx);
+      const hist = this.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: item.params.mode !== 'bars' }, idx);
       hist.setData(plots[0] ?? []);
       this.keep(hist);
+      if (plots[1]) {
+        const sum = this.chart.addSeries(LineSeries, { ...lineBase(item.style?.maColor ?? '#f5d76e', width), lastValueVisible: true }, idx);
+        sum.setData(plots[1]);
+        this.keep(sum);
+      }
     } else if (item.kind === 'cvd') {
       this.addPlotLines(indicatorPlots(item, data, this.plotCtx()), color, width, idx, true);
     } else if (item.kind === 'swapwickCvd') {

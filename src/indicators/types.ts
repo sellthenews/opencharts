@@ -131,6 +131,10 @@ export interface IndicatorParams {
   ma?: string;
   /** RSI: show the upper, middle, and lower level lines, and the background fill. */
   fill?: string;
+  /** Comma-separated intervals this indicator is drawn on. Empty means every interval. */
+  showOn?: string;
+  /** Ribbon lengths, for example 8,13,21,34,55. */
+  lengths?: string;
   /** Swapwick CVD: session, week, month, none, or auto. */
   reset?: string;
   /** Swapwick CVD: on shows the per-candle delta histogram. */
@@ -162,7 +166,7 @@ export interface IndicatorField {
   min?: number;
   max?: number;
   step?: number;
-  type?: 'number' | 'select' | 'toggle';
+  type?: 'number' | 'select' | 'toggle' | 'text';
   options?: { value: string; label: string }[];
 }
 
@@ -295,7 +299,21 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
     pane: 'price',
   },
   { kind: 'aroon', name: 'Aroon', short: 'Aroon', aliases: ['aroon'], group: 'trend', defaults: { period: 25 }, fields: [periodField()], pane: 'osc' },
-  { kind: 'adx', name: 'ADX/DMI', short: 'ADX', aliases: ['dmi', 'adx'], group: 'trend', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
+  {
+    kind: 'adx',
+    name: 'ADX/DMI',
+    short: 'ADX',
+    aliases: ['dmi', 'adx'],
+    group: 'trend',
+    defaults: { period: 14, highs: 'on', extensions: 'on', histogram: 'on' },
+    fields: [
+      periodField(),
+      { key: 'highs', label: 'ADX', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'extensions', label: '+DI', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'histogram', label: '−DI', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+    ],
+    pane: 'osc',
+  },
   {
     kind: 'rsi',
     name: 'RSI',
@@ -347,6 +365,9 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
       { key: 'signal', label: 'Signal', min: 2, max: 200, step: 1 },
       DIV_FIELD,
       TF_FIELD,
+      { key: 'highs', label: 'MACD line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'extensions', label: 'Signal line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'histogram', label: 'Histogram', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
     ],
     pane: 'osc',
   },
@@ -356,10 +377,14 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
     short: 'Stochastic',
     aliases: ['stoch', 'stochastic'],
     group: 'momentum',
-    defaults: { kPeriod: 14, dPeriod: 3 },
+    defaults: { kPeriod: 14, dPeriod: 3, fast: 80, slow: 20, highs: 'on', extensions: 'on' },
     fields: [
       { key: 'kPeriod', label: '%K', min: 2, max: 400, step: 1 },
       { key: 'dPeriod', label: '%D', min: 1, max: 100, step: 1 },
+      { key: 'fast', label: 'Overbought', min: 1, max: 100, step: 1 },
+      { key: 'slow', label: 'Oversold', min: 1, max: 100, step: 1 },
+      { key: 'highs', label: '%K line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'extensions', label: '%D line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
     ],
     pane: 'osc',
   },
@@ -369,8 +394,14 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
     short: 'Bollinger',
     aliases: ['bb', 'bollinger', 'bands'],
     group: 'volatility',
-    defaults: { period: 20, std: 2 },
-    fields: [periodField(), { key: 'std', label: 'StdDev', min: 0.5, max: 6, step: 0.1 }],
+    defaults: { period: 20, std: 2, highs: 'on', extensions: 'on', histogram: 'on' },
+    fields: [
+      periodField(),
+      { key: 'std', label: 'StdDev', min: 0.5, max: 6, step: 0.1 },
+      { key: 'extensions', label: 'Middle line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'highs', label: 'Upper line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+      { key: 'histogram', label: 'Lower line', type: 'toggle', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
+    ],
     pane: 'price',
   },
   {
@@ -424,13 +455,13 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
   { kind: 'volume', name: 'Volume', short: 'Volume', aliases: ['volume', 'vol', 'wolumen', 'volume ma'], group: 'volume', defaults: { period: 20, ma: 'on' }, fields: [MA_FIELD, periodField('MA Period')], pane: 'price' },
   { kind: 'cmf', name: 'Chaikin Money Flow', short: 'CMF', aliases: ['cmf', 'chaikin'], group: 'volume', defaults: { period: 20 }, fields: [periodField()], pane: 'osc' },
   { kind: 'mfi', name: 'Money Flow Index', short: 'MFI', aliases: ['mfi', 'money flow'], group: 'volume', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
-  { kind: 'obv', name: 'On-Balance Volume', short: 'OBV', aliases: ['obv', 'on balance'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
+  { kind: 'obv', name: 'On-Balance Volume', short: 'OBV', aliases: ['obv', 'on balance'], group: 'volume', defaults: { ma: 'off', period: 20 }, fields: [MA_FIELD, periodField('MA length')], pane: 'osc' },
   { kind: 'vwap', name: 'VWAP', short: 'VWAP', aliases: ['vwap', 'session vwap', 'vwap bands'], group: 'volume', defaults: { bands: 3, highs: 'on', tf: 'chart' }, fields: [
       { key: 'bands', label: 'Bands (±σ)', min: 0, max: 3, step: 1 },
       { key: 'highs', label: 'Session high/low', type: 'select', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] },
       TF_FIELD,
     ], pane: 'price' },
-  { kind: 'vwapAnchor', name: 'Anchored VWAP', short: 'Anchored VWAP', aliases: ['avwap', 'anchored vwap'], group: 'volume', defaults: {}, fields: [], pane: 'price' },
+  { kind: 'vwapAnchor', name: 'Anchored VWAP', short: 'Anchored VWAP', aliases: ['avwap', 'anchored vwap'], group: 'volume', defaults: { source: 'hlc3' }, fields: [SOURCE_FIELD], pane: 'price' },
   {
     kind: 'vpvr',
     name: 'Volume Profile Visible Range',
@@ -474,15 +505,11 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
     ],
     pane: 'osc',
   },
-  { kind: 'cvd', name: 'CVD (experimental, approximate from OHLCV)', short: 'CVD', aliases: ['cvd', 'cumulative volume delta', 'delta', 'experimental'], group: 'volume', defaults: {}, fields: [], pane: 'osc' },
-  { kind: 'footprint', name: 'Footprint (experimental, approximate from OHLCV)', short: 'Footprint', aliases: ['footprint', 'cluster', 'experimental'], group: 'volume', defaults: { rows: 8 }, fields: [{ key: 'rows', label: 'Rows', min: 4, max: 24, step: 1 }], pane: 'price' },
-  { kind: 'chop', name: 'Choppiness Index', short: 'CHOP', aliases: ['chop', 'choppiness', 'ci'], group: 'momentum', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
-  { kind: 'ribbon', name: 'MA Ribbon', short: 'Ribbon', aliases: ['ribbon', 'ema ribbon', 'ma ribbon'], group: 'trend', defaults: {}, fields: [], pane: 'price' },
   {
-    kind: 'cumVol',
-    name: 'Cumulative Volume',
-    short: 'Cum Vol',
-    aliases: ['cumulative volume', 'cum vol', 'cumvol', 'wolumen skumulowany', 'volume cumulative'],
+    kind: 'cvd',
+    name: 'CVD (experimental, approximate from OHLCV)',
+    short: 'CVD',
+    aliases: ['cvd', 'cumulative volume delta', 'delta', 'experimental'],
     group: 'volume',
     defaults: { reset: 'none' },
     fields: [{
@@ -494,6 +521,37 @@ export const INDICATOR_CATALOG: IndicatorMeta[] = [
         { value: 'session', label: 'Session' },
         { value: 'week', label: 'Week' },
         { value: 'month', label: 'Month' },
+      ],
+    }],
+    pane: 'osc',
+  },
+  { kind: 'footprint', name: 'Footprint (experimental, approximate from OHLCV)', short: 'Footprint', aliases: ['footprint', 'cluster', 'experimental'], group: 'volume', defaults: { rows: 8 }, fields: [{ key: 'rows', label: 'Rows', min: 4, max: 24, step: 1 }], pane: 'price' },
+  { kind: 'chop', name: 'Choppiness Index', short: 'CHOP', aliases: ['chop', 'choppiness', 'ci'], group: 'momentum', defaults: { period: 14 }, fields: [periodField()], pane: 'osc' },
+  { kind: 'ribbon', name: 'MA Ribbon', short: 'Ribbon', aliases: ['ribbon', 'ema ribbon', 'ma ribbon'], group: 'trend', defaults: { lengths: '8,13,21,34,55' }, fields: [{ key: 'lengths', label: 'Lengths', type: 'text' }], pane: 'price' },
+  {
+    kind: 'cumVol',
+    name: 'Cumulative Volume',
+    short: 'Cum Vol',
+    aliases: ['cumulative volume', 'cum vol', 'cumvol', 'wolumen skumulowany', 'volume cumulative'],
+    group: 'volume',
+    defaults: { reset: 'none', mode: 'sum' },
+    fields: [{
+      key: 'reset',
+      label: 'Reset',
+      type: 'select',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'session', label: 'Session' },
+        { value: 'week', label: 'Week' },
+        { value: 'month', label: 'Month' },
+      ],
+    }, {
+      key: 'mode',
+      label: 'Style',
+      type: 'select',
+      options: [
+        { value: 'sum', label: 'Running columns' },
+        { value: 'bars', label: 'Bars and sum' },
       ],
     }],
     pane: 'osc',

@@ -33,6 +33,12 @@ export function clampParams(kind: IndicatorKind, params: IndicatorParams): Indic
   const meta = CATALOG_BY_KIND[kind];
   const out: IndicatorParams = { ...meta.defaults };
   for (const field of meta.fields) {
+    if (field.type === 'text') {
+      const fallback = String(meta.defaults[field.key] ?? '');
+      const raw = params[field.key];
+      (out as Record<string, string | number | undefined>)[field.key] = typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 80) : fallback;
+      continue;
+    }
     if (field.type === 'select' || field.type === 'toggle') {
       const fallback = String(meta.defaults[field.key] ?? field.options?.[0]?.value ?? '');
       const raw = params[field.key] != null && params[field.key] !== '' ? String(params[field.key]) : fallback;
@@ -49,6 +55,7 @@ export function clampParams(kind: IndicatorKind, params: IndicatorParams): Indic
       ? clampFloat(raw, min, max, fallback)
       : clamp(raw, min, max, fallback);
   }
+  if (typeof params.showOn === 'string') out.showOn = params.showOn.slice(0, 40);
   if (typeof params.anchor === 'number' && Number.isFinite(params.anchor)) out.anchor = params.anchor;
   if (typeof params.end === 'number' && Number.isFinite(params.end)) out.end = params.end;
   return out;

@@ -62,6 +62,7 @@ export interface DrawStyle {
   width?: number;
   lineStyle?: LinePattern;
   locked?: boolean;
+  hidden?: boolean;
 }
 
 type DrawingShape =

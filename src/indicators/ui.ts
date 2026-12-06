@@ -51,6 +51,17 @@ const FIELD_KEY: Record<string, string> = {
   'RSI length': 'ind.field.rsiLength',
   Length: 'ind.field.length',
   Reset: 'ind.field.reset',
+  'MACD line': 'ind.field.macdLine',
+  'Signal line': 'ind.field.signalLine',
+  Histogram: 'ind.field.histogram',
+  '%K line': 'ind.field.kLine',
+  '%D line': 'ind.field.dLine',
+  Lengths: 'ind.field.lengths',
+  'Running columns': 'ind.field.running',
+  'Bars and sum': 'ind.field.barsSum',
+  ADX: 'ind.field.adx',
+  '+DI': 'ind.field.plusDi',
+  '−DI': 'ind.field.minusDi',
   Signal: 'ind.field.signal',
   'Bands (±σ)': 'ind.field.bands',
   'Session high/low': 'ind.field.highs',
@@ -700,6 +711,10 @@ export class IndicatorHud {
           const opts = (f.options ?? []).map((o) => `<option value="${o.value}"${o.value === val ? ' selected' : ''}>${optionLabel(o.label, o.value)}</option>`).join('');
           return `<label>${fieldLabel(f.label, f.key)}<select data-ind-field="${f.key}">${opts}</select></label>`;
         }
+        if (f.type === 'text') {
+          const val = String(params[f.key] ?? '').replaceAll('"', '&quot;');
+          return `<label>${fieldLabel(f.label, f.key)}<input type="text" data-ind-field="${f.key}" value="${val}" /></label>`;
+        }
         const val = params[f.key] ?? '';
         return `<label>${fieldLabel(f.label, f.key)}<input type="number" data-ind-field="${f.key}" min="${f.min ?? ''}" max="${f.max ?? ''}" step="${f.step ?? 1}" value="${val}" /></label>`;
       })
@@ -708,18 +723,37 @@ export class IndicatorHud {
       const value = item.style?.[key] || fallback;
       return `<label>${label}<input type="color" data-ind-style="${key}" value="${value}" /></label>`;
     };
-    const rsiColors =
+    const lineColors =
       item.kind === 'rsi'
         ? extraColor('maColor', t('ind.maColor'), '#f5d76e') +
           extraColor('upperColor', t('ind.field.upperLine'), '#787b86') +
           extraColor('midColor', t('ind.field.middleLine'), '#787b86') +
           extraColor('lowerColor', t('ind.field.lowerLine'), '#787b86')
-        : '';
+        : item.kind === 'macd'
+          ? extraColor('maColor', t('ind.field.signal'), '#ff9800')
+          : item.kind === 'stoch'
+            ? extraColor('maColor', '%D', '#ef5350')
+            : item.kind === 'bb' || item.kind === 'adx'
+              ? extraColor('upperColor', t('ind.field.upperLine'), '#26a69a') + extraColor('lowerColor', t('ind.field.lowerLine'), '#ef5350')
+              : item.kind === 'cumVol'
+                ? extraColor('maColor', t('ind.field.barsSum'), '#f5d76e')
+                : '';
+    const showOn = String(params.showOn ?? 'all');
+    const showOptions = [
+      ['all', t('ind.field.allIntervals')],
+      ['1h', '1h'],
+      ['4h', '4h'],
+      ['1D', '1D'],
+      ['1h,1D', t('ind.field.hours1d')],
+    ]
+      .map(([value, label]) => `<option value="${value}"${value === showOn ? ' selected' : ''}>${label}</option>`)
+      .join('');
     pop.innerHTML =
       `<label>${item.kind === 'volume' ? t('ind.maColor') : t('ind.color')}<input type="color" data-ind-style="color" value="${color || '#5b9cf6'}" /></label>` +
       `<label>${t('ind.width')}<select data-ind-style="width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === width ? ' selected' : ''}>${t('draw.px', { n: w })}</option>`).join('')}</select></label>` +
-      rsiColors +
-      fieldHtml;
+      lineColors +
+      fieldHtml +
+      `<label>${t('ind.field.showOn')}<select data-ind-field="showOn">${showOptions}</select></label>`;
     if (labelEl) labelEl.append(pop);
     else this.labelsRoot.append(pop);
     requestAnimationFrame(() => {
@@ -737,8 +771,10 @@ export class IndicatorHud {
         const field = meta.fields.find((f) => f.key === key);
         if (input instanceof HTMLInputElement && input.dataset.indToggle === '1') {
           (next as Record<string, string | number | undefined>)[key] = input.checked ? 'on' : 'off';
+        } else if (field?.type === 'text' || field?.type === 'select' || key === 'showOn') {
+          (next as Record<string, string | number | undefined>)[key] = input.value;
         } else {
-          (next as Record<string, string | number | undefined>)[key] = field?.type === 'select' ? input.value : Number(input.value);
+          (next as Record<string, string | number | undefined>)[key] = Number(input.value);
         }
       }
       const style: IndicatorStyle = { ...item.style };

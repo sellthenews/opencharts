@@ -157,17 +157,33 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
         asLine(pts.filter((x) => x.dir === -1).map((x) => ({ time: x.time, value: x.value }))),
       ];
     }
-    case 'ribbon':
-      return [8, 13, 21, 34, 55].map((n) => line(ema(data, n)));
+    case 'ribbon': {
+      const parsed = String(p.lengths ?? '8,13,21,34,55')
+        .split(/[^0-9.]+/)
+        .map((part) => Math.round(Number(part)))
+        .filter((n) => n >= 2 && n <= 400);
+      const periods = parsed.length ? parsed.slice(0, 8) : [8, 13, 21, 34, 55];
+      return periods.map((n) => line(ema(data, n)));
+    }
     case 'chop':
       return [line(choppiness(data, p.period ?? 14))];
     case 'cumVol': {
       const up = item.style?.color ?? '#26a69a';
       const reset = p.reset === 'session' || p.reset === 'week' || p.reset === 'month' ? p.reset : 'none';
-      const hist: PlotPoint[] = cumulativeVolume(data, reset).map((bar) => ({
+      const summed = cumulativeVolume(data, reset);
+      const colorOf = (upBar: boolean) => (upBar ? hexAlpha(up, 0.82) : 'rgba(239, 83, 80, 0.82)');
+      if (p.mode === 'bars') {
+        const columns: PlotPoint[] = data.map((candle) => ({
+          time: candle.time as UTCTimestamp,
+          value: Number.isFinite(candle.volume) ? candle.volume : 0,
+          color: colorOf(candle.close >= candle.open),
+        }));
+        return [columns, asLine(summed.map((bar) => ({ time: bar.time, value: bar.value })))];
+      }
+      const hist: PlotPoint[] = summed.map((bar) => ({
         time: bar.time as UTCTimestamp,
         value: bar.value,
-        color: bar.up ? hexAlpha(up, 0.82) : 'rgba(239, 83, 80, 0.82)',
+        color: colorOf(bar.up),
       }));
       return [hist];
     }
@@ -222,8 +238,11 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
       return [asLine(cmf(data, p.period ?? 20))];
     case 'mfi':
       return [asLine(mfi(data, p.period ?? 14))];
-    case 'obv':
-      return [asLine(obv(data))];
+    case 'obv': {
+      const base = obv(data);
+      if ((p.ma ?? 'off') === 'on') return [asLine(base), asLine(smaLine(base, p.period ?? 20))];
+      return [asLine(base)];
+    }
     case 'aroon': {
       const pts = aroon(data, p.period ?? 25);
       return [asLine(pts.map((x) => ({ time: x.time, value: x.up }))), asLine(pts.map((x) => ({ time: x.time, value: x.down })))];
@@ -236,8 +255,10 @@ export function indicatorPlots(item: IndicatorInstance, data: Candle[], ctx?: Pl
       }));
       return [hist, line(pts.map((x) => ({ time: x.time, value: x.macd }))), line(pts.map((x) => ({ time: x.time, value: x.signal })))];
     }
-    case 'cvd':
-      return [line(cvd(src.length ? src : data))];
+    case 'cvd': {
+      const reset = p.reset === 'session' || p.reset === 'week' || p.reset === 'month' ? p.reset : 'none';
+      return [line(cvd(src.length ? src : data, reset))];
+    }
     case 'swapwickCvd': {
       const reset = resolveCvdReset(p.reset, ctx?.chartInterval ?? '1D');
       const period = Math.max(2, Math.round(p.period ?? 20));

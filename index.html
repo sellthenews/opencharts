@@ -441,6 +441,10 @@
         </div>
         <aside id="dex-panel" class="dex-panel" aria-label="DEX" hidden></aside>
         <aside id="watchlist" aria-label="Watchlists" data-i18n-aria="watch.lists"></aside>
+        <aside id="draw-list" class="draw-list" hidden>
+          <h2 data-i18n="draw.list">Drawings</h2>
+          <div id="draw-list-rows"></div>
+        </aside>
         <aside id="alerts-panel" aria-label="Price alerts" data-i18n-aria="alerts.title">
           <div class="alerts-head">
             <h2 data-i18n="alerts.title">Price alerts</h2>
@@ -451,8 +455,9 @@
             <select id="alert-kind" aria-label="Alert type" data-i18n-aria="alerts.type">
               <option value="price" data-i18n="alerts.price">Price</option>
               <option value="rsi-70" data-i18n="alerts.rsi70">RSI crosses 70</option>
-              <option value="rsi-30" data-i18n="alerts.rsi30">RSI crosses 30</option>
-              <option value="macd-signal" data-i18n="alerts.macdSignal">MACD crosses signal</option>
+            <option value="rsi-30" data-i18n="alerts.rsi30">RSI crosses 30</option>
+            <option value="rsi-level" data-i18n="alerts.rsiLevel">RSI crosses level</option>
+            <option value="macd-signal" data-i18n="alerts.macdSignal">MACD crosses signal</option>
             </select>
             <select id="alert-dir" aria-label="Direction" data-i18n-aria="alerts.dir">
               <option value="above" data-i18n="alerts.priceAbove">Price ≥</option>
