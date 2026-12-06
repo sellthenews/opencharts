@@ -4,6 +4,7 @@
 import { t } from './i18n';
 
 import './storage';
+import { PriceScaleMode } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, Logical, SeriesType, Time } from 'lightweight-charts';
 import {
   ABCD_PROJECTIONS,
@@ -16,6 +17,7 @@ import {
 import { TOOLS_POINTS } from './drawings-types';
 import type { Drawing, Point, Tool } from './drawings-types';
 import { interactionOptions, isMagnetModifier } from './chart-options';
+import { priceForY, yForPrice } from './scale-map';
 import type { FibOptions } from './fib-settings';
 import { cloneFibOptions, fibExtLevelXRange, fibExtOptionsOf, fibExtendOf, fibExtendReachesRight, fibLevelXRange, fibOptionsOf, isFibKeyLevel, isFibExtKeyLevel, loadFibDefaults, loadFibExtDefaults, withFibExtend } from './fib-settings';
 import { loadLineDefaults, saveLineDefaults, sanitizeLineStyle } from './templates';
@@ -821,9 +823,10 @@ export class DrawingLayer {
     if (!range) return null;
     const yFrom = this.series.priceToCoordinate(range.from);
     const yTo = this.series.priceToCoordinate(range.to);
-    const span = range.to - range.from;
-    if (yFrom === null || yTo === null || span === 0) return null;
-    return yFrom + ((price - range.from) / span) * (yTo - yFrom);
+    if (yFrom === null || yTo === null) return null;
+    const log = this.fallbackLog();
+    if (log === null) return null;
+    return yForPrice(price, range.from, range.to, yFrom, yTo, log);
   }
 
   private yToPrice(y: number): number | null {
@@ -833,8 +836,22 @@ export class DrawingLayer {
     if (!range) return null;
     const yFrom = this.series.priceToCoordinate(range.from);
     const yTo = this.series.priceToCoordinate(range.to);
-    if (yFrom === null || yTo === null || yTo === yFrom) return null;
-    return range.from + ((y - yFrom) / (yTo - yFrom)) * (range.to - range.from);
+    if (yFrom === null || yTo === null) return null;
+    const log = this.fallbackLog();
+    if (log === null) return null;
+    return priceForY(y, range.from, range.to, yFrom, yTo, log);
+  }
+
+  /** Fib levels follow the chart scale. A log chart uses log spacing; every other mode stays linear. */
+  private fibUsesLog(): boolean {
+    return this.series.priceScale().options().mode === PriceScaleMode.Logarithmic;
+  }
+
+  /** Percent and indexed ranges are not prices, so they are not interpolated here. */
+  private fallbackLog(): boolean | null {
+    const mode = this.series.priceScale().options().mode;
+    if (mode === PriceScaleMode.Percentage || mode === PriceScaleMode.IndexedTo100) return null;
+    return mode === PriceScaleMode.Logarithmic;
   }
 
   private timeToX(time: number): number | null {
@@ -2070,8 +2087,8 @@ export class DrawingLayer {
       const { start: left, end: right } = fibLevelXRange(t1, t2, width, fibExtendOf(opts));
       const atLeft = opts.labels === 'left';
       const lx = atLeft ? left + 8 : right - 8;
-      const y0 = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, 0, opts.reverse, opts.logScale));
-      const y1 = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, 1, opts.reverse, opts.logScale));
+      const y0 = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, 0, opts.reverse, this.fibUsesLog()));
+      const y1 = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, 1, opts.reverse, this.fibUsesLog()));
       const h0: HandleName = opts.reverse ? 'p1' : 'p2';
       const h1: HandleName = opts.reverse ? 'p2' : 'p1';
       if (y0 !== null) out.push({ handle: h0, x: lx, y: y0, priceOnly: true, box: true });
@@ -2085,8 +2102,8 @@ export class DrawingLayer {
       const { start: startX, end: endX } = fibExtLevelXRange(a.x, b.x, c.x, width, fibExtendOf(opts));
       const atLeft = opts.labels === 'left';
       const lx = atLeft ? startX + 8 : endX - 8;
-      const y0 = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, 0, opts.reverse, opts.logScale));
-      const y1 = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, 1, opts.reverse, opts.logScale));
+      const y0 = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, 0, opts.reverse, this.fibUsesLog()));
+      const y1 = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, 1, opts.reverse, this.fibUsesLog()));
       if (y0 !== null) out.push({ handle: 'c', x: lx, y: y0, priceOnly: true, box: true });
       if (y1 !== null) out.push({ handle: 'b', x: lx, y: y1, priceOnly: true, box: true });
     }
@@ -2469,7 +2486,7 @@ export class DrawingLayer {
         const { start: left, end: right } = fibLevelXRange(t1, t2, width, fibExtendOf(opts));
         const ys: number[] = [];
         for (const level of visibleFibLevels(opts)) {
-          const yy = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, level.value, opts.reverse, opts.logScale));
+          const yy = this.priceToY(fibRetracementPrice(ends.p1, ends.p2, level.value, opts.reverse, this.fibUsesLog()));
           if (yy === null) continue;
           ys.push(yy);
           if (x >= left - 8 && x <= right + 8) best = Math.min(best, Math.abs(y - yy));
@@ -2495,7 +2512,7 @@ export class DrawingLayer {
         : { start: c?.x ?? 0, end: width };
       const ys: number[] = [];
       for (const level of visibleFibLevels(opts)) {
-        const yy = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, level.value, opts.reverse, opts.logScale));
+        const yy = this.priceToY(fibExtensionPrice(d.a, d.b, d.c, level.value, opts.reverse, this.fibUsesLog()));
         if (yy === null) continue;
         ys.push(yy);
         if (x >= startX - 8 && x <= endX + 8) best = Math.min(best, Math.abs(y - yy));
@@ -3433,8 +3450,8 @@ export class DrawingLayer {
     const levels = visibleFibLevels(opts);
     if (opts.background && levels.length >= 2) {
       for (let i = 0; i < levels.length - 1; i++) {
-        const pa = fibExtensionPrice(d.a, d.b, d.c, levels[i]!.value, opts.reverse, opts.logScale);
-        const pb = fibExtensionPrice(d.a, d.b, d.c, levels[i + 1]!.value, opts.reverse, opts.logScale);
+        const pa = fibExtensionPrice(d.a, d.b, d.c, levels[i]!.value, opts.reverse, this.fibUsesLog());
+        const pb = fibExtensionPrice(d.a, d.b, d.c, levels[i + 1]!.value, opts.reverse, this.fibUsesLog());
         const ya = this.priceToY(pa);
         const yb = this.priceToY(pb);
         if (ya === null || yb === null) continue;
@@ -3447,7 +3464,7 @@ export class DrawingLayer {
     }
     const placed: { y: number; text: string; color: string }[] = [];
     for (const level of levels) {
-      const price = fibExtensionPrice(d.a, d.b, d.c, level.value, opts.reverse, opts.logScale);
+      const price = fibExtensionPrice(d.a, d.b, d.c, level.value, opts.reverse, this.fibUsesLog());
       const y = this.priceToY(price);
       if (y === null) continue;
       const key = isFibExtKeyLevel(level.value);
@@ -3493,8 +3510,8 @@ export class DrawingLayer {
     const placed: { y: number; text: string; color: string }[] = [];
     if (opts.background && levels.length >= 2) {
       for (let i = 0; i < levels.length - 1; i++) {
-        const pa = fibRetracementPrice(ends.p1, ends.p2, levels[i]!.value, opts.reverse, opts.logScale);
-        const pb = fibRetracementPrice(ends.p1, ends.p2, levels[i + 1]!.value, opts.reverse, opts.logScale);
+        const pa = fibRetracementPrice(ends.p1, ends.p2, levels[i]!.value, opts.reverse, this.fibUsesLog());
+        const pb = fibRetracementPrice(ends.p1, ends.p2, levels[i + 1]!.value, opts.reverse, this.fibUsesLog());
         const ya = this.priceToY(pa);
         const yb = this.priceToY(pb);
         if (ya === null || yb === null) continue;
@@ -3506,7 +3523,7 @@ export class DrawingLayer {
       ctx.globalAlpha = 1;
     }
     for (const level of levels) {
-      const price = fibRetracementPrice(ends.p1, ends.p2, level.value, opts.reverse, opts.logScale);
+      const price = fibRetracementPrice(ends.p1, ends.p2, level.value, opts.reverse, this.fibUsesLog());
       const y = this.priceToY(price);
       if (y === null) continue;
       const key = isFibKeyLevel(level.value);

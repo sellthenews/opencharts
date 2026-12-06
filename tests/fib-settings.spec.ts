@@ -340,7 +340,7 @@ test('saving Fib extension as default does not change retracement levels, and po
 });
 
 
-test('Fib settings: Default preset label, log-scale option persists on Save as default', async ({ page }) => {
+test('Fib levels follow the chart scale without a manual switch', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
   await drawFib(page);
@@ -348,30 +348,15 @@ test('Fib settings: Default preset label, log-scale option persists on Save as d
   const b = box!;
   await page.mouse.dblclick(b.x + b.width * 0.4, b.y + b.height * 0.45);
   await expect(page.locator('#fib-modal')).toBeVisible();
-  await expect(page.locator('[data-fib-preset="ours"]')).toHaveText(/Default/);
-  await expect(page.locator('[data-fib-preset="ours"]')).not.toHaveText(/Ours/i);
-  fs.mkdirSync('screenshots-test', { recursive: true });
-  await page.screenshot({ path: path.resolve('screenshots-test/e1-fib-preset-default.png'), fullPage: true });
-  await expect(page.locator('#fib-log-scale')).not.toBeChecked();
-  await page.locator('#fib-log-scale').check();
-  await page.screenshot({ path: path.resolve('screenshots-test/e1-fib-log-scale.png'), fullPage: true });
-  await page.locator('#fib-save-default').click();
-  await expect(page.locator('#fib-saved-note')).toContainText('Saved as default');
+  await expect(page.locator('#fib-log-scale')).toHaveCount(0);
   await page.locator('#fib-ok').click();
-  const stored = await page.evaluate(() => {
-    const d = window.__opencharts.getDrawings().find((x) => x.type === 'fib');
-    const raw = localStorage.getItem('opencharts:fib-defaults');
-    const parsed = raw ? (JSON.parse(raw) as { logScale?: boolean }) : null;
-    return { drawing: d && d.type === 'fib' ? !!d.fib?.logScale : false, saved: parsed?.logScale === true };
-  });
-  expect(stored.drawing).toBe(true);
-  expect(stored.saved).toBe(true);
-
-  await page.evaluate(() => window.__opencharts.importDrawings(JSON.stringify([])));
-  await drawFib(page);
-  const fresh = await page.evaluate(() => {
-    const d = window.__opencharts.getDrawings().find((x) => x.type === 'fib');
-    return d && d.type === 'fib' ? !!d.fib?.logScale : false;
-  });
-  expect(fresh).toBe(true);
+  const linear = await page.evaluate(() => window.__opencharts.fibLevelPrice(0.5));
+  await page.locator('#scale-btns [data-scale="log"]').click();
+  const logged = await page.evaluate(() => window.__opencharts.fibLevelPrice(0.5));
+  expect(linear).not.toBeNull();
+  expect(logged).not.toBeNull();
+  expect(logged).not.toBeCloseTo(linear as number, 4);
+  await page.locator('#scale-btns [data-scale="log"]').click();
+  const back = await page.evaluate(() => window.__opencharts.fibLevelPrice(0.5));
+  expect(back).toBeCloseTo(linear as number, 6);
 });

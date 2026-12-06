@@ -353,6 +353,8 @@
           <div id="scale-btns" role="group" aria-label="Price scale" data-i18n-aria="scale.aria">
             <button type="button" data-scale="log" title="Log scale" data-i18n-title="scale.logTitle" aria-pressed="false">log</button>
             <button type="button" data-scale="pct" title="Percentage scale" data-i18n-title="scale.percentTitle" aria-pressed="false">%</button>
+            <button type="button" data-scale="indexed" title="Indexed to 100" data-i18n-title="scale.indexedTitle" aria-pressed="false">100</button>
+            <button type="button" data-scale="invert" title="Invert scale" data-i18n-title="scale.invertTitle" aria-pressed="false">⇅</button>
             <button type="button" data-scale="auto" title="Auto scale / reset" data-i18n-title="scale.autoTitle">A</button>
           </div>
           <div id="draw-bar" hidden>
@@ -600,7 +602,6 @@
               <option value="none" data-i18n="fib.extendNone">None</option>
             </select>
           </label>
-          <label class="fib-row"><input type="checkbox" id="fib-log-scale" /> <span data-i18n="fib.logScale">Fib levels based on log scale</span></label>
         </div>
         <div class="fib-modal-foot">
           <button type="button" id="fib-reset" data-i18n="fib.reset">Reset to defaults</button>

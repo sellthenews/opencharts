@@ -1999,7 +1999,7 @@ window.__opencharts = {
     const d = selected?.type === 'fib' ? selected : list.find((x) => x.type === 'fib');
     if (!d || d.type !== 'fib') return null;
     const opts = fibOptionsOf(d);
-    return fibRetracementPrice(d.p1, d.p2, k, opts.reverse, opts.logScale);
+    return fibRetracementPrice(d.p1, d.p2, k, opts.reverse, series.priceScale().options().mode === PriceScaleMode.Logarithmic);
   },
   fibExtensionLevelPrice: (k) => {
     const list = drawings.getDrawings();
@@ -2007,7 +2007,7 @@ window.__opencharts = {
     const d = selected?.type === 'fibext' ? selected : list.find((x) => x.type === 'fibext');
     if (!d || d.type !== 'fibext') return null;
     const opts = fibExtOptionsOf(d);
-    return fibExtensionPrice(d.a, d.b, d.c, k, opts.reverse, opts.logScale);
+    return fibExtensionPrice(d.a, d.b, d.c, k, opts.reverse, series.priceScale().options().mode === PriceScaleMode.Logarithmic);
   },
   getAbcdScreen: () => drawings.getAbcdScreen(),
   exportDrawings: () => drawings.exportJson(),
@@ -2466,23 +2466,27 @@ document.querySelector('#draw-collapse')?.addEventListener('click', (ev) => {
 });
 
 function syncScaleButtons(): void {
-  const mode = series.priceScale().options().mode;
-  const logBtn = document.querySelector<HTMLButtonElement>('#scale-btns [data-scale="log"]');
-  const pctBtn = document.querySelector<HTMLButtonElement>('#scale-btns [data-scale="pct"]');
+  const scale = series.priceScale();
+  const mode = scale.options().mode;
+  const mark = (kind: string, on: boolean, titleKey: string): void => {
+    const btn = document.querySelector<HTMLButtonElement>(`#scale-btns [data-scale="${kind}"]`);
+    if (!btn) return;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = t(titleKey);
+  };
+  mark('log', mode === PriceScaleMode.Logarithmic, 'scale.logTitle');
+  mark('pct', mode === PriceScaleMode.Percentage, 'scale.percentTitle');
+  mark('indexed', mode === PriceScaleMode.IndexedTo100, 'scale.indexedTitle');
+  mark('invert', scale.options().invertScale, 'scale.invertTitle');
   const autoBtn = document.querySelector<HTMLButtonElement>('#scale-btns [data-scale="auto"]');
-  if (logBtn) {
-    const on = mode === PriceScaleMode.Logarithmic;
-    logBtn.classList.toggle('is-on', on);
-    logBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    logBtn.title = t('scale.logTitle');
-  }
-  if (pctBtn) {
-    const on = mode === PriceScaleMode.Percentage;
-    pctBtn.classList.toggle('is-on', on);
-    pctBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    pctBtn.title = t('scale.percentTitle');
-  }
   if (autoBtn) autoBtn.title = t('scale.autoTitle');
+}
+
+function toggleScaleMode(mode: PriceScaleMode): void {
+  const scale = series.priceScale();
+  const next = scale.options().mode === mode ? PriceScaleMode.Normal : mode;
+  scale.applyOptions({ mode: next, autoScale: true });
 }
 
 document.querySelector('#scale-btns')?.addEventListener('click', (ev) => {
@@ -2490,17 +2494,16 @@ document.querySelector('#scale-btns')?.addEventListener('click', (ev) => {
   const kind = btn?.dataset.scale;
   if (!kind) return;
   const scale = series.priceScale();
-  if (kind === 'log') {
-    const on = scale.options().mode !== PriceScaleMode.Logarithmic;
-    scale.applyOptions({ mode: on ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal, autoScale: true });
-  } else if (kind === 'pct') {
-    const on = scale.options().mode !== PriceScaleMode.Percentage;
-    scale.applyOptions({ mode: on ? PriceScaleMode.Percentage : PriceScaleMode.Normal, autoScale: true });
-  } else if (kind === 'auto') {
+  if (kind === 'log') toggleScaleMode(PriceScaleMode.Logarithmic);
+  else if (kind === 'pct') toggleScaleMode(PriceScaleMode.Percentage);
+  else if (kind === 'indexed') toggleScaleMode(PriceScaleMode.IndexedTo100);
+  else if (kind === 'invert') scale.applyOptions({ invertScale: !scale.options().invertScale });
+  else if (kind === 'auto') {
     scale.applyOptions({ autoScale: true });
     scale.setAutoScale(true);
     chart.timeScale().scrollToRealTime();
   }
+  drawings.redraw();
   syncScaleButtons();
 });
 syncScaleButtons();
