@@ -5,12 +5,13 @@ import './storage';
 import { registerPwa } from './pwa';
 import {
   CrosshairMode,
-  LineStyle,
   PriceScaleMode,
   createChart,
 } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweight-charts';
 import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions, themeChartPaint } from './chart-options';
+import { crosshairPaint } from './chart-look';
+import { onChartLook, openChartLook, refreshChartLookForm } from './chart-look-ui';
 import { THEME_KEY, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
 import {
   buildChartView,
@@ -179,7 +180,13 @@ function setTheme(name: ThemeName): void {
   if (!isThemeName(name)) return;
   applyTheme(name);
   applyThemeToCharts();
+  refreshChartLookForm();
 }
+
+onChartLook(() => {
+  applyThemeToCharts();
+  refreshChartLookForm();
+});
 
 
 initLang();
@@ -2146,6 +2153,7 @@ initChartMenu(
       return t === 'fib' || t === 'fibext';
     },
     openSettings: () => openFibSettings(),
+    openChartLook: () => openChartLook(),
     canRemove: () => drawings.getSelected() !== null,
     removeDrawing: () => {
       if (drawings.deleteSelected()) setStatus(t('status.removedDrawing'));
@@ -2190,10 +2198,12 @@ const drawDelete = document.querySelector<HTMLButtonElement>('#draw-delete');
 
 function applyCursorAppearance(): void {
   const light = theme === 'light';
-  const line = light ? 'rgba(19, 23, 34, 0.45)' : 'rgba(209, 212, 220, 0.45)';
+  const look = crosshairPaint();
+  const line = look.color;
   const labelBg = cssVar('--btn', light ? '#4c525e' : '#2a2e39');
   const magnetActive = magnetModifierHeld ? !magnetOn : magnetOn;
   const magnetMode = magnetActive ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal;
+  const stroke = { labelBackgroundColor: labelBg, color: line, style: look.style, width: look.width };
   if (cursorMode === 'arrow') {
     chart.applyOptions({
       crosshair: {
@@ -2207,16 +2217,16 @@ function applyCursorAppearance(): void {
     chart.applyOptions({
       crosshair: {
         mode: magnetMode,
-        vertLine: { visible: false, labelVisible: true, labelBackgroundColor: labelBg, color: line, style: LineStyle.Dashed, width: 1 },
-        horzLine: { visible: false, labelVisible: true, labelBackgroundColor: labelBg, color: line, style: LineStyle.Dashed, width: 1 },
+        vertLine: { visible: false, labelVisible: true, ...stroke },
+        horzLine: { visible: false, labelVisible: true, ...stroke },
       },
     });
   } else {
     chart.applyOptions({
       crosshair: {
         mode: magnetMode,
-        vertLine: { visible: true, labelVisible: true, labelBackgroundColor: labelBg, color: line, style: LineStyle.Dashed, width: 1 },
-        horzLine: { visible: true, labelVisible: true, labelBackgroundColor: labelBg, color: line, style: LineStyle.Dashed, width: 1 },
+        vertLine: { visible: true, labelVisible: true, ...stroke },
+        horzLine: { visible: true, labelVisible: true, ...stroke },
       },
     });
     if (cursorDot) cursorDot.hidden = true;

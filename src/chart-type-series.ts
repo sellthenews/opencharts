@@ -26,15 +26,15 @@ import type {
 } from 'lightweight-charts';
 import type { CanvasRenderingTarget2D } from 'fancy-canvas';
 import { candleSeriesOptions } from './chart-options';
-import { cssVar } from './theme';
+import { candlePaint } from './chart-look';
 import type { ChartTypeId } from './chart-types';
 
 function upColor(): string {
-  return cssVar('--up', '#26a69a');
+  return candlePaint().upColor;
 }
 
 function downColor(): string {
-  return cssVar('--down', '#ef5350');
+  return candlePaint().downColor;
 }
 
 function withAlpha(hex: string, alpha: number): string {
@@ -46,12 +46,19 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-const COMMON = {
-  lastValueVisible: true,
-  priceLineVisible: true,
-  priceLineWidth: 1 as const,
-  priceLineColor: '#787b86',
-};
+function commonSeries(): {
+  lastValueVisible: boolean;
+  priceLineVisible: boolean;
+  priceLineWidth: 1;
+  priceLineColor: string;
+} {
+  return {
+    lastValueVisible: true,
+    priceLineVisible: true,
+    priceLineWidth: 1,
+    priceLineColor: candlePaint().priceLineColor,
+  };
+}
 
 type MediaScope = { context: CanvasRenderingContext2D };
 
@@ -377,7 +384,7 @@ export function priceSeriesThemeOptions(type: ChartTypeId): Record<string, unkno
     case 'hollow':
       return {
         ...candleSeriesOptions(),
-        ...COMMON,
+        ...commonSeries(),
         upColor: 'rgba(0,0,0,0)',
         downColor: down,
         borderVisible: true,
@@ -387,12 +394,12 @@ export function priceSeriesThemeOptions(type: ChartTypeId): Record<string, unkno
         wickDownColor: down,
       };
     case 'bars':
-      return { ...COMMON, upColor: up, downColor: down, thinBars: false, openVisible: true };
+      return { ...commonSeries(), upColor: up, downColor: down, thinBars: false, openVisible: true };
     case 'line':
-      return { ...COMMON, color: up, lineWidth: 2, lineType: LineType.Simple, pointMarkersVisible: false };
+      return { ...commonSeries(), color: up, lineWidth: 2, lineType: LineType.Simple, pointMarkersVisible: false };
     case 'line-markers':
       return {
-        ...COMMON,
+        ...commonSeries(),
         color: up,
         lineWidth: 2,
         lineType: LineType.Simple,
@@ -400,10 +407,10 @@ export function priceSeriesThemeOptions(type: ChartTypeId): Record<string, unkno
         pointMarkersRadius: 3,
       };
     case 'stepline':
-      return { ...COMMON, color: up, lineWidth: 2, lineType: LineType.WithSteps, pointMarkersVisible: false };
+      return { ...commonSeries(), color: up, lineWidth: 2, lineType: LineType.WithSteps, pointMarkersVisible: false };
     case 'area':
       return {
-        ...COMMON,
+        ...commonSeries(),
         lineColor: up,
         topColor: withAlpha(up, 0.28),
         bottomColor: withAlpha(up, 0.02),
@@ -412,7 +419,7 @@ export function priceSeriesThemeOptions(type: ChartTypeId): Record<string, unkno
       };
     case 'baseline':
       return {
-        ...COMMON,
+        ...commonSeries(),
         topLineColor: up,
         bottomLineColor: down,
         topFillColor1: withAlpha(up, 0.28),
@@ -423,25 +430,25 @@ export function priceSeriesThemeOptions(type: ChartTypeId): Record<string, unkno
         lineWidth: 2,
       };
     case 'columns':
-      return { ...COMMON, color: up };
+      return { ...commonSeries(), color: up };
     case 'hlc-area':
     case 'high-low':
     case 'kagi':
     case 'pnf':
-      return { ...COMMON, color: up };
+      return { ...commonSeries(), color: up };
     case 'renko':
     case 'linebreak':
     case 'range':
       return {
         ...candleSeriesOptions(),
-        ...COMMON,
+        ...commonSeries(),
         borderVisible: true,
         borderUpColor: up,
         borderDownColor: down,
         wickVisible: false,
       };
     default:
-      return { ...candleSeriesOptions(), ...COMMON };
+      return { ...candleSeriesOptions(), ...commonSeries() };
   }
 }
 

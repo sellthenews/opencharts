@@ -127,7 +127,11 @@ export class MiniChart {
   }
 
   setTheme(_light?: boolean): void {
-    this.chart.applyOptions(themeChartPaint());
+    const paint = themeChartPaint();
+    this.chart.applyOptions({
+      ...paint,
+      layout: { ...paint.layout, fontSize: 10 },
+    });
     this.series.applyOptions(candleSeriesOptions());
   }
 

@@ -20,6 +20,7 @@ export interface ChartMenuHandlers {
   openSettings?: () => void;
   canRemove?: () => boolean;
   removeDrawing?: () => void;
+  openChartLook?: () => void;
 }
 
 function formatPrice(price: number): string {
@@ -100,6 +101,7 @@ export function initChartMenu(
     else if (action === 'extend') handlers.extendFib?.();
     else if (action === 'watchlist') handlers.toggleWatchlist?.();
     else if (action === 'settings') handlers.openSettings?.();
+    else if (action === 'chart-look') handlers.openChartLook?.();
     close();
   });
 

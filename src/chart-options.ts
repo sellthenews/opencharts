@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Swapwick contributors
 
 import { ColorType, CrosshairMode, LineStyle, TickMarkType } from 'lightweight-charts';
-import type { CandlestickSeriesPartialOptions, DeepPartial, ChartOptions, Time } from 'lightweight-charts';
+import type { CandlestickSeriesPartialOptions, DeepPartial, ChartOptions, LineWidth, Time } from 'lightweight-charts';
+import { backgroundPaint, candlePaint, crosshairPaint, gridPaint, scalePaint } from './chart-look';
 import { resolvedTimeZone } from './timezone';
 import { cssVar, isLightTheme } from './theme';
 
@@ -44,21 +45,26 @@ export function timeScaleInteraction(borderColor: string): DeepPartial<ChartOpti
   };
 }
 
-export function crosshairOptions(line: string, labelBg: string): DeepPartial<ChartOptions>['crosshair'] {
+export function crosshairOptions(
+  line: string,
+  labelBg: string,
+  style: LineStyle = LineStyle.Dashed,
+  width: LineWidth = 1,
+): DeepPartial<ChartOptions>['crosshair'] {
   return {
     mode: CrosshairMode.Magnet,
     vertLine: {
       color: line,
-      width: 1,
-      style: LineStyle.Dashed,
+      width,
+      style,
       visible: true,
       labelVisible: true,
       labelBackgroundColor: labelBg,
     },
     horzLine: {
       color: line,
-      width: 1,
-      style: LineStyle.Dashed,
+      width,
+      style,
       visible: true,
       labelVisible: true,
       labelBackgroundColor: labelBg,
@@ -67,35 +73,45 @@ export function crosshairOptions(line: string, labelBg: string): DeepPartial<Cha
 }
 
 export function candleSeriesOptions(): CandlestickSeriesPartialOptions {
-  const up = cssVar('--up', '#26a69a');
-  const down = cssVar('--down', '#ef5350');
+  const look = candlePaint();
   return {
-    upColor: up,
-    downColor: down,
-    borderVisible: false,
-    wickUpColor: up,
-    wickDownColor: down,
+    upColor: look.upColor,
+    downColor: look.downColor,
+    borderVisible: look.borderVisible,
+    borderUpColor: look.borderUpColor,
+    borderDownColor: look.borderDownColor,
+    wickUpColor: look.wickUpColor,
+    wickDownColor: look.wickDownColor,
     lastValueVisible: true,
     priceLineVisible: true,
     priceLineWidth: 1,
-    priceLineColor: '#787b86',
+    priceLineColor: look.priceLineColor,
   };
 }
 
 export function themeChartOptions(_theme?: boolean): DeepPartial<ChartOptions> {
   const light = isLightTheme();
-  const bg = cssVar('--chart-bg', light ? '#ffffff' : '#0e1116');
-  const text = cssVar('--chart-text', light ? '#131722' : '#b2b5be');
-  const grid = cssVar('--chart-grid', light ? 'rgba(19, 23, 34, 0.06)' : 'rgba(255, 255, 255, 0.04)');
-  const border = cssVar('--chart-border', light ? '#d1d4dc' : '#2a2e39');
-  const line = light ? 'rgba(19, 23, 34, 0.35)' : 'rgba(209, 212, 220, 0.35)';
+  const bg = backgroundPaint();
+  const grid = gridPaint();
+  const scale = scalePaint();
+  const cross = crosshairPaint();
   const labelBg = cssVar('--btn', light ? '#4c525e' : '#2a2e39');
+  const background =
+    bg.type === 'gradient'
+      ? { type: ColorType.VerticalGradient, topColor: bg.topColor, bottomColor: bg.bottomColor }
+      : { type: ColorType.Solid, color: bg.color };
   return {
-    layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: CHART_FONT, attributionLogo: false },
-    grid: { vertLines: { color: grid, visible: true }, horzLines: { color: grid, visible: true } },
-    rightPriceScale: { borderColor: border, borderVisible: false, ticksVisible: false },
-    timeScale: timeScaleInteraction(border),
-    crosshair: crosshairOptions(line, labelBg),
+    layout: {
+      background,
+      textColor: scale.textColor,
+      fontFamily: CHART_FONT,
+      attributionLogo: false,
+      panes: { separatorColor: scale.paneColor },
+    },
+    grid: { vertLines: grid.vertLines, horzLines: grid.horzLines },
+    rightPriceScale: { borderColor: scale.borderColor, borderVisible: scale.borderVisible, ticksVisible: false },
+    timeScale: { ...timeScaleInteraction(scale.borderColor), borderVisible: scale.borderVisible },
+    crosshair: crosshairOptions(cross.color, labelBg, cross.style, cross.width),
   };
 }
 
@@ -109,7 +125,7 @@ export function themeChartPaint(): DeepPartial<ChartOptions> {
     crosshair: full.crosshair,
     timeScale: {
       borderColor: full.timeScale?.borderColor,
-      borderVisible: false,
+      borderVisible: full.timeScale?.borderVisible,
       ticksVisible: false,
     },
   };
