@@ -3,10 +3,11 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FEE_WALLET_ADDRESS, LIMIT_ORDER_FEE_BPS, MARKET_SWAP_FEE_BPS, PROMO_FREE_MODE, calcSwapFees } from '../src/config/fees.ts';
+import { FEE_WALLET_ADDRESS, LIMIT_ORDER_FEE_BPS, MARKET_SWAP_FEE_BPS, PROMO_FREE_MODE, REFERRAL_SHARE, calcSwapFees } from '../src/config/fees.ts';
 
 test('the fee wallet is the configured classic address', () => {
   assert.equal(FEE_WALLET_ADDRESS, 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ');
+  assert.equal(REFERRAL_SHARE, 0.25);
 });
 
 test('market swaps charge 20 bps, and whales step down to 15 and 10', () => {

@@ -11,6 +11,7 @@ import {
   executionPrice,
   feeInstruction,
   feeSummary,
+  referralPayments,
   networkFeeLabel,
   priceImpactPct,
   shouldChargeFee,
@@ -147,4 +148,18 @@ test('the pre-sign lines name rate, price impact, both fees, and the total', () 
   assert.equal(priceImpactPct(1, 1.1).toFixed(2), '10.00');
   assert.equal(feeSummary({ bps: 0, amount: 0, currency: 'XRP', usd: 0 }), '0% Free');
   assert.equal(feeSummary({ bps: 20, amount: 0.02, currency: 'XRP', usd: 0.01 }), '0.20% · 0.02 XRP · ~$0.01');
+});
+
+test('a referrer receives 25 percent and the sender never pays themselves', () => {
+  const fee = feeInstruction({ orderType: 'market', chargedXrp: 0.2, pay: { currency: 'XRP' }, receive: RLUSD, feeWalletTrustsPay: false, xrpPerPay: 1 })!;
+  const split = referralPayments(fee, ACC, 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh');
+  assert.equal(split.length, 2);
+  assert.equal(split[0]!.destination, FEE_WALLET_ADDRESS);
+  assert.equal(split[0]!.fee.amount, 0.15);
+  assert.equal(split[1]!.destination, ACC);
+  assert.equal(split[1]!.fee.amount, 0.05);
+  assert.equal(referralPayments(fee, ACC, ACC).length, 1);
+  assert.equal(referralPayments(fee, ACC, ACC)[0]!.fee.amount, 0.2);
+  assert.equal(referralPayments(fee, null, ACC).length, 1);
+  assert.equal(referralPayments(fee, FEE_WALLET_ADDRESS, 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh').length, 1);
 });
