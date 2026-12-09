@@ -32,7 +32,7 @@ import {
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
 import { batchSupported, buildBatch } from './xapp';
-import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
+import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, calcSwapFees } from '../config/fees';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
@@ -86,7 +86,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let side: 'buy' | 'sell' = 'buy';
   let orderType: 'limit' | 'market' = 'limit';
   let swapOrder: SwapOrderType = 'market';
-  let preview: { tx: TxJson; summary: string[]; warn: string[]; fee: FeeInstruction | null; orderType: SwapOrderType | 'other' } | null = null;
+  let preview: { tx: TxJson; summary: string[]; warn: string[]; fee: FeeInstruction | null; orderType: SwapOrderType | 'other'; feeBanner: string | null } | null = null;
   let signNote = '';
   let resumeSwap: HTMLFormElement | null = null;
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
@@ -417,10 +417,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       : !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
-      <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
+      <ul>${preview.summary.map((l) => (l === 'Swapwick fee: 0% Free' ? '<li class="is-up">0% Free</li>' : `<li>${escapeHtml(l)}</li>`)).join('')}</ul>
       ${account?.exists ? `<p class="dex-note">Base reserve ${fmt(account.reserveBase)} ${escapeHtml(NATIVE[ledger])} + owner reserve ${fmt(account.reserveInc)} × ${account.ownerCount}. Spendable ${fmt(spendableNative(account.native, account.reserve))} ${escapeHtml(NATIVE[ledger])}.</p>` : ''}
       ${preview.warn.map((w) => `<p class="dex-warn">${escapeHtml(w)}</p>`).join('')}
       <details><summary>JSON</summary><pre>${escapeHtml(JSON.stringify(preview.tx, null, 2))}</pre></details>
+      ${preview.feeBanner ? `<p class="xapp-fee${preview.feeBanner === '0% Free' ? ' is-up' : ''}">${escapeHtml(preview.feeBanner)}</p>` : ''}
       <button type="button" class="dex-sign" data-dex-sign ${s.configured && s.account && !blocked && !reserveBlocked ? '' : 'disabled'}>${escapeHtml(signLabel)}</button>
       ${signNote ? `<p class="dex-note">${signNote}</p>` : ''}
     </div>`;
@@ -505,6 +506,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (assetKey(from) === assetKey(base) && assetKey(to) === assetKey(quote)) return s.bid;
     if (s.bid != null && s.ask != null) return (s.bid + s.ask) / 2;
     return s.ask ?? s.bid;
+  }
+
+  function feeUsd(chargedXrp: number, rate: number): number | null {
+    if (!(chargedXrp > 0)) return 0;
+    if (!(rate > 0)) return null;
+    if (code(base) === 'XRP' && code(quote) === 'RLUSD') return chargedXrp * rate;
+    if (code(base) === 'RLUSD' && code(quote) === 'XRP') return chargedXrp / rate;
+    return null;
   }
 
   function xrpNotional(from: Asset, pay: number, to: Asset, receive: number, unit: number | null): number {
@@ -723,10 +732,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return addr;
   }
 
-  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], meta?: { fee: FeeInstruction | null; orderType: SwapOrderType | 'other' }): void {
+  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], meta?: { fee: FeeInstruction | null; orderType: SwapOrderType | 'other'; feeBanner?: string | null }): void {
     for (const a of [base, quote]) if (!hasLine(a) && /OfferCreate|Payment|AMMDeposit/.test(tx.TransactionType)) warn.push(t('dex.needLine', { code: code(a) }));
     if (ledger === 'xahau') summary.push(t('dex.netXahau'));
-    preview = { tx, summary, warn, fee: meta?.fee ?? null, orderType: meta?.orderType ?? 'other' };
+    preview = { tx, summary, warn, fee: meta?.fee ?? null, orderType: meta?.orderType ?? 'other', feeBanner: meta?.feeBanner ?? null };
     signNote = '';
     render();
     body.querySelector('.dex-preview')?.scrollIntoView({ block: 'nearest' });
@@ -831,6 +840,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     resumeSwap = null;
     try {
       const price = executionPrice(offerSide, expected, slip, swapOrder);
+      const fill = book ? estimateFill(book, offerSide, size) : null;
+      const impact = priceImpactPct(expected, fill?.avgPrice && fill.avgPrice > 0 ? fill.avgPrice : expected);
       const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
       const notional = xrpNotional(from, pay > 0 ? pay : size * expected, to, receive > 0 ? receive : size, expected);
       const fees = calcSwapFees(notional > 0 ? notional : size * (isNative(from, ledger) ? 1 : 0), 1, swapOrder);
@@ -844,21 +855,24 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         feeWalletTrustsPay: trusts,
         xrpPerPay,
       });
-      const feeText = fee ? `${fmt(fee.amount, 8)} ${fee.currency} (${fee.note})` : '0';
+      const usd = feeUsd(fees.chargedXrp, expected);
+      const banner = feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd });
       const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(from)}`;
+      const netLabel = networkFeeLabel(NETWORK_FEE_DROPS);
       setPreview(
         tx,
         swapPreviewLines({
           pair: `${code(base)}/${code(quote)}`,
           amount: `${fmt(size)} ${code(base)}`,
-          expectedPrice: `${fmt(expected, 8)} ${code(quote)}`,
+          rate: `${fmt(expected, 8)} ${code(quote)}`,
+          priceImpactPct: impact,
           slippagePct: Math.round(slip * 1000) / 10,
-          networkDrops: NETWORK_FEE_DROPS,
-          feeText,
-          total: `${payText} + ${feeText} + ${NETWORK_FEE_DROPS} drops`,
+          networkFee: netLabel,
+          feeLine: banner,
+          total: `${payText} + ${banner} + ${netLabel}`,
         }),
         [],
-        { fee, orderType: swapOrder },
+        { fee, orderType: swapOrder, feeBanner: banner },
       );
     } catch (err) {
       preview = null;

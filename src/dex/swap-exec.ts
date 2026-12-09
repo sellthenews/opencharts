@@ -97,22 +97,45 @@ export function swapOffer(input: OrderInput): TxJson {
   return buildOffer(input);
 }
 
+/** Book-walk impact versus the touch price, in percent. */
+export function priceImpactPct(mid: number, average: number): number {
+  if (!(mid > 0) || !(average > 0)) return 0;
+  return (Math.abs(average - mid) / mid) * 100;
+}
+
+/** 12 drops is 0.000012 XRP. Shown as ~0.000012 XRP, not as a raw drop count. */
+export function networkFeeLabel(drops: number): string {
+  const xrp = drops / 1_000_000;
+  return `~${xrp.toFixed(6)} XRP`;
+}
+
+/** Limit orders are 0% Free. Market fees read as percent, token amount, and USD when known. */
+export function feeSummary(input: { bps: number; amount: number; currency: string; usd: number | null }): string {
+  if (!(input.bps > 0) || !(input.amount > 0)) return '0% Free';
+  const pct = (input.bps / 100).toFixed(2);
+  const usd = input.usd != null && Number.isFinite(input.usd) ? ` · ~$${input.usd.toFixed(2)}` : '';
+  return `${pct}% · ${input.amount} ${input.currency}${usd}`;
+}
+
 export function swapPreviewLines(lines: {
   pair: string;
   amount: string;
-  expectedPrice: string;
+  rate: string;
+  priceImpactPct: number;
   slippagePct: number;
-  networkDrops: number;
-  feeText: string;
+  networkFee: string;
+  feeLine: string;
   total: string;
 }): string[] {
+  const fee = lines.feeLine === '0% Free' ? 'Swapwick fee: 0% Free' : `Swapwick fee: ${lines.feeLine}`;
   return [
     `Pair: ${lines.pair}`,
     `Amount: ${lines.amount}`,
-    `Expected price: ${lines.expectedPrice}`,
+    `Rate: ${lines.rate}`,
+    `Price impact: ${lines.priceImpactPct.toFixed(2)}%`,
     `Slippage: ${lines.slippagePct}%`,
-    `Network fee: ${lines.networkDrops} drops`,
-    `Swapwick fee: ${lines.feeText}`,
+    `Network fee: ${lines.networkFee}`,
+    fee,
     `Total: ${lines.total}`,
   ];
 }
