@@ -297,18 +297,19 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   const sampleCount = initialSampleCount(interval, opts?.before != null);
   let candles: Candle[] = [];
   if (pair.kind === 'amm' && pair.account) {
-    const info = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: pair.account, ledger_index: 'validated' });
+    const live = { ...pair };
+    const info = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' });
     const snap = parseAmmInfo(info, network.native);
     if (snap) {
-      pair.account = snap.account;
-      if (snap.amount.currency) pair.base = currencyCode(snap.amount.currency) || pair.base;
-      if (snap.amount2.currency) pair.quote = currencyCode(snap.amount2.currency) || pair.quote;
-      pair.label = `${pair.base}/${pair.quote}`;
-      rememberDexPair(pair);
+      live.account = snap.account;
+      if (snap.amount.currency) live.base = currencyCode(snap.amount.currency) || live.base;
+      if (snap.amount2.currency) live.quote = currencyCode(snap.amount2.currency) || live.quote;
+      live.label = `${live.base}/${live.quote}`;
+      rememberDexPair(live);
     }
     try {
-      const txs = await fetchAmmAccountTx(network, pair.account);
-      const trades = tradesFromAccountTx(txs, pair.account, network.native);
+      const txs = await fetchAmmAccountTx(network, live.account!);
+      const trades = tradesFromAccountTx(txs, live.account!, network.native);
       candles = aggregateTrades(trades, step);
     } catch (err) {
       if (!snap || !Number.isFinite(snap.price)) throw err;
@@ -321,7 +322,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
     const missing = need.filter((t) => !oldestTrade || t < oldestTrade - step);
     if (missing.length) {
       try {
-        const samples = await sampleAmmPrices(network, pair, missing);
+        const samples = await sampleAmmPrices(network, live, missing);
         candles = mergeSamples(candles, samples);
       } catch {
         /* keep trades / current price already collected */
@@ -391,6 +392,7 @@ export const dex: DataSource = {
     rememberDexPair(pair);
     const network = getDexNetwork(pair.networkId) ?? currentDexNetwork();
     if (pair.kind === 'gt') return fetchGtCandles(pair, interval, opts);
+    if (pair.networkId === 'xrpl' || pair.networkId === 'xahau') return fetchLedgerCandles(network, pair, interval, opts);
     const fromGecko = await fetchCandlesPreferringGecko(pair, interval, opts);
     if (fromGecko) return fromGecko;
     return fetchLedgerCandles(network, pair, interval, opts);
@@ -399,6 +401,19 @@ export const dex: DataSource = {
     const pair = lookupDexPair(pairId) ?? defaultPairFor(loadDexNetworkId());
     if (!pair) throw new Error('No DEX pair selected');
     const network = getDexNetwork(pair.networkId) ?? currentDexNetwork();
+    if (pair.networkId === 'xrpl' || pair.networkId === 'xahau') {
+      if (pair.kind === 'amm' && pair.account) {
+        const snap = parseAmmInfo(
+          await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: pair.account, ledger_index: 'validated' }),
+          network.native,
+        );
+        if (!snap) throw new Error('AMM: no price');
+        return { last: snap.price, change24hPct: null };
+      }
+      const quote = await fetchBookMid(network, pair, 'validated');
+      if (quote.mid == null) throw new Error('Order book: no quotes');
+      return { last: quote.mid, change24hPct: null };
+    }
     if (pair.address) {
       try {
         const ticker = await fetchGeckoTicker(pair.networkId, pair.address);

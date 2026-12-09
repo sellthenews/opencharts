@@ -15,13 +15,8 @@ export interface IntroGate {
   automated: boolean;
 }
 
-export function introShouldShow(gate: IntroGate): boolean {
-  const hash = gate.hash || '';
-  const params = new URLSearchParams(gate.search);
-  if (hash === '#home' || hash === '#intro' || params.has('home')) return true;
-  if (params.has('dex') || params.has('app') || hash === '#app' || hash.includes('account=')) return false;
-  if (gate.automated || gate.standalone || gate.entered) return false;
-  return true;
+export function introShouldShow(_gate: IntroGate): boolean {
+  return false;
 }
 
 function isDeep(gate: IntroGate): boolean {
@@ -89,9 +84,7 @@ export function showHome(): void {
   const menu = document.querySelector<HTMLElement>('#settings-menu');
   if (menu) menu.hidden = true;
   document.querySelector('#settings-btn')?.setAttribute('aria-expanded', 'false');
-  history.pushState(null, '', urlFor('#home'));
-  applyIntro(true);
-  document.querySelector<HTMLElement>('#intro-title')?.focus();
+  applyIntro(false);
 }
 
 function closeIntroLang(): void {

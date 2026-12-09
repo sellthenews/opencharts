@@ -468,7 +468,7 @@ export async function loadSourceSymbols(sourceId: string, force = false): Promis
 }
 
 export async function loadAllSymbols(): Promise<{ items: SymbolInfo[]; errors: Record<string, string>; counts: Record<string, number> }> {
-  const ids = Object.keys(FETCHERS);
+  const ids = ['dex'];
   const results = await Promise.allSettled(ids.map((id) => loadSourceSymbols(id)));
   const items: SymbolInfo[] = [];
   const errors: Record<string, string> = {};
