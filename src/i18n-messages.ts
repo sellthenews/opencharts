@@ -217,6 +217,7 @@ export const MESSAGES: Record<string, Record<string, string>> = {
     'dex.modeTitle': 'DEX trading is not connected yet',
     'dex.exitMode': 'Charts',
     'dex.addLine': 'Add trust line for {code}',
+    'dex.addToken': 'Add token',
     'dex.address': 'Address',
     'dex.addressHint': 'Connect Xaman or paste any r-address to see balances, trust lines, orders and history.',
     'dex.allLp': 'empty = withdraw all',

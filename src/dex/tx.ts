@@ -119,6 +119,15 @@ export function buildCancel(ledger: LedgerId, account: string, offerSequence: nu
   return tx;
 }
 
+/** The first issued asset the account cannot hold yet. Native assets are skipped. */
+export function firstMissingTrustline(assets: Asset[], ledger: LedgerId, hasLine: (asset: Asset) => boolean): Asset | null {
+  for (const asset of assets) {
+    if (isNative(asset, ledger) || !asset.issuer) continue;
+    if (!hasLine(asset)) return asset;
+  }
+  return null;
+}
+
 /** Trust line to hold an issued token. Limit 0 removes an empty line. */
 export function buildTrustSet(ledger: LedgerId, account: string, token: Asset, limit: number): TxJson {
   if (!token.issuer) throw new Error('A trust line needs an issuer');

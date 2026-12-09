@@ -19,6 +19,7 @@ import {
   buildCancel,
   buildOffer,
   buildTrustSet,
+  firstMissingTrustline,
   explorerAccountUrl,
   explorerTxUrl,
   isNative,
@@ -86,6 +87,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let swapOrder: SwapOrderType = 'market';
   let preview: { tx: TxJson; summary: string[]; warn: string[]; fee: FeeInstruction | null; orderType: SwapOrderType | 'other' } | null = null;
   let signNote = '';
+  let resumeSwap: HTMLFormElement | null = null;
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
   let ammErr = '';
   let pairSeq = 0;
@@ -407,7 +409,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!preview) return signNote ? `<p class="dex-note" role="status">${signNote}</p>` : '';
     const s = xamanState();
     const blocked = preview.tx.TransactionType === 'Payment' && swapRiskBlocked();
-    const signLabel = !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
+    const signLabel = preview.tx.TransactionType === 'TrustSet'
+      ? t('dex.addToken')
+      : !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
@@ -809,6 +813,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
+    if (!account && CLASSIC_ADDRESS_RE.test(addr)) await loadAccount();
+    const missing = firstMissingTrustline([to, from], ledger, hasLine);
+    if (missing) {
+      resumeSwap = form;
+      setPreview(buildTrustSet(ledger, addr, missing, 1e15), [
+        t('dex.addToken'),
+        t('dex.addLine', { code: code(missing) }),
+        t('dex.reserveNote'),
+      ]);
+      return;
+    }
+    resumeSwap = null;
     try {
       const price = executionPrice(offerSide, expected, slip, swapOrder);
       const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
@@ -919,6 +935,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         return;
       }
       const engine = res.engineResult ?? (await confirmedResult(res.txid));
+      if (pending.tx.TransactionType === 'TrustSet' && resumeSwap && engine === 'tesSUCCESS') {
+        const form = resumeSwap;
+        resumeSwap = null;
+        preview = null;
+        signNote = `${escapeHtml(engine)} ${txLink(res.txid)}`;
+        await refreshAccount();
+        await previewSwap(form);
+        return;
+      }
       let note = `${escapeHtml(engine ?? 'submitted')} ${txLink(res.txid)}`;
       if (shouldChargeFee(pending.orderType, engine, feeLeft) && feeLeft) {
         signNote = `${note}<br>Approve the Swapwick fee in your wallet`;
