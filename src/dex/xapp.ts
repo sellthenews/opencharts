@@ -130,13 +130,27 @@ export function initXappChrome(): void {
     if (tab === 'chart' || tab === 'markets' || tab === 'swap' || tab === 'pnl') paint(tab);
   });
   paint('chart');
-  document.addEventListener('click', (ev) => {
-    if (!xappActive()) return;
-    const link = (ev.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
-    if (!link) return;
-    const href = link.href;
-    if (!/^https?:/i.test(href)) return;
-    ev.preventDefault();
-    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(href));
+  document.querySelector('#xapp-close')?.addEventListener('click', () => {
+    void import('./xaman').then(({ closeXapp }) => closeXapp());
   });
+  document.addEventListener(
+    'click',
+    (ev) => {
+      if (!xappActive()) return;
+      const link = (ev.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+      if (!link) return;
+      let url: URL;
+      try {
+        url = new URL(link.href);
+      } catch {
+        return;
+      }
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+      const sameHost = url.host === location.host;
+      if (sameHost && link.target !== '_blank') return;
+      ev.preventDefault();
+      void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(url.href));
+    },
+    true,
+  );
 }

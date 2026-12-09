@@ -46,6 +46,7 @@ interface XummLike {
   xapp?: {
     openSignRequest(opts: { uuid: string }): Promise<unknown>;
     openBrowser(opts: { url: string }): Promise<unknown>;
+    close?(payload?: unknown): Promise<unknown>;
   };
 }
 
@@ -125,29 +126,60 @@ export function inXapp(): boolean {
   return xappActive();
 }
 
+export function xappOtt(): string | null {
+  if (typeof location === 'undefined') return null;
+  const token = new URLSearchParams(location.search).get('xAppToken')?.trim() ?? '';
+  return token || null;
+}
+
 export async function initXaman(): Promise<void> {
   const key = await getXamanApiKey();
   state.configured = Boolean(key);
   emit();
-  if (key && (inXapp() || localStorage.getItem('opencharts:xaman-used') === '1')) {
+  const inside = inXapp() || Boolean(xappOtt());
+  if (key && (inside || localStorage.getItem('opencharts:xaman-used') === '1')) {
     try {
       const ready = await ensureSdk();
-      if (inXapp() && ready) state.account = (await ready.user.account) ?? null;
+      if (inside && ready) state.account = (await ready.user.account) ?? null;
     } catch {
-      /* stays signed out */
+      /* stays signed out; do not open a QR */
     }
     emit();
   }
 }
 
 /** XRPScan and other external links. Inside an xApp this opens Xaman's browser. */
+function postXapp(command: string, extra?: Record<string, unknown>): void {
+  const payload = JSON.stringify({ command, ...extra });
+  const view = window as Window & { ReactNativeWebView?: { postMessage: (message: string) => void } };
+  if (view.ReactNativeWebView?.postMessage) {
+    view.ReactNativeWebView.postMessage(payload);
+    return;
+  }
+  window.parent.postMessage(payload, '*');
+}
+
 export async function openXappBrowser(url: string): Promise<void> {
-  const ready = sdk ?? (await ensureSdk());
-  if (inXapp() && ready?.xapp) {
-    await ready.xapp.openBrowser({ url });
+  if (inXapp()) {
+    const ready = sdk ?? (await ensureSdk().catch(() => null));
+    if (ready?.xapp) {
+      await ready.xapp.openBrowser({ url });
+      return;
+    }
+    postXapp('openBrowser', { url });
     return;
   }
   window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/** Leave the xApp. Does not push history, so the wallet back gesture still works. */
+export function closeXapp(): void {
+  const xapp = sdk?.xapp;
+  if (xapp?.close) {
+    void Promise.resolve(xapp.close()).catch(() => postXapp('close'));
+    return;
+  }
+  postXapp('close');
 }
 
 export async function connectXaman(): Promise<void> {
@@ -156,6 +188,10 @@ export async function connectXaman(): Promise<void> {
   state.busy = true;
   emit();
   try {
+    if (inXapp()) {
+      state.account = (await s.user.account) ?? null;
+      return;
+    }
     await s.authorize();
     localStorage.setItem('opencharts:xaman-used', '1');
     state.account = (await s.user.account) ?? null;

@@ -33,13 +33,15 @@ Checked against the Xaman xApp requirements and the publishing review notes.
 | Public source | This repository is public. |
 | Transparent page from the first paint | `html.xapp` and `body` are `background: transparent` in a style tag in `index.html`, before the stylesheet. The chart itself stays on `--bg`. |
 | `xAppStyle` | `LIGHT`, `DARK`, `MOONLIGHT`, and `ROYAL` set the theme before paint. Royal uses the dark theme so text stays readable in every Xaman theme. |
-| No Connect, Login, or Disconnect inside the xApp | `?xapp=1` hides `.connect-wallet` and `#xaman-btn`. The account comes from the one-time token. Signing is a separate button the user presses. |
+| No Connect, Login, or Disconnect inside the xApp | `xAppToken` or `?xapp=1` hides Connect, Disconnect, the Xaman button, Sign in, and the Google / GitHub / email account form. The SDK exchanges the one-time token and fills the watch wallet. Signing is a separate button the user presses. There is no QR. |
 | Privacy, Terms, and Support inside the xApp | `#xapp-legal` sits above the tabs and links to `privacy.html`, `terms.html`, and GitHub issues. The site footer is hidden in the xApp, so these links are not only in the footer. |
 | Independence | The same bar says Swapwick is not XRPL Labs and not Xaman. |
 | Fees explained before sign | The swap preview shows the Swapwick fee and the network fee before the sign button. |
 | No seed entry | The UI never asks for a family seed, secret numbers, or a private key. |
 | Signing only after a click | `openSignRequest` runs from the sign button, not on load. |
-| External links | `http` and `https` links call `xapp.openBrowser`. |
+| External links | Links to another host, `target=_blank`, GitHub, explorers, and the X share intent call `xapp.openBrowser` (or `postMessage` `{command:'openBrowser'}`). Same-origin Privacy and Terms stay in the webview. |
+| Close | `#xapp-close` calls `xapp.close()`, or posts `{command:'close'}`. The page does not push a history entry, so the wallet back gesture is not trapped. |
+| Account-scoped chart state | Drawings, templates, indicator settings, and Fib defaults are stored under that r-address. |
 | No payload polling | After the SDK reports `SIGNED`, the app reads the payload once for the hash. |
 | 360px, 16px text, 40px targets | The xApp legal bar and tabs use 16px text and at least 40px targets. |
 
@@ -58,7 +60,7 @@ These steps are not in the repo:
 ## Review checklist
 
 - Launch URL is `https://swapwick.com/?xapp=1` and the icon is the 512 PNG.
-- The Connect wallet control and the site footer are hidden. The page is dark (`#0e1116` / `#131722`).
+- A URL with only `xAppToken` (no `?xapp=1`) is still the xApp. Connect, Sign in, and the site footer are hidden. Close sends the xApp close command. |
 - Swap signs in the Xaman sheet, not a QR code.
 - A market swap that reaches `tesSUCCESS` is one Batch transaction (offer plus fee, all or nothing) when the connected wallet is Xaman. Declining that sheet sends neither.
 - An XRPScan link opens with Xaman's in-app browser.

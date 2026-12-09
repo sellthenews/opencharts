@@ -4,6 +4,7 @@
 /** First view of the existing page. Same document and i18n as the chart. */
 
 import { LANGS, flagSvg, getLang, onLangChange, setLang, type LangId } from './i18n';
+import { xappActive } from './dex/xapp';
 
 export const ENTERED_KEY = 'opencharts:entered';
 
@@ -130,7 +131,7 @@ export function setEnterGuard(fn: () => boolean): void {
 
 export function enterChart(): void {
   rememberEntered();
-  history.pushState(null, '', urlFor('#app'));
+  if (!xappActive()) history.pushState(null, '', urlFor('#app'));
   closeIntroLang();
   applyIntro(false);
 }
@@ -183,5 +184,8 @@ export function initIntro(): void {
   onLangChange(() => {
     fillIntroLang();
   });
-  window.addEventListener('popstate', () => applyIntro(introShouldShow(readGate())));
+  window.addEventListener('popstate', () => {
+    if (xappActive()) return;
+    applyIntro(introShouldShow(readGate()));
+  });
 }

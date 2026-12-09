@@ -193,5 +193,24 @@
         <a href="https://github.com/sellthenews/opencharts/issues">zgłoszenia na GitHubie</a>.
       </p>
     </main>
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '') || window.ReactNativeWebView;
+        if (!xapp) return;
+        document.addEventListener('click', function (ev) {
+          var link = ev.target && ev.target.closest && ev.target.closest('a[href]');
+          if (!link) return;
+          var url;
+          try { url = new URL(link.href); } catch (e) { return; }
+          if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+          if (url.host === location.host && link.getAttribute('target') !== '_blank') return;
+          ev.preventDefault();
+          var msg = JSON.stringify({ command: 'openBrowser', url: link.href });
+          if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(msg);
+          else window.parent.postMessage(msg, '*');
+        }, true);
+      })();
+    </script>
   </body>
 </html>
