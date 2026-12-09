@@ -11,6 +11,7 @@ import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
 import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
+import { engineReason } from './result';
 import {
   NATIVE,
   amount as ledgerAmount,
@@ -952,12 +953,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const form = resumeSwap;
         resumeSwap = null;
         preview = null;
-        signNote = `${escapeHtml(engine)} ${txLink(res.txid)}`;
+        signNote = `<div class="dex-result is-up"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid)}</p></div>`;
         await refreshAccount();
         await previewSwap(form);
         return;
       }
-      let note = `${escapeHtml(engine ?? 'submitted')} ${txLink(res.txid)}`;
+      const ok = engine === 'tesSUCCESS';
+      let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid)}</p></div>`;
       if (shouldChargeFee(pending.orderType, engine, feeLeft) && feeLeft) {
         signNote = `${note}<br>Approve the Swapwick fee in your wallet`;
         render();
