@@ -137,10 +137,27 @@ export async function initXaman(): Promise<void> {
   state.configured = Boolean(key);
   emit();
   const inside = inXapp() || Boolean(xappOtt());
-  if (key && (inside || localStorage.getItem('opencharts:xaman-used') === '1')) {
+  const note = document.querySelector<HTMLElement>('#xaman-config-note');
+  if (!key) {
+    if (note) {
+      note.hidden = false;
+      note.textContent = 'Xaman signing is not configured yet. Trading stays visible. Add the public API key and this message goes away.';
+    }
+    emit();
+    return;
+  }
+  if (note) note.hidden = true;
+  if (inside || localStorage.getItem('opencharts:xaman-used') === '1') {
     try {
       const ready = await ensureSdk();
-      if (inside && ready) state.account = (await ready.user.account) ?? null;
+      if (inside && ready) {
+        state.account = (await ready.user.account) ?? null;
+        const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore;
+        if (state.account && store) {
+          const { hydrateXappState } = await import('./account-scope');
+          await hydrateXappState(state.account, store);
+        }
+      }
     } catch {
       /* stays signed out; do not open a QR */
     }

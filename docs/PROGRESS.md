@@ -7,6 +7,8 @@ Status values: `done` (merged to main), `in-progress` (code on the working branc
 
 Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics site token is supplied. The site title, description, and social image were updated after that; analytics was not.
 
+Live xApp QA (swap tab, missing API key, OTT PnL, removed account login, phone layout, live book price, legal overlay) is in `docs/XAMAN_REVIEW.md`. The Cloudflare Transform Rule for CSP and the Xaman API key stay outside this repo.
+
 ## Queue
 
 | # | Item | Status | Notes |

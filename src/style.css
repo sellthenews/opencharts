@@ -5197,6 +5197,23 @@ html.xapp .xapp-fee.is-up {
 }
 
 @media (min-width: 901px) and (max-width: 1600px) {
+  .toolbar-left {
+    min-width: 0;
+  }
+
+  .toolbar-left > .watch-wallet {
+    flex: 0 1 11rem;
+    max-width: 11rem;
+  }
+
+  .toolbar-right {
+    flex: 0 0 auto;
+    margin-left: auto;
+    position: relative;
+    z-index: 2;
+    background: var(--bar);
+  }
+
   .toolbar-left .field-pair {
     flex: 0 0 auto;
     min-width: max-content;
@@ -6835,9 +6852,10 @@ html[dir="rtl"] #intro-lang-menu {
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 0 8px env(safe-area-inset-bottom, 0px);
+    padding: 0 8px max(12px, env(safe-area-inset-bottom, 0px));
     background: var(--bar);
     border-top: 1px solid var(--border);
+    box-sizing: border-box;
   }
 
   .phone-dock-main {
@@ -7532,27 +7550,50 @@ html.xapp #tools-toggle {
   display: none !important;
 }
 
+html.xapp[data-xapp-tab="swap"] #sidebar .side-tabs,
+html.xapp[data-xapp-tab="swap"] #sidebar .side-panels,
+html.xapp[data-xapp-tab="swap"] #sidebar-head,
+html.xapp #watch-wallet,
+html.xapp #alert-notify-btn,
+html.xapp #alerts-panel .alert-notify-btn {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="swap"] #dex-panel {
+  display: flex !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
 html.xapp #xapp-legal {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px;
   position: fixed;
   z-index: 39;
   left: 0;
   right: 0;
-  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   margin: 0;
-  padding: 8px 12px;
+  padding: 0 8px;
+  height: 40px;
+  max-height: 40px;
   background: var(--panel);
   border-top: 1px solid var(--border);
-  font-size: 16px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.2;
 }
 
 html.xapp #xapp-legal p {
   margin: 0;
-  flex: 1 1 12rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
 }
 
 html.xapp #xapp-legal a,
@@ -7571,7 +7612,117 @@ html.xapp #xapp-close {
 
 html.xapp #workspace {
   min-height: 100%;
-  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+html.xapp .dex-panel,
+html.xapp .watch-row,
+html.xapp .wallet-pnl,
+html.xapp .dex-note,
+html.xapp .dex-preview {
+  font-size: 16px;
+}
+
+html.xapp .watch-del,
+html.xapp .wallet-share,
+html.xapp .alert-toggle,
+html.xapp #ind-labels button,
+html.xapp .ind-label-stack button {
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 16px;
+}
+
+html.xapp .settings-live,
+html.xapp #live-status {
+  display: none !important;
+}
+
+#more-body {
+  padding-bottom: 88px;
+}
+
+#more-body .watch-wallet-field {
+  white-space: nowrap;
+}
+
+#more-body button,
+#more-body .more-source {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 40px;
+}
+
+#settings-menu .settings-layout,
+#settings-menu #layout-btns {
+  position: static;
+}
+
+#settings-menu .sheet-close {
+  margin-left: auto;
+}
+
+.xaman-config-note {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+#legal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+#legal-overlay[hidden] {
+  display: none;
+}
+
+.legal-overlay-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+#legal-overlay-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--bg);
+}
+
+@media (max-width: 430px) {
+  #pair-btn {
+    min-width: 6.8rem;
+  }
+
+  #chart-brand {
+    display: none;
+  }
+
+  #ind-labels .ind-label-stack {
+    max-width: calc(100% - 12px);
+  }
+}
+
+@media (max-width: 900px) and (min-width: 501px) {
+  .toolbar-left > .watch-wallet {
+    max-width: 9rem;
+  }
+
+  #candle-eta {
+    display: none;
+  }
 }
 
 html.xapp .workspace-body {
@@ -7614,7 +7765,6 @@ html.xapp[data-xapp-tab="chart"] .wallet-pnl,
 html.xapp[data-xapp-tab="markets"] .chart-column,
 html.xapp[data-xapp-tab="markets"] #dex-panel,
 html.xapp[data-xapp-tab="markets"] .wallet-pnl,
-html.xapp[data-xapp-tab="swap"] #sidebar,
 html.xapp[data-xapp-tab="swap"] .wallet-pnl,
 html.xapp[data-xapp-tab="pnl"] #sidebar,
 html.xapp[data-xapp-tab="pnl"] #dex-panel,
@@ -7623,7 +7773,7 @@ html.xapp[data-xapp-tab="pnl"] .chart-column {
 }
 
 html.xapp[data-xapp-tab="markets"] #sidebar,
-html.xapp[data-xapp-tab="swap"] #dex-panel,
+html.xapp[data-xapp-tab="swap"] #sidebar,
 html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
   display: flex !important;
   position: fixed;
@@ -7631,7 +7781,7 @@ html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
   left: 0;
   right: 0;
   top: 0;
-  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   width: auto !important;
   max-width: 100%;
   overflow: auto;

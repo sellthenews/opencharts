@@ -84,8 +84,7 @@ export async function prepareApiBase(): Promise<void> {
     return;
   }
   try {
-    const res = await fetch(`${same}/auth/me`, {
-      credentials: 'include',
+    const res = await fetch(`${same}/xaman/config`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(2500),
     });

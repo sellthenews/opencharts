@@ -88,6 +88,16 @@ export function buildBatch(account: string, ledger: LedgerId, txs: TxJson[]): Tx
   return tx;
 }
 
+function openLegalOverlay(title: string, href: string): void {
+  const root = document.querySelector<HTMLElement>('#legal-overlay');
+  const frame = document.querySelector<HTMLIFrameElement>('#legal-overlay-frame');
+  const label = document.querySelector('#legal-overlay-title');
+  if (!root || !frame) return;
+  if (label) label.textContent = title;
+  frame.src = href;
+  root.hidden = false;
+}
+
 const TABS = ['chart', 'markets', 'swap', 'pnl'] as const;
 type XappTab = (typeof TABS)[number];
 
@@ -133,6 +143,21 @@ export function initXappChrome(): void {
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
   });
+  document.querySelector('#legal-overlay-close')?.addEventListener('click', () => {
+    const root = document.querySelector<HTMLElement>('#legal-overlay');
+    const frame = document.querySelector<HTMLIFrameElement>('#legal-overlay-frame');
+    if (root) root.hidden = true;
+    if (frame) frame.src = 'about:blank';
+  });
+  for (const [id, title, href] of [
+    ['#settings-privacy', 'Privacy', './privacy.html'],
+    ['#settings-terms', 'Terms', './terms.html'],
+  ] as const) {
+    document.querySelector(id)?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      openLegalOverlay(title, new URL(href, location.href).href);
+    });
+  }
   document.addEventListener(
     'click',
     (ev) => {
@@ -147,6 +172,11 @@ export function initXappChrome(): void {
       }
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
       const sameHost = url.host === location.host;
+      if (sameHost && (url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/terms.html'))) {
+        ev.preventDefault();
+        openLegalOverlay(url.pathname.endsWith('/terms.html') ? 'Terms' : 'Privacy', url.href);
+        return;
+      }
       if (sameHost && link.target !== '_blank') return;
       ev.preventDefault();
       void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(url.href));

@@ -151,7 +151,14 @@ export function initIntro(): void {
   if (!show && !gate.automated && isDeep(gate)) rememberEntered();
 
   for (const id of ['#brand-home', '#settings-home']) {
-    document.querySelector(id)?.addEventListener('click', () => showHome());
+    document.querySelector(id)?.addEventListener('click', () => {
+      if (xappActive()) {
+        document.querySelector<HTMLButtonElement>('[data-xapp-tab="chart"]')?.click();
+        document.querySelector<HTMLElement>('#settings-menu')?.setAttribute('hidden', '');
+        return;
+      }
+      showHome();
+    });
   }
   for (const id of ['#intro-open', '#intro-open-hero', '#intro-final']) {
     document.querySelector(id)?.addEventListener('click', () => enterApp());

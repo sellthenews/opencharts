@@ -50,7 +50,6 @@ import { askConfirm } from './confirm-dialog';
 import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
 import { initBackupUi } from './backup';
-import { initAccounts } from './accounts';
 import { initTemplatesUi } from './templates';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
 import { initToolRail } from './tool-rail';
@@ -84,7 +83,7 @@ import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
 import { initXappChrome, xappActive, xappTheme } from './dex/xapp';
-import { accountScope, scopedStorageKey, setAccountScope } from './dex/account-scope';
+import { accountScope, setAccountScope } from './dex/account-scope';
 import { onXamanChange } from './dex/xaman';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
@@ -632,41 +631,9 @@ function setStatus(text: string, error = false): void {
 }
 
 initBackupUi({ setStatus });
-initAccounts({
-  onStatus: (message, error) => setStatus(message, error),
-  onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
-});
 initChartGate();
 initSideTabs();
 initLandingAsk();
-
-/** Newer data arrived from the account (another device). */
-function applyRemoteChange(keys: string[], first: boolean): void {
-  const hot = (k: string): boolean => k === 'opencharts:watchlists' || k.startsWith('opencharts:drawings:') || k.includes(':drawings:');
-  if (first && keys.some((k) => !hot(k))) {
-    let last = 0;
-    try {
-      last = Number(sessionStorage.getItem('opencharts:sync-reload') || 0);
-      sessionStorage.setItem('opencharts:sync-reload', String(Date.now()));
-    } catch {
-      /* ignore */
-    }
-    if (Date.now() - last > 30_000) {
-      location.reload();
-      return;
-    }
-  }
-  if (keys.includes('opencharts:watchlists')) watchlist?.reloadFromStorage();
-  if (keys.includes(scopedStorageKey(`opencharts:drawings:${sourceId}:${pairId}`))) {
-    drawings.setContext(sourceId, pairId);
-    resetHistory();
-  }
-  if (keys.includes(THEME_KEY)) {
-    const next = loadTheme();
-    if (next !== theme) setTheme(next);
-    else syncThemeButtons();
-  }
-}
 
 function currentSource() {
   const src = getSource(sourceId) ?? sources[0];
@@ -933,7 +900,7 @@ function selectedAlertSpec(): { kind: PriceAlert['kind']; price: number; directi
 
 alertForm?.addEventListener('submit', (ev) => {
   ev.preventDefault();
-  requestAlertPermission();
+  if (!xappActive()) requestAlertPermission();
   const spec = selectedAlertSpec();
   if (!spec) return;
   if (editingAlertId) {
@@ -1015,7 +982,7 @@ document.querySelector('#alert-list-toggle')?.addEventListener('click', () => {
 });
 
 document.querySelector('#alert-notify-btn')?.addEventListener('click', () => {
-  requestAlertPermission();
+  if (!xappActive()) requestAlertPermission();
   setStatus(
     typeof Notification === 'undefined'
       ? t('status.notificationsUnavailable')
@@ -1188,7 +1155,7 @@ const PHONE_MQ = window.matchMedia('(max-width: 900px), (max-height: 500px) and 
 const PORTRAIT_MQ = window.matchMedia('(max-width: 500px)');
 const NARROW_MQ = window.matchMedia('(max-width: 430px)');
 const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
-const NARROW_MORE_SELECTORS = ['#watch-wallet', '.connect-wallet', '#header-account'] as const;
+const NARROW_MORE_SELECTORS = ['.connect-wallet'] as const;
 const moreHomes = new Map<string, Comment>();
 
 function isPhoneLayout(): boolean {
@@ -1208,15 +1175,18 @@ function setMoreOpen(open: boolean): void {
 }
 
 function overflowSelectors(): string[] {
-  if (!isPortraitPhone()) return [];
-  return NARROW_MQ.matches ? [...MORE_ITEM_SELECTORS, ...NARROW_MORE_SELECTORS] : [...MORE_ITEM_SELECTORS];
+  if (!isPhoneLayout()) return [];
+  const items = ['#candle-eta', ...MORE_ITEM_SELECTORS];
+  if (!xappActive()) items.unshift('#watch-wallet');
+  if (isPortraitPhone() || NARROW_MQ.matches) items.push(...NARROW_MORE_SELECTORS);
+  return items;
 }
 
 function parkToolbarOverflow(): void {
   const body = document.querySelector<HTMLElement>('#more-body');
   if (!body) return;
   const parked = new Set(overflowSelectors());
-  for (const sel of [...MORE_ITEM_SELECTORS, ...NARROW_MORE_SELECTORS]) {
+  for (const sel of ['#watch-wallet', ...MORE_ITEM_SELECTORS, ...NARROW_MORE_SELECTORS]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) continue;
     if (!moreHomes.has(sel)) {
@@ -2224,7 +2194,7 @@ initChartMenu(
       );
     },
     addAlert: (price) => {
-      requestAlertPermission();
+      if (!xappActive()) requestAlertPermission();
       const selected = drawings.getSelected();
       const last = lastCandles[lastCandles.length - 1]?.close;
       if (selected?.type === 'hline' || selected?.type === 'orderline') {

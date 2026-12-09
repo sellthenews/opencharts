@@ -37,13 +37,14 @@ for (const width of [360, 390, 430]) {
       await page.goto(xapp ? '/?xapp=1' : '/');
       await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
       await expect(page.locator('#more-btn')).toBeVisible();
-      await expect(page.locator('#more-body #watch-wallet')).toBeAttached();
+      if (xapp) await expect(page.locator('#watch-wallet')).toBeHidden();
+      else await expect(page.locator('#more-body #watch-wallet')).toBeAttached();
       expect(await headerOverlaps(page)).toEqual([]);
       await page.locator('#more-btn').click();
       await expect(page.locator('#more-pop')).toBeVisible();
       const box = await page.locator('#more-pop').boundingBox();
       expect(box && box.height).toBeGreaterThan(300);
-      await expect(page.locator('#more-body #watch-wallet')).toBeVisible();
+      if (!xapp) await expect(page.locator('#more-body #watch-wallet')).toBeVisible();
     });
   }
 }
@@ -55,4 +56,11 @@ test('the desktop header keeps the watch field in the bar', async ({ page }) => 
   await expect(page.locator('#more-btn')).toBeHidden();
   await expect(page.locator('header.toolbar #watch-wallet')).toBeVisible();
   await expect(page.locator('#more-body #watch-wallet')).toHaveCount(0);
+  const gap = await page.evaluate(() => {
+    const panel = document.querySelector('#sidebar-btn')?.getBoundingClientRect();
+    const connect = document.querySelector('#connect-wallet-btn')?.getBoundingClientRect();
+    if (!panel || !connect) return null;
+    return { panelRight: panel.right, connectX: connect.x };
+  });
+  expect(gap && gap.panelRight <= gap.connectX + 2, JSON.stringify(gap)).toBeTruthy();
 });
