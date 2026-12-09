@@ -38,6 +38,7 @@ import { macd, rsi } from './indicators/math';
 import { describeLoadError } from './load-error';
 import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
+import { XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
@@ -138,9 +139,9 @@ let includePrePost = localStorage.getItem(PREPOST_KEY) === 'on';
 let feedError = false;
 let wsStatus: LiveStatus = 'off';
 
-const DEFAULT_SOURCE = 'kraken';
-const DEFAULT_PAIR: PairId = 'XRPUSD';
-const DEFAULT_INTERVAL: IntervalId = '1D';
+const DEFAULT_SOURCE = 'dex';
+const DEFAULT_PAIR: PairId = XRPL_DEFAULT_PAIR.id;
+const DEFAULT_INTERVAL: IntervalId = '1h';
 const SIDEBAR_KEY = 'opencharts:sidebar';
 const CURSOR_MODE_KEY = 'opencharts:cursor-mode';
 const MAGNET_KEY = 'opencharts:magnet';
@@ -231,8 +232,14 @@ function persistLayout(): void {
   saveLayout({ sourceId, pairId, intervalId, theme, paneCount, extras });
 }
 
+function isSavedLedgerPair(source: string, pair: string): boolean {
+  if (source !== 'dex') return false;
+  const ref = lookupDexPair(pair);
+  return ref?.networkId === 'xrpl' || ref?.networkId === 'xahau';
+}
+
 const savedLayout = loadLayout();
-if (savedLayout) {
+if (savedLayout && isSavedLedgerPair(savedLayout.sourceId, savedLayout.pairId)) {
   sourceId = savedLayout.sourceId;
   pairId = savedLayout.pairId;
   intervalId = savedLayout.intervalId;
@@ -1903,7 +1910,8 @@ dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.data
     setDexMode(true, true, true);
   } else if (localStorage.getItem(DEX_MODE_KEY) === 'dex') setDexMode(true);
 }
-live.start();
+// Market data comes from XRPL and Xahau nodes. Leave the Kraken socket unstarted.
+// live.start();
 syncLiveChart();
 
 function setPaneCount(count: 1 | 2 | 4): void {

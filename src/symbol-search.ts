@@ -169,20 +169,10 @@ export function initSymbolSearch(opts: {
 
   function fillSourceOptions(): void {
     const dex = DEX_NETWORKS.map((n) => `<option value="dex:${n.id}">${escapeHtml(n.name)}</option>`).join('');
-    const exchanges =
-      `<option value="kraken">Kraken</option><option value="binance">Binance</option>` +
-      `<option value="coinbase">Coinbase</option><option value="bitstamp">Bitstamp</option>` +
-      `<option value="calc">Swapwick</option>`;
-    const stockSources =
-      `<option value="sp500">S&amp;P 500</option><option value="stoxx">STOXX 50</option>` +
-      `<option value="gpw">GPW</option><option value="yahoo">Yahoo Finance</option>`;
     let html = `<option value="all">${escapeHtml(t('sym.allSources'))}</option>`;
-    if (tab === 'crypto') html += exchanges;
-    else if (tab === 'stocks') html += stockSources;
-    else if (tab === 'xrpl') html = `<option value="dex:xrpl">XRPL</option>`;
+    if (tab === 'xrpl') html = `<option value="dex:xrpl">XRPL</option>`;
     else if (tab === 'xahau') html = `<option value="dex:xahau">Xahau</option>`;
-    else if (tab === 'dex') html += `<optgroup label="DEX">${dex}</optgroup>`;
-    else html += exchanges + stockSources + `<optgroup label="DEX">${dex}</optgroup>`;
+    else html += `<optgroup label="DEX">${dex}</optgroup>`;
     opts.source.innerHTML = html;
     if (![...opts.source.options].some((o) => o.value === src)) src = opts.source.options[0]?.value ?? 'all';
     opts.source.value = src;

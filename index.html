@@ -39,7 +39,7 @@
             }
           } catch (eTheme) {}
           var auto = navigator.webdriver === true;
-          if (home || (!deep && !entered && !standalone && !auto)) document.documentElement.classList.add('show-intro');
+          void home; void deep; void entered; void standalone; void auto;
         } catch (e3) {}
       })();
     </script>

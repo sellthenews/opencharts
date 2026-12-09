@@ -9,18 +9,12 @@ import { introShouldShow, type IntroGate } from '../src/intro.ts';
 
 const closed: IntroGate = { search: '', hash: '', entered: false, standalone: false, automated: false };
 
-test('intro gate: first visit shows, returning users and deep links open the chart', () => {
-  assert.equal(introShouldShow(closed), true);
+test('the chart opens immediately and the landing page stays closed', () => {
+  assert.equal(introShouldShow(closed), false);
   assert.equal(introShouldShow({ ...closed, entered: true }), false);
-  assert.equal(introShouldShow({ ...closed, automated: true }), false);
-  assert.equal(introShouldShow({ ...closed, standalone: true }), false);
-  assert.equal(introShouldShow({ ...closed, search: '?dex=xrpl' }), false);
-  assert.equal(introShouldShow({ ...closed, search: '?app=1' }), false);
-  assert.equal(introShouldShow({ ...closed, hash: '#app' }), false);
-  assert.equal(introShouldShow({ ...closed, hash: '#account=ok' }), false);
-  assert.equal(introShouldShow({ ...closed, entered: true, hash: '#home' }), true);
-  assert.equal(introShouldShow({ ...closed, automated: true, search: '?home=1' }), true);
-  assert.equal(introShouldShow({ ...closed, hash: '#intro' }), true);
+  assert.equal(introShouldShow({ ...closed, hash: '#home' }), false);
+  assert.equal(introShouldShow({ ...closed, hash: '#intro' }), false);
+  assert.equal(introShouldShow({ ...closed, search: '?home=1' }), false);
 });
 
 test('every language has the intro copy, and Polish is not a copy of English', () => {

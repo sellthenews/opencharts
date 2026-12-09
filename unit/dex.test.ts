@@ -9,13 +9,13 @@ import { aggregateTrades, bookQualityToPrice, estimateLedgerIndex, mergeSamples,
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
 
-test('getDexNetwork lists XRPL AMM, Xahau books, and GeckoTerminal chains', () => {
+test('getDexNetwork lists XRPL AMM and Xahau books only', () => {
   assert.equal(getDexNetwork('xrpl')?.kind, 'amm');
   assert.equal(getDexNetwork('xahau')?.kind, 'book');
   assert.equal(getDexNetwork('xahau')?.native, 'XAH');
-  assert.equal(getDexNetwork('eth')?.kind, 'geckoterminal');
-  assert.equal(getDexNetwork('sui-network')?.name, 'Sui');
-  assert.equal(getDexNetwork('ton')?.name, 'TON');
+  assert.equal(getDexNetwork('eth'), undefined);
+  assert.equal(getDexNetwork('sui-network'), undefined);
+  assert.equal(getDexNetwork('ton'), undefined);
   assert.equal(getDexNetwork('sui'), undefined);
   assert.equal(getDexNetwork('nope'), undefined);
 });
