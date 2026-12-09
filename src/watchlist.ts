@@ -10,6 +10,7 @@ import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { formatPairLabel } from './sources';
 import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
 
 /** Liquid XRPL markets. Issuers checked against the account Domain or the publisher's xrp-ledger.toml. */
@@ -85,8 +86,8 @@ function isPairId(value: string): value is PairId {
 function normalizeItems(raw: unknown): WatchItem[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((i) => i && typeof i.sourceId === 'string' && isPairId(String(i.pairId)))
-    .map((i) => ({ sourceId: (i as WatchItem).sourceId, pairId: (i as WatchItem).pairId as PairId }));
+    .filter((i) => i && typeof i.sourceId === 'string' && isPairId(String(i.pairId)) && isKeptMarket(String(i.sourceId), String(i.pairId)))
+    .map((i) => ({ sourceId: 'dex' as const, pairId: (i as WatchItem).pairId as PairId }));
 }
 
 function normalizeSection(raw: unknown): WatchSection | null {
@@ -118,6 +119,8 @@ export function loadWatchState(): WatchState {
     const lists = parsed.lists.map(normalizeList).filter((l): l is WatchList => l !== null);
     if (!lists.length) return defaultWatchState();
     const activeId = lists.some((l) => l.id === parsed.activeId) ? (parsed.activeId as string) : lists[0]!.id;
+    const any = lists.some((l) => l.items.length > 0 || l.sections.some((s) => s.items.length > 0));
+    if (!any) return defaultWatchState();
     return { lists, activeId };
   } catch {
     return defaultWatchState();

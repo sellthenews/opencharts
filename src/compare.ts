@@ -11,6 +11,7 @@ import { formatPairLabel, getSource } from './sources';
 import { searchSymbols } from './sources/catalog';
 import type { SymbolInfo } from './sources/catalog';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
+import { isKeptMarket } from './state-version';
 
 export const COMPARE_KEY = 'opencharts:compare';
 export const COMPARE_COLORS = ['#42a5f5', '#ab47bc', '#ff7043', '#26c6da', '#9ccc65', '#ec407a', '#ffa726', '#26a69a'];
@@ -36,7 +37,7 @@ export function loadCompare(): CompareItem[] {
       const pairId = String((row as CompareItem).pairId ?? '');
       if (!/^[a-z0-9_-]{1,32}$/i.test(sourceId)) continue;
       if (!pairId || pairId.length > 48 || /[<>"'&]/.test(pairId)) continue;
-      if (!getSource(sourceId)) continue;
+      if (!getSource(sourceId) || !isKeptMarket(sourceId, pairId)) continue;
       out.push({
         sourceId,
         pairId,

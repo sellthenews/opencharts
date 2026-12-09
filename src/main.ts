@@ -56,6 +56,7 @@ import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
 import { initToolRail } from './tool-rail';
 import { paintPhoneWheel } from './phone-wheel';
 import { loadLayout, saveLayout } from './layout';
+import { isKeptMarket } from './state-version';
 import { MiniChart } from './minichart';
 import type { MiniState } from './minichart';
 import { alertLabel, checkAlert, createAlert, loadAlerts, notifyAlert, requestAlertPermission, saveAlerts, trendPriceAt } from './alerts';
@@ -245,9 +246,7 @@ function persistLayout(): void {
 }
 
 function isSavedLedgerPair(source: string, pair: string): boolean {
-  if (source !== 'dex') return false;
-  const ref = lookupDexPair(pair);
-  return ref?.networkId === 'xrpl' || ref?.networkId === 'xahau';
+  return isKeptMarket(source, pair);
 }
 
 const savedLayout = loadLayout();
@@ -261,7 +260,11 @@ if (savedLayout && isSavedLedgerPair(savedLayout.sourceId, savedLayout.pairId)) 
   if (!isThemeName(explicit)) theme = savedLayout.theme;
   if (savedLayout.paneCount === 2 || savedLayout.paneCount === 4) paneCount = savedLayout.paneCount;
   if (savedLayout.extras?.length) {
-    extras = defaultExtras.map((e, i) => ({ ...e, ...(savedLayout.extras?.[i] ?? {}) }));
+    extras = defaultExtras.map((e, i) => {
+      const extra = savedLayout.extras?.[i];
+      if (extra && isKeptMarket(extra.sourceId, extra.pairId)) return { ...e, ...extra };
+      return { ...e };
+    });
   }
 }
 let loadSeq = 0;
@@ -1181,7 +1184,9 @@ function resizeCharts(): void {
 
 const PHONE_MQ = window.matchMedia('(max-width: 900px), (max-height: 500px) and (orientation: landscape)');
 const PORTRAIT_MQ = window.matchMedia('(max-width: 500px)');
+const NARROW_MQ = window.matchMedia('(max-width: 430px)');
 const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
+const NARROW_MORE_SELECTORS = ['#watch-wallet', '.connect-wallet', '#header-account'] as const;
 const moreHomes = new Map<string, Comment>();
 
 function isPhoneLayout(): boolean {
@@ -1200,10 +1205,16 @@ function setMoreOpen(open: boolean): void {
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-function parkToolbarOverflow(inMore: boolean): void {
+function overflowSelectors(): string[] {
+  if (!isPortraitPhone()) return [];
+  return NARROW_MQ.matches ? [...MORE_ITEM_SELECTORS, ...NARROW_MORE_SELECTORS] : [...MORE_ITEM_SELECTORS];
+}
+
+function parkToolbarOverflow(): void {
   const body = document.querySelector<HTMLElement>('#more-body');
   if (!body) return;
-  for (const sel of MORE_ITEM_SELECTORS) {
+  const parked = new Set(overflowSelectors());
+  for (const sel of [...MORE_ITEM_SELECTORS, ...NARROW_MORE_SELECTORS]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) continue;
     if (!moreHomes.has(sel)) {
@@ -1212,10 +1223,10 @@ function parkToolbarOverflow(inMore: boolean): void {
       moreHomes.set(sel, mark);
     }
     const home = moreHomes.get(sel)!;
-    if (inMore) body.append(el);
+    if (parked.has(sel)) body.append(el);
     else home.parentNode?.insertBefore(el, home.nextSibling);
   }
-  if (!inMore) setMoreOpen(false);
+  if (!parked.size) setMoreOpen(false);
 }
 
 function sidebarIsOn(): boolean {
@@ -1225,7 +1236,7 @@ function sidebarIsOn(): boolean {
 
 function syncPhoneLayout(): void {
   document.documentElement.dataset.layout = isPhoneLayout() ? 'phone' : 'desktop';
-  parkToolbarOverflow(isPortraitPhone());
+  parkToolbarOverflow();
   if (!isPhoneLayout()) {
     appEl.classList.remove('phone-panel');
     appEl.dataset.sidebar = localStorage.getItem(SIDEBAR_KEY) !== 'off' ? 'on' : 'off';
@@ -2020,6 +2031,7 @@ document.addEventListener('keydown', (ev) => {
 });
 PHONE_MQ.addEventListener('change', () => syncPhoneLayout());
 PORTRAIT_MQ.addEventListener('change', () => syncPhoneLayout());
+NARROW_MQ.addEventListener('change', () => syncPhoneLayout());
 window.addEventListener('resize', () => resizeCharts());
 window.addEventListener('opencharts-resize', () => resizeCharts());
 

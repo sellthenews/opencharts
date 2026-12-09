@@ -90,7 +90,6 @@ html[data-theme="glass"] {
   --brand-gradient: linear-gradient(135deg, #2ee6d6 0%, #3b82f6 100%);
 }
 
-html[data-theme="glass"] .toolbar,
 html[data-theme="glass"] #sidebar,
 html[data-theme="glass"] .dex-panel,
 html[data-theme="glass"] .wallet-pnl,
@@ -100,6 +99,26 @@ html[data-theme="glass"] #sym-modal .sym-modal-box {
   backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 12px;
+}
+
+/* Blur sits behind the header so the settings sheet is not trapped in a filter containing block. */
+html[data-theme="glass"] .toolbar {
+  background: transparent;
+}
+html[data-theme="glass"] .toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+}
+html[data-theme="glass"] .toolbar > * {
+  position: relative;
+  z-index: 1;
 }
 
 html[data-theme="glass"] button,
@@ -116,7 +135,7 @@ html[data-theme="glass"] #chart-wrap {
 }
 
 @supports not (backdrop-filter: blur(1px)) {
-  html[data-theme="glass"] .toolbar,
+  html[data-theme="glass"] .toolbar::before,
   html[data-theme="glass"] #sidebar,
   html[data-theme="glass"] .dex-panel,
   html[data-theme="glass"] .wallet-pnl {
@@ -949,9 +968,17 @@ button.interval.is-active:hover,
   background: var(--row-active);
 }
 
-.watch-sym { grid-area: sym; font-weight: 600; color: var(--heading); }
-.watch-ex { grid-area: ex; color: var(--muted); font-size: 11px; }
-.watch-last { grid-area: last; text-align: right; font-variant-numeric: tabular-nums; }
+.watch-sym {
+  grid-area: sym;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--heading);
+}
+.watch-ex { grid-area: ex; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.watch-last { grid-area: last; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .watch-chg {
   grid-area: chg;
   text-align: right;
@@ -1705,7 +1732,11 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 
 #pair-btn {
   font-weight: 700;
-  min-width: 7.5em;
+  min-width: 0;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
   letter-spacing: 0.01em;
   border-radius: 8px;
@@ -2870,14 +2901,17 @@ html[dir="rtl"] #cursor-dot {
   align-items: center;
   gap: 4px;
   flex-wrap: nowrap;
-  flex: 0 0 auto;
-  min-width: max-content;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .interval-favs {
   display: flex;
   gap: 4px;
   flex-wrap: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .interval-picker {
@@ -3328,7 +3362,7 @@ label,
     z-index: 24;
     left: 0;
     right: 0;
-    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
     justify-content: center;
     align-items: center;
     padding: 4px 10px 2px;
@@ -3671,13 +3705,13 @@ label,
   #settings-menu:not([hidden]) {
     position: fixed;
     inset: 0;
-    top: 0;
-    right: 0;
-    width: auto;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
     min-width: 0;
     margin: 0;
     border-radius: 0;
-    z-index: 45;
+    z-index: 80;
     padding: env(safe-area-inset-top, 0px) 8px 12px;
     overflow: auto;
   }
@@ -3831,13 +3865,19 @@ label,
   }
 
   #pair-btn {
-    width: 100%;
+    width: auto;
     flex: 1 1 auto;
-    min-width: 68px;
-    max-width: none;
+    min-width: 0;
+    max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .toolbar-left > .field-pair {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .interval-menu-btn {
@@ -3892,12 +3932,15 @@ label,
     inset: 0;
     display: flex;
     flex-direction: column;
-    width: auto;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
     margin: 0;
     border-radius: 0;
-    z-index: 46;
+    z-index: 80;
     background: var(--bar);
     padding: env(safe-area-inset-top, 0px) 0 12px;
+    overflow: auto;
   }
 
   #more-pop .sheet-head {
@@ -3931,6 +3974,20 @@ label,
 
   #more-body #layout-btns {
     display: flex !important;
+  }
+
+  #more-body .watch-wallet {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+    gap: 6px;
+  }
+
+  #more-body .watch-wallet input {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
   }
 
   #more-body .field {
@@ -4806,6 +4863,13 @@ html[data-mode="dex"] .sym-source {
   line-height: 1.35;
 }
 
+.dex-lvl span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dex-lvl span:first-child {
   text-align: left;
 }
@@ -5084,6 +5148,12 @@ html.xapp .xapp-fee.is-up {
   min-width: 0;
 }
 
+.toolbar-right {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 4;
+}
+
 @media (min-width: 901px) and (max-width: 1600px) {
   .brand-name,
   .terminal-badge,
@@ -5104,6 +5174,13 @@ html.xapp .xapp-fee.is-up {
 @media (min-width: 501px) {
   .toolbar-left > * {
     flex-shrink: 0;
+  }
+
+  .toolbar-left > .field-pair,
+  .toolbar-left > .watch-wallet,
+  .toolbar-left > #intervals {
+    flex-shrink: 1;
+    min-width: 0;
   }
 
   .toolbar-left > .watch-wallet {
@@ -5147,6 +5224,19 @@ html.xapp .xapp-fee.is-up {
   white-space: nowrap;
 }
 
+@media (min-width: 901px) {
+  .toolbar-left > #intervals {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    min-width: max-content;
+  }
+
+  .interval-favs {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
 .candle-eta:empty {
   display: none;
 }
@@ -5155,6 +5245,9 @@ html.xapp .xapp-fee.is-up {
   flex: 0 0 auto;
   margin-left: auto;
   gap: 6px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 4;
 }
 
 .toolbar .icon-btn,
@@ -6689,7 +6782,7 @@ html[dir="rtl"] #intro-lang-menu {
   }
 
   html:not(.xapp) .workspace-body {
-    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -6711,13 +6804,17 @@ html[dir="rtl"] #intro-lang-menu {
     display: none !important;
   }
 
+  html:not(.xapp) .wallet-pnl {
+    bottom: calc(64px + 44px + 28px + env(safe-area-inset-bottom, 0px));
+  }
+
   .site-foot {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(64px + 44px + env(safe-area-inset-bottom, 0px));
     z-index: 27;
   }
 
   .workspace-body {
-    padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(64px + 44px + 32px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .phone-dock {
@@ -7119,6 +7216,7 @@ textarea,
   align-items: center;
   gap: 4px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .watch-wallet-field {
@@ -7223,6 +7321,7 @@ textarea,
 .wallet-kpi strong {
   display: block;
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .wallet-kpi.is-up,
@@ -7315,10 +7414,14 @@ textarea,
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(54px + env(safe-area-inset-bottom, 0px));
-    z-index: 25;
+    bottom: calc(48px + 28px + env(safe-area-inset-bottom, 0px));
+    z-index: 26;
     max-height: 46vh;
     overflow-x: hidden;
+  }
+
+  html.xapp .wallet-pnl {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 
   .wallet-pnl.is-collapsed {
@@ -7406,6 +7509,7 @@ html.xapp #app {
 
 html.xapp #intro,
 html.xapp #sign-gate,
+html.xapp #phone-dock,
 html.xapp .site-foot,
 html.xapp .connect-wallet,
 html.xapp #xaman-btn,
