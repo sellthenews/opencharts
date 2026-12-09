@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isThemeName, themeColorMeta } from '../src/theme.ts';
 
-test('isThemeName accepts dark, dim, swapwick and light only', () => {
+test('isThemeName accepts the theme list', () => {
+  assert.equal(isThemeName('glass'), true);
+  assert.equal(isThemeName('terminal'), true);
   assert.equal(isThemeName('dark'), true);
   assert.equal(isThemeName('dim'), true);
   assert.equal(isThemeName('swapwick'), true);

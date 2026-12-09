@@ -5,7 +5,7 @@ Swapwick is a full-screen analytical terminal and DEX for XRPL, Xahau, and verif
 - All market data comes from XRPL and Xahau public nodes. Do not add Binance, Kraken, Coinbase, Bitstamp, Yahoo, GeckoTerminal, CoinGecko, or other off-ledger price APIs.
 - There is no landing page. The chart loads immediately. The default pair is XRP/RLUSD on XRPL.
 - Layout is three columns: drawing tools on the left, the chart with indicators and a collapsible Portfolio & On-Chain PnL panel in the center, and a 320–360px markets column on the right (Quick Swap and the order book).
-- Dark terminal tokens: --bg #0e1116, --panel #131722, --border #2a2e39, --up #26a69a, --accent #5b9cf6, --down #ef5350, --font-mono JetBrains Mono then system mono.
+- Glass is the default theme (`data-theme="glass"`): navy background, frosted panels, chart area solid. Terminal (`data-theme="terminal"`) uses --bg #0e1116, --panel #131722, --border #2a2e39, --up #26a69a, --accent #5b9cf6, --down #ef5350. Both use JetBrains Mono. Do not duplicate component CSS per theme; override the variables.
 - An RWA token is whitelisted only by an exact (currencyCode + issuer) pair.
 - Fees live in src/config/fees.ts and must be shown before signing.
 - A read-only Watch Wallet works without keys.

@@ -44,6 +44,86 @@
   --on-accent: #ffffff;
 }
 
+html[data-theme="terminal"] {
+  --bg: #0e1116;
+  --panel: #131722;
+  --bar: #131722;
+  --border: #2a2e39;
+  --text: #d7dae0;
+  --muted: #8b909b;
+  --accent: #5b9cf6;
+  --accent-hover: #4a8ae0;
+  --danger: #ef5350;
+  --btn: #2a2e39;
+  --btn-hover: #363a45;
+  --heading: #fff;
+  --row-active: #1a2a3d;
+  --chart-bg: #0e1116;
+  --chart-text: #b2b5be;
+  --chart-grid: rgba(255, 255, 255, 0.04);
+  --chart-border: #2a2e39;
+  --up: #26a69a;
+  --down: #ef5350;
+  --brand-gradient: none;
+}
+
+html[data-theme="glass"] {
+  --bg: #0b1426;
+  --panel: rgba(255, 255, 255, 0.05);
+  --bar: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #e7eefc;
+  --muted: #9aabc8;
+  --accent: #5b9cf6;
+  --accent-hover: #7eb0f8;
+  --danger: #ef5350;
+  --btn: rgba(255, 255, 255, 0.06);
+  --btn-hover: rgba(255, 255, 255, 0.12);
+  --heading: #fff;
+  --row-active: rgba(91, 156, 246, 0.18);
+  --chart-bg: #0b1426;
+  --chart-text: #d5deef;
+  --chart-grid: rgba(255, 255, 255, 0.05);
+  --chart-border: rgba(255, 255, 255, 0.1);
+  --up: #26d0b4;
+  --down: #ef5350;
+  --brand-gradient: linear-gradient(135deg, #2ee6d6 0%, #3b82f6 100%);
+}
+
+html[data-theme="glass"] .toolbar,
+html[data-theme="glass"] #sidebar,
+html[data-theme="glass"] .dex-panel,
+html[data-theme="glass"] .wallet-pnl,
+html[data-theme="glass"] #settings-menu,
+html[data-theme="glass"] #sym-modal .sym-modal-box {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+}
+
+html[data-theme="glass"] button,
+html[data-theme="glass"] input,
+html[data-theme="glass"] select {
+  border-radius: 8px;
+}
+
+html[data-theme="glass"] #chart,
+html[data-theme="glass"] #chart-wrap {
+  background: var(--chart-bg);
+  border-radius: 0;
+  backdrop-filter: none;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  html[data-theme="glass"] .toolbar,
+  html[data-theme="glass"] #sidebar,
+  html[data-theme="glass"] .dex-panel,
+  html[data-theme="glass"] .wallet-pnl {
+    background: #121c33;
+  }
+}
+
 html[data-theme="light"] {
   --bg: #eef0f3;
   --panel: #ffffff;
@@ -2379,7 +2459,7 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 30;
+  z-index: 80;
   min-width: 220px;
   padding: 4px;
   display: flex;
@@ -2641,6 +2721,7 @@ html[data-theme="light"] .ind-fav.is-on {
 
 .toolbar {
   position: relative;
+  z-index: 40;
 }
 
 #compare-search {
@@ -4973,7 +5054,8 @@ html.xapp .xapp-fee.is-up {
 
 @media (min-width: 901px) and (max-width: 1600px) {
   .brand-name,
-  .terminal-badge {
+  .terminal-badge,
+  #theme-quick {
     display: none;
   }
 

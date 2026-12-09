@@ -58,6 +58,8 @@ export const MESSAGES: Record<string, Record<string, string>> = {
     'mobile.close': 'Close',
     'toolbar.theme': 'Theme',
     'toolbar.lightTheme': 'Light theme',
+    'toolbar.glassTheme': 'Glass',
+    'toolbar.terminalTheme': 'Terminal',
     'toolbar.darkTheme': 'Dark theme',
     'toolbar.dimTheme': 'Dim',
     'toolbar.swapwickTheme': 'Swapwick',
