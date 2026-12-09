@@ -14,7 +14,7 @@ test('stage 2 indicators persist, alerts, and screenshots', async ({ page }) => 
   });
 
   await expect(page.locator('.ind-label[data-kind="vwap"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="macd"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="autoFib"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="cvd"]')).toBeVisible();

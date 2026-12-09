@@ -13,10 +13,7 @@ async function ready(page: Page): Promise<void> {
 test('saved template loads onto another chart', async ({ page }) => {
   await ready(page);
 
-  await page.locator('#ind-btn').click();
-  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
-  await page.keyboard.press('Escape');
-  const rsi = page.locator('.ind-label[data-kind="rsi"]');
+  const rsi = page.locator('.ind-label[data-kind="rsi"]').first();
   await expect(rsi).toBeVisible();
   await rsi.locator('[data-ind-act="settings"]').click();
   await page.locator('.ind-popover input[data-ind-field="period"]').fill('21');
@@ -45,11 +42,11 @@ test('saved template loads onto another chart', async ({ page }) => {
 
   await page.evaluate(() => window.__opencharts.applySelection('dex', 'book:xahau:XAH:EVR.rEvernodee8dJLaFsujS6q1EiXvZYmHXr8'));
   await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/);
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(0);
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   await openSettings();
   await page.locator('[data-template-load]').click();
-  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text')).toHaveText('RSI 21 SMA 14');
+  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text').first()).toHaveText('RSI 21 SMA 14');
 });
 
 // TODO: the second tick reports a full rebuild instead of a patch. Indicator math is unchanged.

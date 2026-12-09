@@ -30,14 +30,14 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
   await page.locator('#ind-search').fill('RSI');
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   await clickEmptyPlot(page);
   await expect.poll(async () => page.evaluate(() => window.__opencharts.isIndicatorsHidden())).toBe(false);
   await expect(page.locator('#ind-hidden-cue')).toBeHidden();
   await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   await page.locator('#ind-visibility-btn').click();
   await expect(page.locator('#app')).toHaveAttribute('data-indicators', 'off');
@@ -59,7 +59,7 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
   await expect(page.locator('#ind-hidden-cue')).toBeHidden();
   await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   const box = await page.locator('#chart-wrap').boundingBox();
   const b = box!;
@@ -127,7 +127,7 @@ test('volume settings can turn the moving average off; RSI divergences default t
   await page.locator('#ind-search').fill('RSI');
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
-  const rsi = page.locator('.ind-label[data-kind="rsi"]');
+  const rsi = page.locator('.ind-label[data-kind="rsi"]').first();
   await expect(rsi).toBeVisible();
   await rsi.locator('[data-ind-act="settings"]').click();
   const div = page.locator('.ind-popover input[data-ind-field="divergences"]');

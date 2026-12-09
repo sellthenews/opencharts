@@ -17,7 +17,8 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
   await page.keyboard.press('Escape');
   await expect(page.locator('#ind-modal')).toBeHidden();
 
-  const rsi = page.locator('.ind-label[data-kind="rsi"]');
+  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
+  const rsi = page.locator('.ind-label[data-kind="rsi"]').last();
   await expect(rsi).toBeVisible();
   await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 14 SMA 14');
   await expect(page.locator('#app')).toHaveAttribute('data-rsi', 'on');
@@ -37,12 +38,14 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
 
   await page.keyboard.press('Escape');
   await expect(page.locator('.ind-popover')).toHaveCount(0);
-  await rsi.locator('[data-ind-act="toggle"]').click();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveAttribute('data-visible', 'off');
-  await expect(page.locator('#app')).toHaveAttribute('data-rsi', 'off');
+  const edited = page.locator('.ind-label[data-kind="rsi"]').filter({ hasText: 'RSI 21 SMA 14' });
+  await edited.locator('[data-ind-act="toggle"]').click();
+  await expect(edited).toHaveAttribute('data-visible', 'off');
+  await expect(page.locator('.ind-label[data-kind="rsi"]').filter({ hasText: 'RSI 14 SMA 14' })).toHaveAttribute('data-visible', 'on');
 
-  await page.locator('.ind-label[data-kind="rsi"] [data-ind-act="remove"]').click();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(0);
+  await edited.locator('[data-ind-act="remove"]').click();
+  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(1);
+  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
 });
 
 test('indicator math matches reference fixtures', () => {
@@ -74,10 +77,10 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   await expect(page.locator('#ind-modal')).toBeHidden();
   await expect(page.locator('.ind-label[data-kind="sma"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="bb"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="macd"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
 
-  const rsi = page.locator('.ind-label[data-kind="rsi"]');
+  const rsi = page.locator('.ind-label[data-kind="rsi"]').last();
   await rsi.locator('[data-ind-act="settings"]').click();
   await page.locator('.ind-popover input[data-ind-field="period"]').fill('21');
   await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21 SMA 14');
@@ -91,9 +94,9 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
 
   await page.reload();
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text')).toHaveText('RSI 21 SMA 14');
+  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text').last()).toHaveText('RSI 21 SMA 14');
   await expect(page.locator('.ind-label[data-kind="sma"]')).toBeVisible();
-  await expect(page.locator('.ind-label[data-kind="macd"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
 
   await page.locator('#ind-btn').click();
   await expect(page.locator('#ind-modal')).toBeVisible();
