@@ -4503,6 +4503,38 @@ html[data-mode="dex"] #sidebar {
   width: 348px;
 }
 
+/* Wide screens keep markets above the DEX, matching the terminal layout. Phones still give the sheet to the swap. */
+@media (min-width: 901px) {
+  html[data-mode="dex"] .side-tabs,
+  html[data-mode="dex"] .side-panels {
+    display: flex;
+  }
+
+  html[data-mode="dex"] #watchlist {
+    display: block;
+  }
+
+  html[data-mode="dex"] .side-panels {
+    flex-direction: column;
+    flex: 1 1 42%;
+    min-height: 0;
+    overflow: auto;
+    order: 2;
+  }
+
+  html[data-mode="dex"] .side-tabs {
+    order: 1;
+    flex: 0 0 auto;
+  }
+
+  html[data-mode="dex"] #dex-panel {
+    order: 3;
+    flex: 1 1 50%;
+    min-height: 180px;
+    border-top: 1px solid var(--border);
+  }
+}
+
 html[data-mode="dex"] .sym-tabs [data-sym-cat="all"],
 html[data-mode="dex"] .sym-tabs [data-sym-cat="crypto"],
 html[data-mode="dex"] .sym-tabs [data-sym-cat="stocks"],

@@ -5,7 +5,7 @@ On resume, continue from the first item that is not `done`. Do not redo `done` i
 
 Status values: `done` (merged to main), `in-progress` (code on the working branch, not merged), `todo`.
 
-Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest main is still the xApp commit (`6f93f25`, PR #30).
+Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics site token is supplied.
 
 ## Queue
 
@@ -30,7 +30,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 17 | Spec-gap 8 Markets tabs | done | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau. AMM, RWA, and XAHAU badges. A row opens that chart. RWA lists only RLUSD and says More verified RWA coming. |
 | 18 | Spec-gap 9 RSI, MACD, four scales | done | A new chart opens with volume, RSI, and MACD panes. Log, percent, indexed-to-100, and invert stay as they were. |
 | 19 | Spec-gap 10 Mobile bottom nav | done | Phones outside the xApp get Chart, Markets, Swap, and PnL on a bottom bar. The page does not scroll sideways at 390px. |
-| 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
+| 20 | Redesign layout (`design-target.jpg`) | done | Desktop is the header, the left drawing rail, the center chart with PnL under it, and a right column that keeps markets above the DEX (including Quick Swap). Phones still give the sheet to the swap. |
 | 21 | RWA tab | done | The Tokenized Stocks tab lists only verified RLUSD and says more verified RWA are coming. |
 | 22 | AMM deposit and withdraw | done | The AMM tab already deposits and withdraws through Xaman. A deposit now adds a 10 bps Swapwick fee in the same Batch, using `AMM_DEPOSIT_FEE_BPS`. Withdraw stays free. |
 | 23 | Referral share | done | `?ref=r...` is stored after a checksum check. A market Batch pays 25% of the Swapwick fee to that address and the rest to the fee wallet. The sender is never the referrer. `REFERRAL_SHARE` is 0.25. |

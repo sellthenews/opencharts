@@ -72,7 +72,7 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   await page.locator('#dex-btn').click();
   await expect(page.locator('#dex-btn')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#dex-panel')).toBeVisible();
-  await expect(page.locator('#watchlist')).toBeHidden();
+  await expect(page.locator('#watchlist')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/);
 
