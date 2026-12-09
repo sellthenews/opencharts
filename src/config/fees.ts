@@ -19,9 +19,9 @@ export const LIMIT_ORDER_FEE_BPS = 0;
 
 /**
  * While true, calcSwapFees still reports the schedule but chargedXrp is 0.
- * Real collection is Stage 4. Nothing here builds a fee payment.
+ * The owner turned this off: market swaps pay the schedule from launch.
  */
-export const PROMO_FREE_MODE = true;
+export const PROMO_FREE_MODE = false;
 
 /** Reference XRPL base transaction fee shown before signing. Xaman may adjust it. */
 export const NETWORK_FEE_DROPS = 12;

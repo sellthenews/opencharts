@@ -11,25 +11,25 @@ test('the fee wallet is the support XRP address', () => {
   assert.equal(FEE_WALLET_ADDRESS, 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ');
 });
 
-test('market swaps use 20 bps, whales step down, and the promo charges nothing', () => {
-  assert.equal(PROMO_FREE_MODE, true);
+test('market swaps charge 20 bps, and whales step down to 15 and 10', () => {
+  assert.equal(PROMO_FREE_MODE, false);
   const retail = calcSwapFees(100, 1, 'market');
   assert.equal(retail.notionalXrp, 100);
   assert.equal(retail.bps, MARKET_SWAP_FEE_BPS);
   assert.equal(retail.swapwickXrp, 0.2);
-  assert.equal(retail.chargedXrp, 0);
-  assert.equal(retail.promo, true);
+  assert.equal(retail.chargedXrp, 0.2);
+  assert.equal(retail.promo, false);
 
   const mid = calcSwapFees(10_000, 1, 'market');
   assert.equal(mid.bps, 15);
   assert.equal(mid.swapwickXrp, 15);
-  assert.equal(mid.chargedXrp, 0);
+  assert.equal(mid.chargedXrp, 15);
 
   const whale = calcSwapFees(50_000, 2, 'market');
   assert.equal(whale.notionalXrp, 100_000);
   assert.equal(whale.bps, 10);
   assert.equal(whale.swapwickXrp, 100);
-  assert.equal(whale.chargedXrp, 0);
+  assert.equal(whale.chargedXrp, 100);
 });
 
 test('limit orders are free on the schedule', () => {

@@ -81,6 +81,7 @@ import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
+import { initWalletMenu } from './dex/wallets';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -2761,6 +2762,7 @@ function initChartChrome(): void {
 }
 
 initChartChrome();
+initWalletMenu();
 initWatchWallet({
   getSeries: () => series,
   getCandles: () => lastCandles,

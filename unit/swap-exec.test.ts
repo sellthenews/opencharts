@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Swapwick contributors
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { FEE_WALLET_ADDRESS } from '../src/config/fees.ts';
+import { OFFER_FLAGS } from '../src/dex/tx.ts';
+import {
+  DEFAULT_SLIPPAGE,
+  buildFeePayment,
+  executionPrice,
+  feeInstruction,
+  shouldChargeFee,
+  swapOffer,
+  swapPreviewLines,
+} from '../src/dex/swap-exec.ts';
+
+const ACC = 'rJJKbp9fXL9AR4kZwVzHLNkUCvY7D1kjCa';
+const RLUSD = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
+const SOLO = { currency: 'SOLO', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz' };
+
+test('market offers are immediate-or-cancel at the slippage price; limits are plain', () => {
+  assert.equal(DEFAULT_SLIPPAGE, 0.005);
+  assert.equal(executionPrice('buy', 2, 0.005, 'market'), 2.01);
+  assert.equal(executionPrice('sell', 2, 0.005, 'market'), 1.99);
+  assert.equal(executionPrice('buy', 2, 0.5, 'limit'), 2);
+
+  const market = swapOffer({
+    ledger: 'xrpl',
+    account: ACC,
+    side: 'buy',
+    base: { currency: 'XRP' },
+    quote: RLUSD,
+    size: 10,
+    price: executionPrice('buy', 0.5, DEFAULT_SLIPPAGE, 'market'),
+    type: 'market',
+  });
+  assert.equal(market.TransactionType, 'OfferCreate');
+  assert.equal(market.Flags, OFFER_FLAGS.immediateOrCancel);
+  assert.equal(market.TakerPays, '10000000');
+  assert.equal((market.TakerGets as { value: string }).value, '5.025');
+
+  const limit = swapOffer({
+    ledger: 'xrpl',
+    account: ACC,
+    side: 'sell',
+    base: { currency: 'XRP' },
+    quote: RLUSD,
+    size: 4,
+    price: 0.5,
+    type: 'limit',
+  });
+  assert.equal(limit.Flags, OFFER_FLAGS.sell);
+  assert.equal(limit.Flags & OFFER_FLAGS.immediateOrCancel, 0);
+});
+
+test('a swap that uses XRP pays the fee in XRP', () => {
+  const fee = feeInstruction({
+    orderType: 'market',
+    chargedXrp: 0.2,
+    pay: { currency: 'XRP' },
+    receive: RLUSD,
+    feeWalletTrustsPay: false,
+    xrpPerPay: 1,
+  });
+  assert.equal(fee?.kind, 'xrp');
+  assert.equal(fee?.amount, 0.2);
+  assert.match(fee?.note ?? '', /uses XRP/);
+  const tx = buildFeePayment('xrpl', ACC, FEE_WALLET_ADDRESS, fee!);
+  assert.equal(tx.TransactionType, 'Payment');
+  assert.equal(tx.Destination, FEE_WALLET_ADDRESS);
+  assert.equal(tx.Amount, '200000');
+});
+
+test('an IOU swap uses the input asset only when the fee wallet trusts it', () => {
+  const trusted = feeInstruction({
+    orderType: 'market',
+    chargedXrp: 0.2,
+    pay: SOLO,
+    receive: RLUSD,
+    feeWalletTrustsPay: true,
+    xrpPerPay: 0.4,
+  });
+  assert.equal(trusted?.kind, 'iou');
+  assert.equal(trusted?.amount, 0.5);
+  assert.equal(trusted?.currency, 'SOLO');
+  assert.match(trusted?.note ?? '', /trust line/);
+  const tx = buildFeePayment('xrpl', ACC, FEE_WALLET_ADDRESS, trusted!);
+  assert.equal((tx.Amount as { value: string }).value, '0.5');
+  assert.equal((tx.Amount as { issuer: string }).issuer, SOLO.issuer);
+
+  const missing = feeInstruction({
+    orderType: 'market',
+    chargedXrp: 0.2,
+    pay: SOLO,
+    receive: RLUSD,
+    feeWalletTrustsPay: false,
+    xrpPerPay: 0.4,
+  });
+  assert.equal(missing?.kind, 'xrp');
+  assert.equal(missing?.amount, 0.2);
+  assert.match(missing?.note ?? '', /no trust line/);
+});
+
+test('limit orders and a killed market offer do not charge a fee', () => {
+  assert.equal(
+    feeInstruction({ orderType: 'limit', chargedXrp: 10, pay: { currency: 'XRP' }, receive: RLUSD, feeWalletTrustsPay: false, xrpPerPay: 1 }),
+    null,
+  );
+  assert.equal(
+    feeInstruction({ orderType: 'market', chargedXrp: 0.0000001, pay: { currency: 'XRP' }, receive: RLUSD, feeWalletTrustsPay: false, xrpPerPay: 1 }),
+    null,
+  );
+  const fee = feeInstruction({ orderType: 'market', chargedXrp: 0.2, pay: { currency: 'XRP' }, receive: RLUSD, feeWalletTrustsPay: false, xrpPerPay: 1 });
+  assert.equal(shouldChargeFee('market', 'tesSUCCESS', fee), true);
+  assert.equal(shouldChargeFee('market', 'tecKILLED', fee), false);
+  assert.equal(shouldChargeFee('market', null, fee), false);
+  assert.equal(shouldChargeFee('limit', 'tesSUCCESS', fee), false);
+  assert.equal(shouldChargeFee('market', 'tesSUCCESS', null), false);
+});
+
+test('the pre-sign lines name pair, amount, price, slippage, both fees, and the total', () => {
+  const lines = swapPreviewLines({
+    pair: 'XRP/RLUSD',
+    amount: '10 XRP',
+    expectedPrice: '0.5 RLUSD',
+    slippagePct: 0.5,
+    networkDrops: 12,
+    feeText: '0.2 XRP (XRP, because this swap uses XRP)',
+    total: '10 XRP + 0.2 XRP + 12 drops',
+  });
+  assert.deepEqual(lines, [
+    'Pair: XRP/RLUSD',
+    'Amount: 10 XRP',
+    'Expected price: 0.5 RLUSD',
+    'Slippage: 0.5%',
+    'Network fee: 12 drops',
+    'Swapwick fee: 0.2 XRP (XRP, because this swap uses XRP)',
+    'Total: 10 XRP + 0.2 XRP + 12 drops',
+  ]);
+});
