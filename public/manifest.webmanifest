@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Swapwick",
+  "name": "Swapwick — XRPL & Xahau DEX Terminal",
   "short_name": "Swapwick",
-  "description": "Free candlestick charts and a fast DEX swap.",
+  "description": "Trade XRPL, Xahau and verified RWA tokens with Xaman. Live on-chain charts and wallet PnL: profit and loss per token. Open source.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -5,7 +5,7 @@ On resume, continue from the first item that is not `done`. Do not redo `done` i
 
 Status values: `done` (merged to main), `in-progress` (code on the working branch, not merged), `todo`.
 
-Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics site token is supplied.
+Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics site token is supplied. The site title, description, and social image were updated after that; analytics was not.
 
 ## Queue
 
@@ -35,6 +35,7 @@ Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics
 | 22 | AMM deposit and withdraw | done | The AMM tab already deposits and withdraws through Xaman. A deposit now adds a 10 bps Swapwick fee in the same Batch, using `AMM_DEPOSIT_FEE_BPS`. Withdraw stays free. |
 | 23 | Referral share | done | `?ref=r...` is stored after a checksum check. A market Batch pays 25% of the Swapwick fee to that address and the rest to the fee wallet. The sender is never the referrer. `REFERRAL_SHARE` is 0.25. |
 | 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
+| 25 | SEO title and description | done | Title and description name the XRPL and Xahau DEX, Xaman, and per-token PnL. Canonical is https://swapwick.com/. Social image is the S logo card. `robots.txt` and `sitemap.xml` are in `public/`. |
 
 ## Cleanup detail (item 1)
 
