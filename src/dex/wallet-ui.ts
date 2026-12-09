@@ -5,6 +5,7 @@ import { LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
 import { escapeHtml } from '../html';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
+import { drawFlexCard, flexCaption, xIntentUrl, type FlexCard } from './share-card';
 import {
   DEMO_WHALE_WALLET,
   fillsFromTransactions,
@@ -246,6 +247,28 @@ export function initWatchWallet(opts: {
     paintMarksButton();
     syncChart();
   });
+  walletPanel.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-share]');
+    if (!btn || !engine) return;
+    const kind = btn.dataset.share === 'worst' ? 'worst' : 'best';
+    const token = kind === 'best' ? engine.bestToken : engine.worstToken;
+    const trade = kind === 'best' ? engine.bestTrade : engine.worstTrade;
+    const code = token && /^[0-9A-Fa-f]{40}$/.test(token.currency) ? decodeXrplCurrency(token.currency) : token?.currency ?? null;
+    const card: FlexCard = {
+      kind,
+      token: code,
+      tokenPnlXrp: token?.pnlXrp ?? null,
+      tradePnlXrp: trade?.pnlXrp ?? null,
+      totalPnlXrp: engine.totalPnlXrp,
+    };
+    const caption = flexCaption(card);
+    const canvas = document.createElement('canvas');
+    const logo = new Image();
+    logo.onload = () => finishShare(canvas, card, logo);
+    logo.onerror = () => finishShare(canvas, card, null);
+    logo.src = './icons/logo-32.png';
+    window.open(xIntentUrl(caption), '_blank', 'noopener');
+  });
   toggle.addEventListener('click', () => {
     const open = body.hidden;
     body.hidden = !open;
@@ -283,6 +306,18 @@ function markerOf(mark: ChartMark, time: number): SeriesMarker<Time> {
     color: buy ? '#26a69a' : '#ef5350',
     text: buy ? 'B' : 'S',
   };
+}
+
+function finishShare(canvas: HTMLCanvasElement, card: FlexCard, logo: CanvasImageSource | null): void {
+  drawFlexCard(canvas, card, logo);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `swapwick-${card.kind}.png`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
 }
 
 function fmt(n: number): string {
