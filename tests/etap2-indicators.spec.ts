@@ -22,7 +22,7 @@ test('stage 2 indicators persist, alerts, and screenshots', async ({ page }) => 
   await expect(page.locator('.ind-label[data-kind="maOf"]')).toBeVisible();
 
   const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('opencharts:indicators:kraken:XRPUSD');
+    const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
     return raw ? JSON.parse(raw) : null;
   });
   const kinds = (stored?.items ?? []).map((i: { kind: string }) => i.kind);

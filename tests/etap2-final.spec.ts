@@ -9,15 +9,15 @@ const SHOT = path.resolve('screenshots-test/etap2-rsi-fib.png');
 
 test('stage 2 screenshot: XRP/USD 1D Kraken, RSI, Fib, watchlist', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#source')).toHaveValue('kraken');
-  await expect(page.locator('#pair')).toHaveValue('XRPUSD');
-  const dayBtn = page.locator('[data-interval="1D"]');
+  await expect(page.locator('#source')).toHaveValue('dex');
+  await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
+  const dayBtn = page.locator('.interval-favs [data-interval="1D"]');
   if (!(await dayBtn.evaluate((el) => el.classList.contains('is-active')))) {
     await dayBtn.click();
   }
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('#watchlist')).toBeVisible();
-  await expect(page.locator('.watch-row')).toHaveCount(3);
+  await expect(page.locator('.watch-row')).toHaveCount(5);
 
   await page.locator('#ind-btn').click();
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();

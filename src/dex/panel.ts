@@ -907,7 +907,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         tx = Number.isFinite(idx) ? withLastLedger(buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]), idx) : buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]);
         feeLeft = null;
       }
-      signNote = escapeHtml(walletSession().kind === 'xaman' ? t('dex.openXaman') : 'Approve the offer in your wallet');
+      signNote = escapeHtml(t('dex.openXaman'));
       render();
       const res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', (url) => {
         signNote = `${escapeHtml(t('dex.openXaman'))} <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Xaman</a>`;

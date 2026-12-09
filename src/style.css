@@ -4953,11 +4953,19 @@ html[data-mode="dex"] .sym-source {
 .toolbar-left {
   flex: 1 1 auto;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 @media (min-width: 501px) {
   .toolbar-left > * {
     flex-shrink: 0;
+  }
+
+  .toolbar-left > .watch-wallet {
+    flex: 1 1 12rem;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 34rem;
   }
 
   .toolbar-left .field-pair {
@@ -7165,7 +7173,8 @@ textarea,
 }
 
 .watch-wallet input {
-  width: 18ch;
+  width: 12ch;
+  min-width: 0;
   max-width: 28vw;
   font: inherit;
   font-variant-numeric: tabular-nums;
@@ -7180,6 +7189,14 @@ textarea,
   color: var(--text);
   border: 1px solid var(--border);
   padding: 4px 8px;
+  min-width: 0;
+}
+
+#watch-wallet-demo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 11rem;
 }
 
 .watch-wallet button.is-on {
@@ -7295,13 +7312,19 @@ textarea,
 
 @media (max-width: 900px) {
   .watch-wallet {
-    flex-wrap: wrap;
-    width: 100%;
+    flex-wrap: nowrap;
+    width: auto;
+    max-width: 100%;
+    flex: 1 1 auto;
   }
 
   .watch-wallet input {
-    width: 100%;
-    max-width: none;
+    width: 8ch;
+    max-width: 28vw;
+  }
+
+  #watch-wallet-demo {
+    max-width: 4.2rem;
   }
 
   .wallet-pnl {
@@ -7364,20 +7387,6 @@ textarea,
   gap: 4px;
 }
 
-.connect-wallet-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  min-width: 180px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 4px;
-}
-
-.connect-wallet-menu button,
 #connect-wallet-btn,
 #connect-wallet-out {
   background: var(--btn);
@@ -7385,10 +7394,6 @@ textarea,
   border: 1px solid var(--border);
   padding: 4px 8px;
   text-align: left;
-}
-
-.connect-wallet-menu button:disabled {
-  opacity: 0.45;
 }
 
 .connect-wallet-addr {

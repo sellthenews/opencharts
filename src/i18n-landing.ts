@@ -7,7 +7,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   en: {
     'land.heroKicker': 'Free and open source',
     'land.heroTitle': 'Your chart is one click away.',
-    'land.heroLead': 'Crypto, stocks, and DEX pairs. Indicator settings, four price scales, and a drawing list are on the chart when it opens.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Open the chart',
     'land.openFree': 'Open the chart, free',
     'land.support': 'Help us ship DEX trading',
@@ -100,7 +100,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   pl: {
     'land.heroKicker': 'Darmowy i otwarty',
     'land.heroTitle': 'Wykres jest o jedno kliknięcie.',
-    'land.heroLead': 'Krypto, akcje i pary DEX. Ustawienia wskaźników, cztery skale ceny i lista rysunków są na wykresie od razu po otwarciu.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Otwórz aplikację',
     'land.support': 'Pomóż dowieźć handel DEX',
     'land.freeNote': 'Planujemy wyróżnić wczesnych wspierających, gdy pojawią się funkcje premium.',
@@ -193,7 +193,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   zh: {
     'land.heroKicker': '免费且开源',
     'land.heroTitle': '图表，一次点击就到。',
-    'land.heroLead': '加密货币、股票和 DEX 交易对。打开之后，指标设置、四种价格坐标和画线列表都在图上。',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': '打开应用',
     'land.support': '支持这个项目',
     'land.freeNote': '我们计划在高级功能上线时认可早期支持者。',
@@ -286,7 +286,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   ja: {
     'land.heroKicker': '無料、オープンソース',
     'land.heroTitle': 'チャートは、ワンクリック先です。',
-    'land.heroLead': '暗号資産、株式、DEX ペア。開いた瞬間から、インジケーター設定、4 つの価格スケール、描画リストが載っています。',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'アプリを開く',
     'land.support': 'プロジェクトを支援',
     'land.freeNote': 'プレミアム機能が届くとき、早い時期の支援者を称える予定です。',
@@ -379,7 +379,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   ru: {
     'land.heroKicker': 'Бесплатно и с открытым кодом',
     'land.heroTitle': 'График — в одном нажатии.',
-    'land.heroLead': 'Крипто, акции и пары DEX. Настройки индикаторов, четыре шкалы цены и список рисунков уже на графике, когда он открывается.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Открыть приложение',
     'land.support': 'Поддержать проект',
     'land.freeNote': 'Мы планируем отметить ранних поддерживающих, когда появятся премиум-функции.',
@@ -472,7 +472,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   de: {
     'land.heroKicker': 'Kostenlos und Open Source',
     'land.heroTitle': 'Der Chart ist einen Klick entfernt.',
-    'land.heroLead': 'Krypto, Aktien und DEX-Paare. Indikatoreinstellungen, vier Preisskalen und eine Zeichnungsliste sind auf dem Chart, sobald er aufgeht.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'App öffnen',
     'land.support': 'Projekt unterstützen',
     'land.freeNote': 'Wir planen, frühe Unterstützer anzuerkennen, wenn Premium-Funktionen kommen.',
@@ -565,7 +565,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   es: {
     'land.heroKicker': 'Gratis y de código abierto',
     'land.heroTitle': 'El gráfico está a un clic.',
-    'land.heroLead': 'Cripto, acciones y pares DEX. Los ajustes de indicadores, cuatro escalas de precio y una lista de dibujos están en el gráfico al abrirlo.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Abrir la app',
     'land.support': 'Apoyar el proyecto',
     'land.freeNote': 'Planeamos reconocer a quienes apoyen pronto, cuando lleguen funciones premium.',
@@ -658,7 +658,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   pt: {
     'land.heroKicker': 'Grátis e de código aberto',
     'land.heroTitle': 'O gráfico está a um clique.',
-    'land.heroLead': 'Cripto, ações e pares DEX. Ajustes de indicadores, quatro escalas de preço e uma lista de desenhos estão no gráfico quando ele abre.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Abrir o app',
     'land.support': 'Apoiar o projeto',
     'land.freeNote': 'Planejamos reconhecer quem apoiar cedo, quando recursos premium chegarem.',
@@ -751,7 +751,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   ko: {
     'land.heroKicker': '무료, 오픈소스',
     'land.heroTitle': '차트는 한 번의 클릭입니다.',
-    'land.heroLead': '암호화폐, 주식, DEX 페어. 차트를 열면 지표 설정, 네 가지 가격 스케일, 그리기 목록이 이미 있습니다.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': '앱 열기',
     'land.support': '프로젝트 지원',
     'land.freeNote': '프리미엄 기능이 열릴 때 이른 후원자를 기릴 계획입니다.',
@@ -844,7 +844,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   tr: {
     'land.heroKicker': 'Ücretsiz ve açık kaynak',
     'land.heroTitle': 'Grafik bir tık ötede.',
-    'land.heroLead': 'Kripto, hisseler ve DEX çiftleri. Grafik açıldığında gösterge ayarları, dört fiyat ölçeği ve çizim listesi üzerindedir.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Uygulamayı aç',
     'land.support': 'Projeyi destekle',
     'land.freeNote': 'Premium özellikler geldiğinde erken destekleyenleri anmayı planlıyoruz.',
@@ -937,7 +937,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   vi: {
     'land.heroKicker': 'Miễn phí và mã nguồn mở',
     'land.heroTitle': 'Biểu đồ chỉ cách một lần bấm.',
-    'land.heroLead': 'Crypto, cổ phiếu và cặp DEX. Thiết lập chỉ báo, bốn thang giá và danh sách hình vẽ có trên biểu đồ ngay khi mở.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Mở ứng dụng',
     'land.support': 'Ủng hộ dự án',
     'land.freeNote': 'Chúng tôi dự định ghi nhận người ủng hộ sớm khi tính năng cao cấp có mặt.',
@@ -1030,7 +1030,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   id: {
     'land.heroKicker': 'Gratis dan sumber terbuka',
     'land.heroTitle': 'Grafik tinggal satu ketukan.',
-    'land.heroLead': 'Kripto, saham, dan pasangan DEX. Pengaturan indikator, empat skala harga, dan daftar gambar sudah ada di grafik saat dibuka.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'Buka aplikasi',
     'land.support': 'Dukung proyek',
     'land.freeNote': 'Kami berencana menghargai pendukung awal saat fitur premium hadir.',
@@ -1123,7 +1123,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   hi: {
     'land.heroKicker': 'मुफ़्त और ओपन सोर्स',
     'land.heroTitle': 'चार्ट एक क्लिक दूर है.',
-    'land.heroLead': 'क्रिप्टो, शेयर और DEX जोड़े. चार्ट खुलते ही इंडिकेटर सेटिंग, चार कीमत स्केल और ड्रॉइंग सूची उस पर होती है.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'ऐप खोलें',
     'land.support': 'प्रोजेक्ट का साथ दें',
     'land.freeNote': 'प्रीमियम सुविधाएँ आने पर हम शुरुआती समर्थकों को पहचानने की योजना बना रहे हैं.',
@@ -1216,7 +1216,7 @@ export const LANDING: Record<string, Record<string, string>> = {
   ar: {
     'land.heroKicker': 'مجاني ومفتوح المصدر',
     'land.heroTitle': 'الرسم على بعد نقرة.',
-    'land.heroLead': 'عملات وأسهم وأزواج DEX. إعدادات المؤشرات وأربعة مقاييس للسعر وقائمة الرسومات على الرسم لحظة فتحه.',
+    'land.heroLead': 'XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.',
     'land.openApp': 'افتح التطبيق',
     'land.support': 'ادعم المشروع',
     'land.freeNote': 'نخطط لتكريم الداعمين الأوائل عندما تصل الميزات المميزة.',

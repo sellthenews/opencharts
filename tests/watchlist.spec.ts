@@ -10,22 +10,17 @@ test('watchlist: default Kraken pairs and opening a chart', async ({ page }) => 
 
   const state = await page.evaluate(() => window.__opencharts.getWatchState());
   const moje = state.lists.find((l) => l.name === 'My list' || l.id === 'moje');
-  expect(moje?.items).toEqual([
-    { sourceId: 'kraken', pairId: 'XRPUSD' },
-    { sourceId: 'yahoo', pairId: 'XRPN' },
-    { sourceId: 'kraken', pairId: 'BTCUSD' },
-    { sourceId: 'kraken', pairId: 'ETHUSD' },
-  ]);
+  expect(moje?.items.map((i) => i.sourceId)).toEqual(['dex', 'dex', 'dex', 'dex', 'dex']);
+  expect(moje?.items[0]?.pairId).toBe('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
   expect(state.lists.some((l) => l.name === 'Crypto' || l.id === 'krypto')).toBeTruthy();
 
-  await expect(page.locator('.watch-row')).toHaveCount(4);
-  await expect(page.locator('.watch-row .asset-icon')).toHaveCount(4);
-  await expect(page.locator('.watch-row[data-pair="XRPUSD"] .asset-icon-letter')).toHaveText('X');
-  await page.locator('.watch-row[data-pair="BTCUSD"]').click();
-  await expect(page.locator('#pair')).toHaveValue('BTCUSD');
-  await expect(page.locator('#source')).toHaveValue('kraken');
+  await expect(page.locator('.watch-row')).toHaveCount(5);
+  await expect(page.locator('.watch-row .asset-icon')).toHaveCount(5);
+  await expect(page.locator('.watch-row').first().locator('.asset-icon-letter')).toHaveText('X');
+  await page.locator('.watch-row', { hasText: 'SOLO' }).click();
+  await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('#pair-btn')).toHaveText(/BTC|XBT/);
+  await expect(page.locator('#pair-btn')).toHaveText(/SOLO\/XRP/);
 
   const before = await page.locator('#chart-wrap').boundingBox();
   expect(before).toBeTruthy();

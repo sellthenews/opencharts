@@ -10,7 +10,7 @@ test('symbol modal: exchange picker is gone, language then gear then sign-in', a
   const holder = await page.locator('.state-holders').boundingBox();
   expect(!holder || holder.width <= 2).toBeTruthy();
   await expect(page.locator('#exchange-field')).toHaveCount(1);
-  await expect(page.locator('#pair-src')).toHaveText('Kraken');
+  await expect(page.locator('#pair-src')).toHaveText('XRPL');
 
   const lang = page.locator('#lang-btn');
   const gear = page.locator('#settings-btn');
@@ -48,15 +48,12 @@ test('symbol modal: typing opens it, tabs, keyboard, recents', async ({ page }) 
   // Tabs and source dropdown stay in sync.
   await page.locator('[data-sym-cat="xrpl"]').click();
   await expect(page.locator('#sym-source')).toHaveValue('dex:xrpl');
-  await page.locator('[data-sym-cat="all"]').click();
-  await expect(page.locator('#sym-source')).toHaveValue('all');
-  await page.locator('#sym-source').selectOption('yahoo');
-  await expect(page.locator('[data-sym-cat="stocks"]')).toHaveClass(/is-active/);
-  await page.locator('#sym-source').selectOption('all');
-  await page.locator('[data-sym-cat="all"]').click();
+  await page.locator('[data-sym-cat="xahau"]').click();
+  await expect(page.locator('#sym-source')).toHaveValue('dex:xahau');
+  await page.locator('[data-sym-cat="xrpl"]').click();
 
   // Keyboard: type, arrow down, Enter selects the second row.
-  await page.locator('#sym-search').fill('sol');
+  await page.locator('#sym-search').fill('solo');
   await expect(page.locator('#sym-clear')).toBeVisible();
   const rows = page.locator('#sym-results .sym-row');
   await expect(rows.nth(1)).toBeVisible({ timeout: 45_000 });
@@ -65,12 +62,12 @@ test('symbol modal: typing opens it, tabs, keyboard, recents', async ({ page }) 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expect(page.locator('#sym-modal')).toBeHidden();
-  await expect(page.locator('#pair')).toHaveValue(/sol/i);
+  await expect(page.locator('#pair-btn')).toHaveText(/SOLO/i);
 
   // The pick shows up under recent searches; Esc closes.
   await page.locator('#pair-btn').click();
   await expect(page.locator('#sym-results .sym-section').first()).toBeVisible();
-  await expect(page.locator('#sym-results .sym-row').first()).toContainText(/sol/i);
+  await expect(page.locator('#sym-results .sym-row').first()).toContainText(/solo/i);
   await page.keyboard.press('Escape');
   await expect(page.locator('#sym-modal')).toBeHidden();
 });

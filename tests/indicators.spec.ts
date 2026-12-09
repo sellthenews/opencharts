@@ -29,7 +29,7 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
   await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21');
 
   const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('opencharts:indicators:kraken:XRPUSD');
+    const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
     return raw ? JSON.parse(raw) : null;
   });
   expect(stored?.v).toBe(2);
@@ -89,7 +89,7 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   await page.screenshot({ path: path.resolve('screenshots-test/wskazniki-wykres.png'), fullPage: true });
 
   const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('opencharts:indicators:kraken:XRPUSD');
+    const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
     return raw ? JSON.parse(raw) : null;
   });
   expect(stored?.v).toBe(2);

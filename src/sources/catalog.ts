@@ -2,18 +2,16 @@
 // Copyright (C) 2026 Swapwick contributors
 
 import '../storage';
-import { fetchJson } from './http';
 import type { DataSource } from './types';
 import { PAIR_LABELS } from './types';
-import { TREASURY_PAIRS } from './treasury';
-import { YAHOO_STOCKS } from './yahoo';
 import { CALC_PAIRS } from './calc';
 import { defaultPairsForNetwork, lookupDexPair } from './dex';
 import { DEX_NETWORKS } from './dex-networks';
 import { canonicalSector } from './sectors';
-import { loadStockMap, type StockListing } from './stock-index';
 
-export const SOURCE_FILTERS = ['all', 'kraken', 'binance', 'coinbase', 'bitstamp', 'yahoo', 'sp500', 'stoxx', 'gpw', 'dex', 'calc'] as const;
+type StockListing = 'S&P 500' | 'STOXX 50' | 'GPW' | 'Yahoo';
+
+export const SOURCE_FILTERS = ['all', 'dex'] as const;
 export type SourceFilter = (typeof SOURCE_FILTERS)[number];
 
 export type AssetKind = 'crypto' | 'stock' | 'fx' | 'commodity' | 'yield';
@@ -60,35 +58,10 @@ interface CachePayload {
 const memory = new Map<string, { t: number; items: SymbolInfo[] }>();
 const inflight = new Map<string, Promise<SymbolInfo[]>>();
 
-const KRAKEN_ASSET: Record<string, string> = {
-  XXBT: 'BTC',
-  XBT: 'BTC',
-  XETH: 'ETH',
-  XLTC: 'LTC',
-  XXRP: 'XRP',
-  XXLM: 'XLM',
-  XZEC: 'ZEC',
-  ZUSD: 'USD',
-  ZEUR: 'EUR',
-  ZGBP: 'GBP',
-  ZJPY: 'JPY',
-  ZCAD: 'CAD',
-  ZAUD: 'AUD',
-  ZCHF: 'CHF',
-};
-
 function cacheKey(sourceId: string): string {
   return `opencharts:symbols:${sourceId}`;
 }
 
-function krakenAsset(code: string): string {
-  if (KRAKEN_ASSET[code]) return KRAKEN_ASSET[code];
-  if ((code.startsWith('X') || code.startsWith('Z')) && code.length === 4) {
-    const rest = code.slice(1);
-    return KRAKEN_ASSET[rest] ?? rest;
-  }
-  return code === 'XBT' ? 'BTC' : code;
-}
 
 function makeInfo(
   sourceId: string,
@@ -170,15 +143,6 @@ export function splitPairLabel(pairId: string): string {
 }
 
 export function formatPairLabel(sourceId: string, pairId: string): string {
-  if (sourceId === 'binance') {
-    const hit = lookupSymbol(sourceId, pairId);
-    if (hit) return hit.label;
-    return splitPairLabel(fallbackNative('binance', pairId));
-  }
-  if (sourceId === 'yahoo') {
-    const y = YAHOO_STOCKS.find((s) => s.id === pairId);
-    if (y?.label) return y.label;
-  }
   if (sourceId === 'calc') {
     const c = CALC_PAIRS.find((p) => p.id === pairId);
     if (c) return c.id.includes('.') ? c.id : c.label;
@@ -245,174 +209,6 @@ export function krakenWsName(pairId: string): string | undefined {
   return label.includes('/') ? label : undefined;
 }
 
-function parseKrakenPairs(
-  result: Record<string, Record<string, unknown>> | undefined,
-  kind: AssetKind,
-): SymbolInfo[] {
-  const items: SymbolInfo[] = [];
-  for (const [key, row] of Object.entries(result ?? {})) {
-    if (key.endsWith('.d')) continue;
-    const status = String(row.status ?? 'online');
-    if (status && status !== 'online') continue;
-    const altname = String(row.altname ?? key);
-    const wsname = typeof row.wsname === 'string' ? row.wsname : undefined;
-    let base: string;
-    let quote: string;
-    if (wsname && wsname.includes('/')) {
-      const [b, q] = wsname.split('/');
-      base = krakenAsset(b ?? '');
-      quote = krakenAsset(q ?? '');
-    } else {
-      base = krakenAsset(String(row.base ?? ''));
-      quote = krakenAsset(String(row.quote ?? ''));
-    }
-    if (!base || !quote) continue;
-    if (kind === 'stock') {
-      // Keep tradable xStocks (AAPLx). Skip parallel *SPV listings that duplicate the same name.
-      if (!base.endsWith('x') || base.endsWith('SPV') || /SPV$/i.test(altname)) continue;
-    }
-    const id = kind === 'crypto' && base === 'BTC' && altname.startsWith('XBT') ? altname.replace(/^XBT/, 'BTC') : altname;
-    items.push(makeInfo('kraken', id, altname, base, quote, wsname ?? `${base}/${quote}`, kind));
-  }
-  return items;
-}
-
-async function fetchKraken(): Promise<SymbolInfo[]> {
-  const spot = await fetchJson<{ error?: string[]; result?: Record<string, Record<string, unknown>> }>(
-    'https://api.kraken.com/0/public/AssetPairs',
-  );
-  if (spot.error?.length) throw new Error(spot.error.join(', '));
-  const items = parseKrakenPairs(spot.result, 'crypto');
-  try {
-    const stocks = await fetchJson<{ error?: string[]; result?: Record<string, Record<string, unknown>> }>(
-      'https://api.kraken.com/0/public/AssetPairs?aclass_base=tokenized_asset',
-    );
-    if (!stocks.error?.length) items.push(...parseKrakenPairs(stocks.result, 'stock'));
-  } catch {
-    // Tokenized list is optional: a failure must not hide spot pairs.
-  }
-  return items;
-}
-
-async function fetchBinance(): Promise<SymbolInfo[]> {
-  const data = await fetchJson<{ symbols?: Array<Record<string, unknown>> }>('https://api.binance.com/api/v3/exchangeInfo');
-  const items: SymbolInfo[] = [];
-  for (const row of data.symbols ?? []) {
-    if (row.status !== 'TRADING') continue;
-    const permissions = Array.isArray(row.permissions) ? (row.permissions as string[]) : [];
-    const sets = Array.isArray(row.permissionSets) ? (row.permissionSets as string[][]) : [];
-    const spotAllowed = row.isSpotTradingAllowed === true || permissions.includes('SPOT') || sets.some((s) => s.includes('SPOT'));
-    const explicitlyNonSpot = row.isSpotTradingAllowed === false && !permissions.includes('SPOT') && !sets.some((s) => s.includes('SPOT'));
-    if (explicitlyNonSpot) continue;
-    if (!spotAllowed && (permissions.length || sets.length)) continue;
-    const symbol = String(row.symbol ?? '');
-    const base = String(row.baseAsset ?? '');
-    const quote = String(row.quoteAsset ?? '');
-    if (!symbol || !base || !quote) continue;
-    items.push(makeInfo('binance', symbol, symbol, base, quote));
-  }
-  return items;
-}
-
-async function fetchCoinbase(): Promise<SymbolInfo[]> {
-  const rows = await fetchJson<Array<Record<string, unknown>>>('https://api.exchange.coinbase.com/products');
-  const items: SymbolInfo[] = [];
-  for (const row of rows) {
-    if (row.status && row.status !== 'online') continue;
-    if (row.trading_disabled === true || row.disabled === true) continue;
-    const native = String(row.id ?? '');
-    const base = String(row.base_currency ?? '');
-    const quote = String(row.quote_currency ?? '');
-    if (!native || !base || !quote) continue;
-    const id = native.replace(/-/g, '');
-    items.push(makeInfo('coinbase', id, native, base, quote));
-  }
-  return items;
-}
-
-/** Static list: Bitstamp trading-pairs-info is blocked by CORS in the browser. */
-const BITSTAMP_PAIRS: [string, string, string, string][] = [
-  ['BTCUSD', 'btcusd', 'BTC', 'USD'],
-  ['BTCEUR', 'btceur', 'BTC', 'EUR'],
-  ['BTCGBP', 'btcgbp', 'BTC', 'GBP'],
-  ['BTCUSDT', 'btcusdt', 'BTC', 'USDT'],
-  ['ETHUSD', 'ethusd', 'ETH', 'USD'],
-  ['ETHEUR', 'etheur', 'ETH', 'EUR'],
-  ['ETHGBP', 'ethgbp', 'ETH', 'GBP'],
-  ['ETHBTC', 'ethbtc', 'ETH', 'BTC'],
-  ['XRPUSD', 'xrpusd', 'XRP', 'USD'],
-  ['XRPEUR', 'xrpeur', 'XRP', 'EUR'],
-  ['XRPBTC', 'xrpbtc', 'XRP', 'BTC'],
-  ['SOLUSD', 'solusd', 'SOL', 'USD'],
-  ['SOLEUR', 'soleur', 'SOL', 'EUR'],
-  ['USDTUSD', 'usdtusd', 'USDT', 'USD'],
-  ['USDTEUR', 'usdteur', 'USDT', 'EUR'],
-  ['USDCUSD', 'usdcusd', 'USDC', 'USD'],
-  ['LTCUSD', 'ltcusd', 'LTC', 'USD'],
-  ['LTCEUR', 'ltceur', 'LTC', 'EUR'],
-  ['BCHUSD', 'bchusd', 'BCH', 'USD'],
-  ['ADAUSD', 'adausd', 'ADA', 'USD'],
-  ['ADAEUR', 'adaeur', 'ADA', 'EUR'],
-  ['DOGEUSD', 'dogeusd', 'DOGE', 'USD'],
-  ['LINKUSD', 'linkusd', 'LINK', 'USD'],
-  ['DOTUSD', 'dotusd', 'DOT', 'USD'],
-  ['AVAXUSD', 'avaxusd', 'AVAX', 'USD'],
-  ['XLMUSD', 'xlmusd', 'XLM', 'USD'],
-];
-
-function bitstampFallback(): SymbolInfo[] {
-  return BITSTAMP_PAIRS.map(([id, native, base, quote]) => makeInfo('bitstamp', id, native, base, quote));
-}
-
-/** trading-pairs-info has no CORS header. Try it, and keep the static list when the browser blocks it. */
-async function fetchBitstamp(): Promise<SymbolInfo[]> {
-  try {
-    const rows = await fetchJson<Array<Record<string, unknown>>>('https://www.bitstamp.net/api/v2/trading-pairs-info/');
-    const items: SymbolInfo[] = [];
-    for (const row of rows) {
-      const trading = String(row.trading ?? 'Enabled');
-      if (trading && trading.toLowerCase() === 'disabled') continue;
-      const name = String(row.name ?? '');
-      const native = String(row.url_symbol ?? '');
-      const [base, quote] = name.split('/');
-      if (!base || !quote || !native) continue;
-      items.push(makeInfo('bitstamp', `${base}${quote}`.toUpperCase(), native.toLowerCase(), base.toUpperCase(), quote.toUpperCase()));
-    }
-    if (items.length) return items;
-  } catch {
-    /* CORS or network: the static list still lets search and charts work. */
-  }
-  return bitstampFallback();
-}
-
-function fetchTreasury(): Promise<SymbolInfo[]> {
-  return Promise.resolve(
-    TREASURY_PAIRS.map((p) => makeInfo('treasury', p.id, p.id, p.id, 'USD', undefined, 'yield', p.label, p.label)),
-  );
-}
-
-async function fetchYahoo(): Promise<SymbolInfo[]> {
-  const index = await loadStockMap();
-  const byId = new Map<string, SymbolInfo>();
-  for (const s of YAHOO_STOCKS) {
-    const kind: AssetKind = s.kind ?? 'stock';
-    byId.set(s.id.toUpperCase(), makeInfo('yahoo', s.id, s.id, s.id, 'USD', undefined, kind, s.name, s.label ?? s.id, s.sector, kind === 'stock' ? 'Yahoo' : undefined));
-  }
-  for (const row of index.values()) {
-    byId.set(
-      row.symbol.toUpperCase(),
-      makeInfo('yahoo', row.symbol, row.symbol, row.symbol, row.currency, undefined, 'stock', row.name, row.symbol, row.sector, row.source),
-    );
-  }
-  return [...byId.values()];
-}
-
-function fetchCalc(): Promise<SymbolInfo[]> {
-  return Promise.resolve(
-    CALC_PAIRS.map((p) => makeInfo('calc', p.id, p.native, p.id.split('.')[0]!, p.id.includes('.') ? 'MC%' : 'XRP', undefined, 'crypto', p.label, p.label)),
-  );
-}
-
 function fetchDex(): Promise<SymbolInfo[]> {
   const items: SymbolInfo[] = [];
   const seen = new Set<string>();
@@ -431,14 +227,7 @@ function fetchDex(): Promise<SymbolInfo[]> {
 }
 
 const FETCHERS: Record<string, () => Promise<SymbolInfo[]>> = {
-  kraken: fetchKraken,
-  binance: fetchBinance,
-  coinbase: fetchCoinbase,
-  bitstamp: fetchBitstamp,
-  yahoo: fetchYahoo,
-  treasury: fetchTreasury,
   dex: fetchDex,
-  calc: fetchCalc,
 };
 
 export function symbolFromYahooQuote(symbol: string, name?: string): SymbolInfo {
@@ -514,12 +303,7 @@ function quoteRank(quote: string): number {
 
 function matchesSource(item: SymbolInfo, filter: SourceFilter): boolean {
   if (filter === 'all') return true;
-  if (filter === 'sp500') return item.listing === 'S&P 500';
-  if (filter === 'stoxx') return item.listing === 'STOXX 50';
-  if (filter === 'gpw') return item.listing === 'GPW';
-  if (filter === 'yahoo') return item.sourceId === 'yahoo' && item.listing !== 'S&P 500' && item.listing !== 'STOXX 50' && item.listing !== 'GPW';
-  if (filter === 'dex') return item.sourceId === 'dex' && item.kind !== 'stock' && Boolean(item.base) && Boolean(item.quote) && Boolean(item.label);
-  return item.sourceId === filter;
+  return item.sourceId === 'dex' && Boolean(item.base) && Boolean(item.quote) && Boolean(item.label);
 }
 
 export function searchSymbols(

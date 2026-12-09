@@ -38,7 +38,7 @@ import { macd, rsi } from './indicators/math';
 import { describeLoadError } from './load-error';
 import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
-import { XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
@@ -60,7 +60,7 @@ import { MiniChart } from './minichart';
 import type { MiniState } from './minichart';
 import { alertLabel, checkAlert, createAlert, loadAlerts, notifyAlert, requestAlertPermission, saveAlerts, trendPriceAt } from './alerts';
 import type { PriceAlert } from './alerts';
-import { KrakenLive, type LiveStatus } from './live/kraken-ws';
+type LiveStatus = 'off' | 'connecting' | 'live';
 import { mergeLiveCandle } from './live/merge';
 import { WatchlistPanel } from './watchlist';
 import type { WatchState } from './watchlist';
@@ -224,9 +224,9 @@ const HISTORY_LEFT_EDGE = 80;
 
 let paneCount: 1 | 2 | 4 = 1;
 const defaultExtras: MiniState[] = [
-  { sourceId: 'kraken', pairId: 'BTCUSD', intervalId: '1D' },
-  { sourceId: 'kraken', pairId: 'ETHUSD', intervalId: '1D' },
-  { sourceId: 'kraken', pairId: 'XRPUSD', intervalId: '4h' },
+  { sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id, intervalId: '1h' },
+  { sourceId: 'dex', pairId: XAHAU_DEFAULT_PAIR.id, intervalId: '1h' },
+  { sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id, intervalId: '4h' },
 ];
 let extras: MiniState[] = defaultExtras.map((e) => ({ ...e }));
 const miniCharts: MiniChart[] = [];
@@ -1169,7 +1169,7 @@ function resizeCharts(): void {
 
 const PHONE_MQ = window.matchMedia('(max-width: 900px), (max-height: 500px) and (orientation: landscape)');
 const PORTRAIT_MQ = window.matchMedia('(max-width: 500px)');
-const MORE_ITEM_SELECTORS = ['#xrp-toggle', '#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
+const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
 const moreHomes = new Map<string, Comment>();
 
 function isPhoneLayout(): boolean {
@@ -1461,49 +1461,23 @@ function setLiveStatus(status: LiveStatus): void {
   const el = document.querySelector<HTMLElement>('#live-status');
   let mode: string = status;
   let label = status === 'live' ? t('toolbar.live') : status === 'connecting' ? t('toolbar.connecting') : t('toolbar.offline');
-  if (sourceId !== 'kraken') {
-    mode = feedError ? 'error' : 'delayed';
-    label = feedError ? t('toolbar.error') : t('toolbar.delayed');
-  } else if (feedError && status !== 'live') {
-    mode = 'error';
-    label = t('toolbar.error');
-  }
+  mode = feedError ? 'error' : 'delayed';
+  label = feedError ? t('toolbar.error') : t('toolbar.delayed');
   if (el) {
     el.dataset.live = mode;
     el.textContent = label;
-    el.title = sourceId === 'kraken' ? t('toolbar.liveTitle') : label;
+    el.title = label;
   }
   appEl.dataset.live = mode;
 }
 
-const live = new KrakenLive(
-  (pair, _srcInterval, candle) => {
-    if (sourceId !== 'kraken' || pair !== pairId) return;
-    const merged = mergeLiveCandle(lastCandles, candle, intervalId);
-    lastCandles = merged;
-    const last = merged[merged.length - 1];
-    if (last) {
-      if (isSyntheticChartType(chartType) || chartType === 'heikin') {
-        applyPriceData(merged, false);
-      } else {
-        const view = buildChartView(chartType, merged);
-        lastChartView = view;
-        writeSeriesUpdate(series, viewLastPoint(view));
-        applyIndicators();
-      }
-      evaluateAlerts('kraken', pair, last.close);
-    }
-  },
-  (pair, ticker) => {
-    watchlist?.updateQuote('kraken', pair, ticker);
-    evaluateAlerts('kraken', pair, ticker.last);
-  },
-  (status) => setLiveStatus(status),
-);
+const live = {
+  setChart(_pair: string | null, _interval: string | null) {},
+  setTickers(_pairs: string[]) {},
+};
 
 function syncLiveChart(): void {
-  if (sourceId === 'kraken') live.setChart(pairId, intervalId);
-  else live.setChart(null, null);
+  live.setChart(null, null);
 }
 
 let fitNextLoad = false;
@@ -1545,8 +1519,6 @@ async function loadChart(): Promise<void> {
     feedError = false;
     setLiveStatus(wsStatus);
     setStatus('');
-    if (!historyExhausted && candles.length < MAX_HISTORY) await loadOlderHistory();
-    if (seq !== loadSeq) return;
     setReady(true);
     setChartLoading('off');
     watchlist?.highlight(sourceId, pairId);
@@ -1915,7 +1887,6 @@ dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.data
   } else if (localStorage.getItem(DEX_MODE_KEY) === 'dex') setDexMode(true);
 }
 // Market data comes from XRPL and Xahau nodes. Leave the Kraken socket unstarted.
-// live.start();
 syncLiveChart();
 
 function setPaneCount(count: 1 | 2 | 4): void {
@@ -2672,11 +2643,6 @@ function syncSymbolChrome(): void {
     pre.classList.toggle('is-on', includePrePost);
     pre.setAttribute('aria-pressed', includePrePost ? 'true' : 'false');
   }
-  const toggle = document.querySelector<HTMLButtonElement>('#xrp-toggle');
-  if (toggle) {
-    const onXrpn = sourceId === 'yahoo' && pairId.toUpperCase() === 'XRPN';
-    toggle.textContent = onXrpn ? 'XRP' : 'XRPN';
-  }
   const tz = document.querySelector<HTMLSelectElement>('#tz-select');
   if (tz && document.activeElement !== tz) tz.value = chartTimeZone();
 }
@@ -2741,11 +2707,6 @@ function initChartChrome(): void {
     localStorage.setItem(PREPOST_KEY, includePrePost ? 'on' : 'off');
     syncSymbolChrome();
     void loadChart();
-  });
-  document.querySelector('#xrp-toggle')?.addEventListener('click', () => {
-    const onXrpn = sourceId === 'yahoo' && pairId.toUpperCase() === 'XRPN';
-    if (onXrpn) applySelection('kraken', 'XRPUSD');
-    else applySelection('yahoo', 'XRPN');
   });
   document.querySelector('#settings-png')?.addEventListener('click', () => void exportChartPng('file'));
   document.querySelector('#settings-png-copy')?.addEventListener('click', () => void exportChartPng('copy'));

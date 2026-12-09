@@ -173,13 +173,16 @@ async function sampleAmmPrices(
   network: DexNetwork,
   pair: DexPairRef,
   times: number[],
+  attempts = 3,
+  deadline = Number.POSITIVE_INFINITY,
 ): Promise<{ time: number; price: number }[]> {
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = 2;
+  const concurrency = 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
+    if (Date.now() > deadline) break;
     const chunk = times.slice(i, i + concurrency);
     const rows = await Promise.all(
       chunk.map(async (time) => {
@@ -191,7 +194,7 @@ async function sampleAmmPrices(
             params.asset = currencySpec(pair.base, pair.baseIssuer, network.native);
             params.asset2 = currencySpec(pair.quote, pair.quoteIssuer, network.native);
           }
-          const result = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', params);
+          const result = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', params, { attempts });
           const snap = parseAmmInfo(result, network.native);
           if (!snap) return null;
           return { time, price: snap.price };
@@ -212,18 +215,21 @@ async function sampleBookPrices(
   network: DexNetwork,
   pair: DexPairRef,
   times: number[],
+  attempts = 3,
+  deadline = Number.POSITIVE_INFINITY,
 ): Promise<{ time: number; price: number }[]> {
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = 2;
+  const concurrency = 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
+    if (Date.now() > deadline) break;
     const chunk = times.slice(i, i + concurrency);
     const rows = await Promise.all(chunk.map(async (time) => {
       const index = estimateLedgerIndex(current.index, current.closeTime, time);
       try {
-        const quote = await fetchBookMid(network, pair, index);
+        const quote = await fetchBookMid(network, pair, index, attempts);
         return quote.mid != null ? { time, price: quote.mid } : null;
       } catch {
         return null;
@@ -237,7 +243,7 @@ async function sampleBookPrices(
   return out;
 }
 
-async function fetchBookMid(network: DexNetwork, pair: DexPairRef, ledgerIndex: number | 'validated' = 'validated') {
+async function fetchBookMid(network: DexNetwork, pair: DexPairRef, ledgerIndex: number | 'validated' = 'validated', attempts = 3) {
   const base = currencySpec(pair.base, pair.baseIssuer, network.native);
   const quote = currencySpec(pair.quote, pair.quoteIssuer, network.native);
   const [askRes, bidRes] = await Promise.all([
@@ -246,13 +252,13 @@ async function fetchBookMid(network: DexNetwork, pair: DexPairRef, ledgerIndex: 
       taker_pays: quote,
       limit: 5,
       ledger_index: ledgerIndex,
-    }),
+    }, { attempts }),
     ledgerRpc<{ offers?: { TakerGets?: LedgerAmount; TakerPays?: LedgerAmount }[] }>(network, 'book_offers', {
       taker_gets: quote,
       taker_pays: base,
       limit: 5,
       ledger_index: ledgerIndex,
-    }),
+    }, { attempts }),
   ]);
   const asks = (askRes.offers ?? [])
     .map((o) => bookQualityToPrice(o, pair.base, pair.quote, network.native))
@@ -290,6 +296,46 @@ function appendLastPrice(candles: Candle[], time: number, price: number): Candle
   return candles;
 }
 
+async function retryLedger<T>(fn: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      last = err;
+      await new Promise((resolve) => setTimeout(resolve, 400 * (i + 1)));
+    }
+  }
+  throw last;
+}
+
+function mergeCandlePreferTrades(trades: Candle[], sampled: Candle[]): Candle[] {
+  const byTime = new Map(sampled.map((c) => [c.time, c]));
+  for (const candle of trades) byTime.set(candle.time, candle);
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
+function candlesFromSamples(samples: { time: number; price: number }[], step: number): Candle[] {
+  const buckets = new Map<number, number[]>();
+  for (const sample of samples) {
+    if (!(sample.price > 0) || !Number.isFinite(sample.price)) continue;
+    const bucket = Math.floor(sample.time / step) * step;
+    const prices = buckets.get(bucket) ?? [];
+    prices.push(sample.price);
+    buckets.set(bucket, prices);
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([time, prices]) => ({
+      time,
+      open: prices[0]!,
+      high: Math.max(...prices),
+      low: Math.min(...prices),
+      close: prices[prices.length - 1]!,
+      volume: 0,
+    }));
+}
+
 async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interval: IntervalId, opts?: CandleQuery): Promise<Candle[]> {
   const step = bucketSeconds(interval);
   const now = Math.floor(Date.now() / 1000);
@@ -298,7 +344,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   let candles: Candle[] = [];
   if (pair.kind === 'amm' && pair.account) {
     const live = { ...pair };
-    const info = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' });
+    const info = await retryLedger(() => ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' }, { attempts: 1 }));
     const snap = parseAmmInfo(info, network.native);
     if (snap) {
       live.account = snap.account;
@@ -307,34 +353,38 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
       live.label = `${live.base}/${live.quote}`;
       rememberDexPair(live);
     }
-    try {
-      const txs = await fetchAmmAccountTx(network, live.account!);
-      const trades = tradesFromAccountTx(txs, live.account!, network.native);
-      candles = aggregateTrades(trades, step);
-    } catch (err) {
-      if (!snap || !Number.isFinite(snap.price)) throw err;
+    if (opts?.before != null) {
+      try {
+        const txs = await fetchAmmAccountTx(network, live.account!, 1);
+        const trades = tradesFromAccountTx(txs, live.account!, network.native);
+        candles = aggregateTrades(trades, step);
+      } catch (err) {
+        if (!snap || !Number.isFinite(snap.price)) throw err;
+      }
     }
     if (snap && Number.isFinite(snap.price) && opts?.before === undefined) {
       appendLastPrice(candles, lastTime, snap.price);
     }
     const oldestTrade = candles[0]?.time;
-    const need = sampleTimes(interval, lastTime, sampleCount);
-    const missing = need.filter((t) => !oldestTrade || t < oldestTrade - step);
-    if (missing.length) {
+    const want = opts?.before == null ? 12 : sampleCount;
+    const buckets = sampleTimes(interval, lastTime, want).filter((t) => !oldestTrade || t < oldestTrade - step);
+    if (buckets.length) {
       try {
-        const samples = await sampleAmmPrices(network, live, missing);
-        candles = mergeSamples(candles, samples);
+        const probe = opts?.before == null ? buckets.flatMap((t) => [t, t + Math.floor(step / 2)]) : buckets;
+        const samples = await sampleAmmPrices(network, live, probe, opts?.before == null ? 1 : 2, opts?.before == null ? Date.now() + 12_000 : Number.POSITIVE_INFINITY);
+        candles = mergeCandlePreferTrades(candles, candlesFromSamples(samples, step));
       } catch {
         /* keep trades / current price already collected */
       }
     }
   } else if (pair.kind === 'book') {
-    const quote = await fetchBookMid(network, pair, 'validated');
+    const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', 1));
     const mid = quote.mid;
-    const times = sampleTimes(interval, lastTime, sampleCount);
+    const buckets = sampleTimes(interval, lastTime, opts?.before == null ? 12 : sampleCount);
+    const times = opts?.before == null ? buckets.flatMap((t) => [t, t + Math.floor(step / 2)]) : buckets;
     try {
-      const samples = await sampleBookPrices(network, pair, times);
-      candles = mergeSamples([], samples);
+      const samples = await sampleBookPrices(network, pair, times, opts?.before == null ? 1 : 2, opts?.before == null ? Date.now() + 12_000 : Number.POSITIVE_INFINITY);
+      candles = opts?.before == null ? candlesFromSamples(samples, step) : mergeSamples([], samples);
     } catch {
       candles = [];
     }
@@ -391,8 +441,11 @@ export const dex: DataSource = {
     if (!pair) throw new Error('No DEX pair selected');
     rememberDexPair(pair);
     const network = getDexNetwork(pair.networkId) ?? currentDexNetwork();
+    if (pair.networkId === 'xrpl' || pair.networkId === 'xahau') {
+      const ledgerPair = pair.kind === 'gt' ? { ...pair, kind: 'book' as const } : pair;
+      return fetchLedgerCandles(network, ledgerPair, interval, opts);
+    }
     if (pair.kind === 'gt') return fetchGtCandles(pair, interval, opts);
-    if (pair.networkId === 'xrpl' || pair.networkId === 'xahau') return fetchLedgerCandles(network, pair, interval, opts);
     const fromGecko = await fetchCandlesPreferringGecko(pair, interval, opts);
     if (fromGecko) return fromGecko;
     return fetchLedgerCandles(network, pair, interval, opts);

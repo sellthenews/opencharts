@@ -132,5 +132,5 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   // Leaving DEX mode brings back the chart you had
   await page.locator('#dex-btn').click();
   await expect(page.locator('#dex-panel')).toBeHidden();
-  await expect(page.locator('#source')).toHaveValue('kraken');
+  await expect(page.locator('#source')).toHaveValue('dex');
 });

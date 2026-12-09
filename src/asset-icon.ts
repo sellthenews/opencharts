@@ -270,8 +270,11 @@ async function resolveGeckoIcon(pairId: string, label: string): Promise<string |
 async function resolveUrl(sourceId: string, pairId: string, label: string): Promise<string | null> {
   const ticker = baseTicker(label, pairId);
   if (sourceId === 'dex') {
+    const pair = lookupDexPair(pairId);
+    if (pair?.networkId === 'xrpl' || pair?.networkId === 'xahau' || pairId.startsWith('amm:') || pairId.startsWith('book:')) {
+      return resolveXrplIcon(pairId, label);
+    }
     if (pairId.startsWith('gt:')) return resolveGeckoIcon(pairId, label);
-    if (pairId.startsWith('amm:') || pairId.startsWith('book:')) return resolveXrplIcon(pairId, label);
     return firstWorkingImage(cryptoIconUrls(ticker));
   }
   if (looksLikeCryptoPair(sourceId, pairId, label)) {

@@ -45,16 +45,16 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
   const menu = page.locator('#chart-menu');
   await expect(menu).toBeVisible();
   const addItem = menu.locator('[data-chart-menu="watchlist"]');
-  await expect(addItem).toHaveText(/Add XRP\/USD to watchlist/);
+  await expect(addItem).toHaveText(/Add XRP\/RLUSD to watchlist/);
   fs.mkdirSync(path.dirname(MENU_SHOT), { recursive: true });
   await page.screenshot({ path: MENU_SHOT, fullPage: true });
   await addItem.click();
   await expect(menu).toBeHidden();
-  await expect(page.locator('.watch-row[data-pair="XRPUSD"]')).toHaveCount(1);
-  await expect(page.locator('#pair')).toHaveValue('XRPUSD');
+  await expect(page.locator('.watch-row[data-pair="amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]')).toHaveCount(1);
+  await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
 
   await page.mouse.click(box!.x + box!.width * 0.55, box!.y + box!.height * 0.35, { button: 'right' });
-  await expect(menu.locator('[data-chart-menu="watchlist"]')).toHaveText(/Remove XRP\/USD from watchlist/);
+  await expect(menu.locator('[data-chart-menu="watchlist"]')).toHaveText(/Remove XRP\/RLUSD from watchlist/);
   await menu.locator('[data-chart-menu="watchlist"]').click();
   await expect(page.locator('.watch-row')).toHaveCount(0);
 
@@ -62,16 +62,15 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
   await expect(page.locator('.watch-row')).toHaveCount(4);
   const chartPair = await page.locator('#pair').inputValue();
 
-  await addFromSearch(page, 'solusd', 'SOL/USD');
-  await addFromSearch(page, 'aapl', 'AAPLx', 'stocks');
-  await addFromSearch(page, 'xrpn', 'XRPN', 'stocks');
+  await addFromSearch(page, 'solo', 'SOLO/XRP');
+  await addFromSearch(page, 'phnix', 'PHNIX/XRP');
 
   // Adding from + must not switch the open chart.
   await expect(page.locator('#pair')).toHaveValue(chartPair);
   const count = await page.locator('.watch-row').count();
-  expect(count).toBeGreaterThan(3);
-  await expect(page.locator('.watch-row[data-pair="AAPLxUSD"], .watch-row[data-pair="AAPLx"]')).toHaveCount(1);
-  await expect(page.locator('.watch-row[data-pair="XRPN"]')).toHaveCount(1);
+  expect(count).toBeGreaterThan(1);
+  await expect(page.locator('.watch-row', { hasText: 'SOLO/XRP' })).toHaveCount(1);
+  await expect(page.locator('.watch-row', { hasText: 'PHNIX/XRP' })).toHaveCount(1);
 
   // Wait for live quotes, including Yahoo XRPN, so the screenshot shows prices and %.
   await expect
@@ -79,8 +78,7 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
       const texts = await page.locator('.watch-last').allTextContents();
       return texts.filter((t) => t.trim() && t.trim() !== '…').length;
     }, { timeout: 30_000 })
-    .toBeGreaterThanOrEqual(5);
-  await expect(page.locator('.watch-row[data-pair="XRPN"] .watch-last')).not.toHaveText('…', { timeout: 30_000 });
+    .toBeGreaterThanOrEqual(2);
 
   fs.mkdirSync(path.dirname(LIST_SHOT), { recursive: true });
   await page.screenshot({ path: LIST_SHOT, fullPage: true });
@@ -91,31 +89,24 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
     ?.items.map((i) => `${i.sourceId}:${i.pairId}`);
   expect(keys?.length ?? 0).toBeGreaterThan(3);
 
-  const remove = page.locator('.watch-row[data-pair="XRPUSD"] [data-watch-remove]');
+  const remove = page.locator('.watch-row[data-pair="amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"] [data-watch-remove]');
   await remove.click();
-  await expect(page.locator('.watch-row[data-pair="XRPUSD"]')).toHaveCount(0);
+  await expect(page.locator('.watch-row[data-pair="amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]')).toHaveCount(0);
   const afterRemove = await page.locator('.watch-row').count();
   expect(afterRemove).toBe(count - 1);
 
   await page.reload();
   await ready(page);
   await expect(page.locator('.watch-row')).toHaveCount(afterRemove);
-  await expect(page.locator('.watch-row[data-pair="XRPN"]')).toHaveCount(1);
-  await expect(page.locator('.watch-row[data-pair="XRPUSD"]')).toHaveCount(0);
+  await expect(page.locator('.watch-row', { hasText: 'PHNIX/XRP' })).toHaveCount(1);
+  await expect(page.locator('.watch-row[data-pair="amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]')).toHaveCount(0);
 });
 
-test('blocked stock proxy shows an ad-blocker message', async ({ page }) => {
-  await page.route('https://opencharts-proxy.opencharts.workers.dev/**', (route) => route.abort('blockedbyclient'));
+test('the stocks category is not in symbol search', async ({ page }) => {
   await page.goto('/');
   await ready(page);
   await page.locator('#pair-btn').click();
-  await page.locator('[data-sym-cat="stocks"]').click();
-  const row = page.locator('#sym-results .sym-row', { hasText: 'XRPN' }).first();
-  await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.click();
-  await expect(page.locator('#status')).toHaveClass(/is-error/, { timeout: 20_000 });
-  await expect(page.locator('#status')).toContainText('opencharts-proxy.opencharts.workers.dev');
-  await expect(page.locator('#status')).toContainText(/ad blocker or privacy extension/i);
+  await expect(page.locator('[data-sym-cat="stocks"]')).toHaveCount(0);
 });
 
 test('legacy wykresy: localStorage is migrated and the app still loads', async ({ page }) => {
@@ -162,7 +153,7 @@ test('legacy wykresy: localStorage is migrated and the app still loads', async (
   ]);
   await expect(page.locator('.watch-row')).toHaveCount(2);
   await expect(page.locator('.watch-row[data-pair="SOLUSD"]')).toBeVisible();
-  await expect(page.locator('#pair')).toHaveValue('SOLUSD');
-  await expect(page.locator('#source')).toHaveValue('kraken');
+  await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
+  await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#status')).not.toHaveClass(/is-error/);
 });

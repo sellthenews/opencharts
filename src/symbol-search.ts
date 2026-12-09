@@ -5,7 +5,6 @@ import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { coinName } from './coin-names';
 import { onLangChange, t } from './i18n';
 
-import { STOCKS_PROXY_UNCONFIGURED, getStocksProxyUrl } from './config';
 import {
   type CategoryFilter,
   type SourceFilter,
@@ -13,13 +12,10 @@ import {
   formatPairLabel,
   loadAllSymbols,
   searchSymbols,
-  symbolFromYahooQuote,
 } from './sources/catalog';
-import { searchYahooQuotes } from './sources/yahoo';
 import { searchDexSymbols } from './sources/dex';
 import { DEX_NETWORKS, loadDexNetworkId } from './sources/dex-networks';
 import { exchangeMeta, listingMeta } from './sources/exchange-meta';
-import { SECTORS } from './sources/sectors';
 import { lookupDexPair } from './sources/dex';
 import { pairVerificationBadge } from './dex/token-verification';
 
@@ -41,7 +37,7 @@ function isTextField(el: EventTarget | null): boolean {
 }
 
 
-export type SymbolTab = 'all' | 'crypto' | 'stocks' | 'dex' | 'xrpl' | 'xahau';
+export type SymbolTab = 'dex' | 'xrpl' | 'xahau';
 
 const RECENT_KEY = 'opencharts:sym-recent';
 const RECENT_MAX = 8;
@@ -71,18 +67,6 @@ function highlight(text: string, query: string): string {
   return `${escapeHtml(text.slice(0, at))}<mark>${escapeHtml(text.slice(at, at + needle.length))}</mark>${escapeHtml(text.slice(at + needle.length))}`;
 }
 
-/** Fixed starting points shown when nothing is typed yet. */
-const POPULAR: Array<{ sourceId: string; base: string; quote?: string }> = [
-  { sourceId: 'kraken', base: 'XRP', quote: 'USD' },
-  { sourceId: 'kraken', base: 'BTC', quote: 'USD' },
-  { sourceId: 'kraken', base: 'ETH', quote: 'USD' },
-  { sourceId: 'kraken', base: 'SOL', quote: 'USD' },
-  { sourceId: 'yahoo', base: 'XRPN' },
-  { sourceId: 'yahoo', base: 'AAPL' },
-  { sourceId: 'yahoo', base: 'NVDA' },
-  { sourceId: 'yahoo', base: 'MSTR' },
-];
-
 export function initSymbolSearch(opts: {
   modal: HTMLElement;
   input: HTMLInputElement;
@@ -97,11 +81,11 @@ export function initSymbolSearch(opts: {
   onAdd?: (sourceId: string, pairId: string) => void;
 }): { open: (query?: string, mode?: 'chart' | 'add') => void; close: () => void; setCurrent: (sourceId: string, pairId: string) => void; ready: Promise<void> } {
   let items: SymbolInfo[] = [];
-  let tab: SymbolTab = 'all';
-  let src = 'all';
+  let tab: SymbolTab = 'xrpl';
+  let src = 'dex:xrpl';
   let active = 0;
   let visible: SymbolInfo[] = [];
-  let current = { sourceId: 'kraken', pairId: 'XRPUSD' };
+  let current = { sourceId: 'dex', pairId: 'amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3' };
   let open = false;
   let mode: 'chart' | 'add' = 'chart';
   const sectorEl = opts.modal.querySelector<HTMLSelectElement>('#sym-sector');
@@ -126,9 +110,7 @@ export function initSymbolSearch(opts: {
   function fillSectorOptions(): void {
     if (!sectorEl) return;
     const current = sector;
-    sectorEl.innerHTML =
-      `<option value="all">${escapeHtml(t('sym.allSectors'))}</option>` +
-      SECTORS.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    sectorEl.innerHTML = `<option value="all">${escapeHtml(t('sym.allSectors'))}</option>`;
     sectorEl.value = [...sectorEl.options].some((o) => o.value === current) ? current : 'all';
     sector = sectorEl.value;
   }
@@ -139,32 +121,21 @@ export function initSymbolSearch(opts: {
       el.classList.toggle('is-active', on);
       el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (sectorWrap) sectorWrap.hidden = tab !== 'stocks' && tab !== 'all';
+    if (sectorWrap) sectorWrap.hidden = true;
     fillSourceOptions();
   }
 
   function setTab(next: SymbolTab): void {
-    tab = next;
-    if (next === 'xrpl') src = 'dex:xrpl';
-    else if (next === 'xahau') src = 'dex:xahau';
-    else if (next === 'dex') {
-      if (!src.startsWith('dex:')) src = 'all';
-    } else if (next === 'stocks') {
-      if (!['all', 'sp500', 'stoxx', 'gpw', 'yahoo'].includes(src)) src = 'all';
-    } else if (next === 'crypto') {
-      if (!['all', 'kraken', 'binance', 'coinbase', 'bitstamp', 'calc'].includes(src)) src = 'all';
-    } else if (src.startsWith('dex:') || ['sp500', 'stoxx', 'gpw'].includes(src)) src = 'all';
+    tab = next === 'xahau' ? 'xahau' : next === 'dex' ? 'dex' : 'xrpl';
+    if (tab === 'xrpl') src = 'dex:xrpl';
+    else if (tab === 'xahau') src = 'dex:xahau';
+    else if (!src.startsWith('dex:')) src = 'dex:xrpl';
     paintControls();
   }
 
   function setSource(next: string): void {
-    src = next;
-    if (next === 'dex:xrpl') tab = 'xrpl';
-    else if (next === 'dex:xahau') tab = 'xahau';
-    else if (next.startsWith('dex:')) tab = 'dex';
-    else if (next === 'yahoo' || next === 'sp500' || next === 'stoxx' || next === 'gpw') tab = 'stocks';
-    else if (tab === 'dex' || tab === 'xrpl' || tab === 'xahau') tab = 'all';
-    else if (next !== 'all' && tab === 'stocks') tab = 'crypto';
+    src = next === 'dex:xahau' ? 'dex:xahau' : 'dex:xrpl';
+    tab = src === 'dex:xahau' ? 'xahau' : 'xrpl';
     paintControls();
   }
 
@@ -254,32 +225,13 @@ export function initSymbolSearch(opts: {
     else opts.onSelect(item.sourceId, item.id);
   }
 
-  /* ---- remote search (Yahoo, DEX) ---- */
+  /* ---- remote DEX search ---- */
 
-  let yahooHits: SymbolInfo[] = [];
-  let yahooTimer: ReturnType<typeof setTimeout> | undefined;
-  let yahooAbort: AbortController | null = null;
-  let yahooFor = '';
   let dexHits: SymbolInfo[] = [];
   let dexTimer: ReturnType<typeof setTimeout> | undefined;
   let dexAbort: AbortController | null = null;
   let dexFor = '';
   let dexNet = '';
-
-  function needsProxyHint(): boolean {
-    const { filter, category } = effective();
-    return !getStocksProxyUrl() && (category === 'stocks' || filter === 'yahoo');
-  }
-
-  function yahooSearchEnabled(): boolean {
-    if (!getStocksProxyUrl()) return false;
-    const { filter, category } = effective();
-    if (filter !== 'all' && filter !== 'yahoo') return false;
-    if (category !== 'stocks' && category !== 'all') return false;
-    const len = opts.input.value.trim().length;
-    if (category === 'all' && filter !== 'yahoo' && len < 2) return false;
-    return len >= 1;
-  }
 
   function mergeHits(local: SymbolInfo[], remote: SymbolInfo[]): SymbolInfo[] {
     const seen = new Set(local.map((s) => `${s.sourceId}:${s.id.toLowerCase()}`));
@@ -291,40 +243,6 @@ export function initSymbolSearch(opts: {
       extra.push(item);
     }
     return [...local, ...extra].slice(0, 100);
-  }
-
-  function scheduleYahooSearch(): void {
-    if (yahooTimer !== undefined) clearTimeout(yahooTimer);
-    yahooAbort?.abort();
-    yahooAbort = null;
-    if (!yahooSearchEnabled()) {
-      yahooHits = [];
-      yahooFor = '';
-      return;
-    }
-    const q = opts.input.value.trim();
-    yahooTimer = setTimeout(() => {
-      void runYahooSearch(q);
-    }, 300);
-  }
-
-  async function runYahooSearch(q: string): Promise<void> {
-    yahooAbort?.abort();
-    const ac = new AbortController();
-    yahooAbort = ac;
-    try {
-      const quotes = await searchYahooQuotes(q);
-      if (ac.signal.aborted) return;
-      yahooHits = quotes
-        .filter((row) => row.symbol)
-        .map((row) => symbolFromYahooQuote(row.symbol!, row.shortname || row.longname));
-      yahooFor = q;
-    } catch {
-      if (ac.signal.aborted) return;
-      yahooHits = [];
-      yahooFor = q;
-    }
-    if (open && opts.input.value.trim() === q) renderResults();
   }
 
   function dexSearchEnabled(): boolean {
@@ -379,29 +297,10 @@ export function initSymbolSearch(opts: {
   /* ---- rendering ---- */
 
   function render(): void {
-    if (!yahooSearchEnabled()) {
-      yahooHits = [];
-      yahooFor = '';
-    }
     opts.clearBtn.hidden = opts.input.value.length === 0;
     syncPlaceholder();
     renderResults();
-    scheduleYahooSearch();
     scheduleDexSearch();
-  }
-
-  function popularItems(): SymbolInfo[] {
-    const out: SymbolInfo[] = [];
-    for (const want of POPULAR) {
-      const hit = items.find(
-        (s) =>
-          s.sourceId === want.sourceId &&
-          (s.base.toUpperCase() === want.base || s.base.toUpperCase() === (want.base === 'BTC' ? 'XBT' : want.base) || s.id.toUpperCase() === want.base) &&
-          (!want.quote || s.quote.toUpperCase() === want.quote),
-      );
-      if (hit) out.push(hit);
-    }
-    return out;
   }
 
   function typeOf(item: SymbolInfo): { key: string; label: string } {
@@ -416,7 +315,7 @@ export function initSymbolSearch(opts: {
     if (tab === 'xrpl' || src === 'dex:xrpl') return net === 'xrpl';
     if (tab === 'xahau' || src === 'dex:xahau') return net === 'xahau';
     if (tab === 'dex' && src.startsWith('dex:')) return net === src.slice(4);
-    return tab !== 'stocks' && tab !== 'crypto';
+    return true;
   }
 
   function rowHtml(item: SymbolInfo, i: number, query: string): string {
@@ -448,40 +347,18 @@ export function initSymbolSearch(opts: {
   function renderResults(): void {
     const q = opts.input.value.trim();
     const { filter, category } = effective();
-    const limit = !q && category === 'stocks' ? 800 : 100;
+    const limit = 100;
     const local = searchSymbols(opts.input.value, filter, items, limit, category, sector).filter(onThisNetwork);
     const loaded = items.length > 0;
-    const remoteYahoo = loaded && yahooFor === q ? yahooHits : [];
     const remoteDex = loaded && dexFor === q && dexNet === dexNetworkId() ? dexHits : [];
-    const banner = needsProxyHint() ? `<p class="sym-banner" role="status">${STOCKS_PROXY_UNCONFIGURED}</p>` : '';
 
-    let html = banner;
-    if (!q && tab === 'all' && src === 'all') {
-      const recent = readRecent();
-      const popular = popularItems().filter((p) => !recent.some((r) => r.sourceId === p.sourceId && r.id === p.id));
-      visible = [...recent, ...popular];
-      if (active >= visible.length) active = 0;
-      if (recent.length) {
-        html += `<div class="sym-section"><span>${escapeHtml(t('sym.recent'))}</span><button type="button" class="sym-clear-recent" data-sym-clear-recent>${escapeHtml(t('sym.clearRecent'))}</button></div>`;
-        html += recent.map((item, i) => rowHtml(item, i, '')).join('');
-      }
-      if (popular.length) {
-        html += `<div class="sym-section"><span>${escapeHtml(t('sym.popular'))}</span></div>`;
-        html += popular.map((item, i) => rowHtml(item, recent.length + i, '')).join('');
-      }
-      if (!visible.length) html += `<p class="sym-empty">${escapeHtml(items.length ? t('sym.noResults') : t('sym.loading'))}</p>`;
-      opts.results.innerHTML = html;
-      hydrateAssetIcons(opts.results);
-      return;
-    }
-
-    visible = mergeHits(local, [...remoteYahoo, ...remoteDex]);
+    visible = mergeHits(local, remoteDex);
     if (active >= visible.length) active = 0;
     if (!visible.length) {
-      opts.results.innerHTML = `${banner}<p class="sym-empty">${escapeHtml(items.length ? t('sym.noResults') : t('sym.loading'))}</p>`;
+      opts.results.innerHTML = `<p class="sym-empty">${escapeHtml(items.length ? t('sym.noResults') : t('sym.loading'))}</p>`;
       return;
     }
-    opts.results.innerHTML = banner + visible.map((item, i) => rowHtml(item, i, q)).join('');
+    opts.results.innerHTML = visible.map((item, i) => rowHtml(item, i, q)).join('');
     hydrateAssetIcons(opts.results);
   }
 
@@ -497,8 +374,8 @@ export function initSymbolSearch(opts: {
       tab = loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
       src = `dex:${tab}`;
     } else {
-      tab = 'all';
-      src = 'all';
+      tab = 'xrpl';
+      src = 'dex:xrpl';
     }
     paintControls();
     syncPlaceholder();
@@ -517,7 +394,7 @@ export function initSymbolSearch(opts: {
   opts.tabs.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-sym-cat]');
     if (!btn) return;
-    setTab((btn.dataset.symCat as SymbolTab) ?? 'all');
+    setTab((btn.dataset.symCat as SymbolTab) ?? 'xrpl');
     active = 0;
     render();
     opts.input.focus();

@@ -6,9 +6,9 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>Swapwick</title>
-    <meta name="description" content="Swapwick is a free, open-source candlestick chart. Indicators, drawings, and alerts. DEX trading is not live yet." />
+    <meta name="description" content="Swapwick is a full-screen chart and DEX for XRPL, Xahau, and verified on-chain RWA." />
     <meta property="og:title" content="Swapwick" />
-    <meta property="og:description" content="A free candlestick chart for crypto, stocks, and DEX pairs. No paid tier." />
+    <meta property="og:description" content="A full-screen terminal for XRPL, Xahau, and verified on-chain RWA." />
     <meta name="theme-color" content="#0e1116" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -74,7 +74,7 @@
         <div class="intro-hero">
           <p class="intro-kicker" data-i18n="land.heroKicker">Free and open source</p>
           <h1 id="intro-title" tabindex="-1" data-i18n="land.heroTitle">Your chart is one click away.</h1>
-          <p class="intro-lead" data-i18n="land.heroLead">Crypto, stocks, and DEX pairs. Indicator settings, four price scales, and a drawing list are on the chart when it opens.</p>
+          <p class="intro-lead" data-i18n="land.heroLead">XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.</p>
           <div class="intro-cta">
             <button type="button" id="intro-open-hero" class="intro-btn intro-btn-primary" data-i18n="land.openFree">Open the chart, free</button>
             <button type="button" id="intro-support-hero" class="intro-btn intro-btn-ghost" data-i18n="land.support">Help us ship DEX trading</button>
@@ -285,7 +285,6 @@
           <button type="button" id="pair-btn" title="Search symbol (start typing)" data-i18n-title="toolbar.searchSymbol">XRP/USD</button>
           <span id="pair-src" class="pair-src" aria-hidden="true"></span>
           <span id="pair-verify" class="pair-verify"></span>
-          <button type="button" id="xrp-toggle" title="Switch between XRP and XRPN" data-i18n-title="toolbar.xrpToggle">XRPN</button>
           <select id="pair" data-pair class="visually-hidden" tabindex="-1" aria-hidden="true"></select>
         </label>
 
@@ -337,13 +336,7 @@
 
         <div class="toolbar-right">
         <div class="connect-wallet">
-          <button type="button" id="connect-wallet-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="connect-wallet-menu">Connect wallet</button>
-          <div id="connect-wallet-menu" class="connect-wallet-menu" hidden role="menu">
-            <button type="button" data-wallet="xaman">Xaman</button>
-            <button type="button" data-wallet="crossmark">Crossmark</button>
-            <button type="button" data-wallet="gemwallet">GemWallet</button>
-            <button type="button" data-wallet="walletconnect" disabled title="WalletConnect needs a project id. It is off in this build.">WalletConnect</button>
-          </div>
+          <button type="button" id="connect-wallet-btn">Connect Xaman</button>
           <span id="connect-wallet-addr" class="connect-wallet-addr" hidden></span>
           <button type="button" id="connect-wallet-out" hidden>Disconnect</button>
         </div>
@@ -432,7 +425,7 @@
                 <div id="compare-list" class="compare-list"></div>
               </div>
             </div>
-            <span id="live-status" class="live-status settings-live" data-live="off" title="Public Kraken WebSocket (OHLC and ticker)" data-i18n-title="toolbar.liveTitle">Offline</span>
+            <span id="live-status" class="live-status settings-live" data-live="off" title="Prices refresh from the ledger" data-i18n-title="toolbar.liveTitle">Offline</span>
             <div class="settings-sep" role="separator"></div>
             <button type="button" role="menuitem" id="settings-export" data-i18n="toolbar.exportData">Export data</button>
             <button type="button" role="menuitem" id="settings-import" data-i18n="toolbar.importData">Import data</button>
@@ -570,7 +563,7 @@
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <a href="./privacy.html" data-i18n="toolbar.privacy">Privacy</a>
         <span class="site-foot-sep" aria-hidden="true">·</span>
-        <span class="site-foot-credit"><span data-i18n="toolbar.dataFrom">Data:</span> <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> · <a href="https://finnhub.io/" target="_blank" rel="noopener noreferrer">Finnhub</a> · <a href="https://stooq.pl/" target="_blank" rel="noopener noreferrer">Stooq</a></span>
+        <span class="site-foot-credit"><span data-i18n="toolbar.dataFrom">Data:</span> XRPL · Xahau</span>
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <span class="site-foot-credit"><a href="https://www.npmjs.com/package/lightweight-charts" target="_blank" rel="noopener noreferrer">lightweight-charts</a></span>
         <span class="site-foot-sep" aria-hidden="true">·</span>
@@ -664,11 +657,7 @@
           </div>
           <div class="sym-controls">
             <div id="sym-cats" class="sym-tabs" role="tablist" aria-label="Asset type" data-i18n-aria="sym.assetType">
-              <button type="button" role="tab" data-sym-cat="all" class="is-active" data-i18n="sym.all">All</button>
-              <button type="button" role="tab" data-sym-cat="crypto" data-i18n="sym.crypto">Crypto</button>
-              <button type="button" role="tab" data-sym-cat="stocks" data-i18n="sym.stocks">Stocks</button>
-              <button type="button" role="tab" data-sym-cat="dex">DEX</button>
-              <button type="button" role="tab" data-sym-cat="xrpl">XRPL</button>
+              <button type="button" role="tab" data-sym-cat="xrpl" class="is-active">XRPL</button>
               <button type="button" role="tab" data-sym-cat="xahau">Xahau</button>
             </div>
             <label class="sym-source" id="sym-sector-wrap">

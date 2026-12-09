@@ -16,28 +16,25 @@ function sampleBackup(): string {
         name: 'Imported',
         items: [],
         sections: [
-          { id: 's1', name: 'FX', collapsed: false, items: [{ sourceId: 'yahoo', pairId: 'USDPLN=X' }] },
-          { id: 's2', name: 'INDEX', collapsed: false, items: [{ sourceId: 'yahoo', pairId: '^GSPC' }] },
+          { id: 's1', name: 'XRPL', collapsed: false, items: [{ sourceId: 'dex', pairId: XAH_USD }] },
+          { id: 's2', name: 'TOKENS', collapsed: false, items: [{ sourceId: 'dex', pairId: PHNIX }] },
           {
             id: 's3',
-            name: 'CRYPTO',
+            name: 'BOOKS',
             collapsed: false,
             items: [
-              { sourceId: 'kraken', pairId: 'XRPUSD' },
+              { sourceId: 'dex', pairId: 'amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3' },
               { sourceId: 'dex', pairId: PHNIX },
               { sourceId: 'dex', pairId: XAH_USD },
             ],
           },
           {
             id: 's4',
-            name: 'ANALYSIS',
+            name: 'AGAIN',
             collapsed: false,
             items: [
-              { sourceId: 'calc', pairId: 'XLMXRP' },
-              { sourceId: 'kraken', pairId: 'XRPUSD' },
-              { sourceId: 'kraken', pairId: 'XRPBTC' },
-              { sourceId: 'calc', pairId: 'BTC.D' },
-              { sourceId: 'calc', pairId: 'XRP.D' },
+              { sourceId: 'dex', pairId: XAH_USD },
+              { sourceId: 'dex', pairId: 'amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3' },
             ],
           },
         ],
@@ -64,7 +61,7 @@ test('importing a watchlist file adds its sections, keeps old lists and fills pr
       JSON.stringify({
         activeId: 'moje',
         lists: [
-          { id: 'moje', name: 'Moje', items: [{ sourceId: 'kraken', pairId: 'ETHUSD' }], sections: [] },
+          { id: 'moje', name: 'Moje', items: [{ sourceId: 'dex', pairId: PHNIX }], sections: [] },
           { id: 'krypto', name: 'Krypto', items: [], sections: [] },
         ],
       }),
@@ -85,7 +82,7 @@ test('importing a watchlist file adds its sections, keeps old lists and fills pr
 
   const rows = page.locator('.watch-row');
   const total = await rows.count();
-  expect(total).toBeGreaterThanOrEqual(9);
+  expect(total).toBeGreaterThanOrEqual(6);
   // every row gets a price (not the loading dots and not a dash)
   await expect
     .poll(async () => (await page.locator('.watch-row .watch-last').allTextContents()).filter((x) => !/^[0-9]/.test(x.trim())).length, {
@@ -95,10 +92,10 @@ test('importing a watchlist file adds its sections, keeps old lists and fills pr
     .toBe(0);
 
   // the same pair in two sections: removing one keeps the other
-  const xrp = page.locator('.watch-row[data-watch-key="kraken:XRPUSD"]');
+  const xrp = page.locator('.watch-row[data-watch-key="dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]');
   expect(await xrp.count()).toBe(2);
   await xrp.last().locator('[data-watch-remove]').click();
-  await expect(page.locator('.watch-row[data-watch-key="kraken:XRPUSD"]')).toHaveCount(1);
+  await expect(page.locator('.watch-row[data-watch-key="dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]')).toHaveCount(1);
 
   // a DEX row (id contains colons) can be removed too
   const dexRow = page.locator('.watch-row[data-source="dex"]').first();

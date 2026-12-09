@@ -7,7 +7,6 @@ import path from 'node:path';
 
 const SHOT = path.resolve('screenshots-test');
 const XRPL_PAIR = 'amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3';
-const ETH_PAIR = 'gt:eth:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640';
 const XAHAU_PAIR = 'book:xahau:XAH:EVR.rEvernodee8dJLaFsujS6q1EiXvZYmHXr8';
 
 async function waitReady(page: Page, timeout = 90_000): Promise<void> {
@@ -20,7 +19,7 @@ test('DEX network select splits XRPL, Xahau and GeckoTerminal charts', async ({ 
   await page.goto('/');
   await waitReady(page, 45_000);
 
-  await expect(page.locator('#source')).toHaveValue('kraken');
+  await expect(page.locator('#source')).toHaveValue('dex');
 
   await page.selectOption('#source', 'dex');
   await expect(page.locator('#dex-network')).toHaveValue('xrpl');
@@ -36,26 +35,6 @@ test('DEX network select splits XRPL, Xahau and GeckoTerminal charts', async ({ 
   await page.locator('#dex-network').focus();
   await page.screenshot({ path: path.join(SHOT, 'e3-dex-networks.png'), fullPage: true });
 
-  await page.selectOption('#dex-network', 'eth');
-  await expect(page.locator('#dex-network')).toHaveValue('eth');
-  await expect(page.locator('#pair')).toHaveValue(ETH_PAIR);
-  await expect(page.locator('#pair-btn')).toHaveText(/WETH\/USDC/i);
-  await waitReady(page);
-  const ethBars = await page.evaluate(() => window.__opencharts.getCandles().length);
-  expect(ethBars).toBeGreaterThan(5);
-  await page.screenshot({ path: path.join(SHOT, 'e3-dex-eth.png'), fullPage: true });
-
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('opencharts:dex-network'))).toBe('eth');
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('opencharts:dex-pair:eth')))
-    .toBe(ETH_PAIR);
-
-  await page.reload();
-  await waitReady(page);
-  await expect(page.locator('#source')).toHaveValue('dex');
-  await expect(page.locator('#dex-network')).toHaveValue('eth');
-  await expect(page.locator('#pair')).toHaveValue(ETH_PAIR);
-
   await page.selectOption('#dex-network', 'xahau');
   await expect(page.locator('#dex-network')).toHaveValue('xahau');
   await expect(page.locator('#pair')).toHaveValue(XAHAU_PAIR);
@@ -64,11 +43,9 @@ test('DEX network select splits XRPL, Xahau and GeckoTerminal charts', async ({ 
 
   await page.locator('#pair-btn').click();
   await expect(page.locator('#sym-modal')).toBeVisible();
-  await page.locator('[data-sym-cat="dex"]').click();
+  await page.locator('[data-sym-cat="xahau"]').click();
   await expect(page.locator('#sym-results .sym-row').first()).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('#sym-results .sym-ex').first()).toHaveText(/Xahau/);
   await page.keyboard.press('Escape');
-
-  await page.selectOption('#source', 'kraken');
-  await waitReady(page, 45_000);
+  await expect(page.locator('#dex-network option')).toHaveCount(2);
 });

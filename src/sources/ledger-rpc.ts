@@ -177,12 +177,14 @@ export async function ledgerRpc<T = Record<string, unknown>>(
   network: DexNetwork,
   method: LedgerRpcMethod,
   params: Record<string, unknown> = {},
+  opts?: { attempts?: number },
 ): Promise<T> {
   if (!network.rpc) throw new Error(`No official RPC for ${network.name}`);
   const payload = { method, params: [params] };
   const urls = [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
   let lastErr: Error | null = null;
-  for (let attempt = 0; attempt < RPC_ATTEMPTS; attempt++) {
+  const attempts = Math.max(1, opts?.attempts ?? RPC_ATTEMPTS);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     let retryable = false;
     let reachableBusy: string | null = null;
     for (const url of urls) {
@@ -214,7 +216,7 @@ export async function ledgerRpc<T = Record<string, unknown>>(
         }
       }
     }
-    if (!retryable || attempt === RPC_ATTEMPTS - 1) break;
+    if (!retryable || attempt === attempts - 1) break;
     await sleep(retryDelayMs(lastErr?.message ?? '', attempt));
   }
   throw lastErr ?? new Error(`${network.name} RPC unavailable`);

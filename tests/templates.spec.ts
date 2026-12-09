@@ -43,8 +43,8 @@ test('saved template loads onto another chart', async ({ page }) => {
   expect(stored?.items?.[0]?.styles?.fib).toBeTruthy();
   expect(stored?.items?.[0]?.styles?.fibext).toBeTruthy();
 
-  await page.evaluate(() => window.__opencharts.applySelection('kraken', 'BTCUSD'));
-  await expect(page.locator('#pair-btn')).toHaveText('BTC/USD');
+  await page.evaluate(() => window.__opencharts.applySelection('dex', 'book:xahau:XAH:EVR.rEvernodee8dJLaFsujS6q1EiXvZYmHXr8'));
+  await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/);
   await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(0);
 
   await openSettings();

@@ -80,7 +80,7 @@ Ethereum, Solana and the other GeckoTerminal chains leave the DEX for now.
 | XRPL swap with routing | yes | yes | yes | yes | yes |
 | XRPL AMM deposit/withdraw | yes | yes | partly | yes | v2 |
 | Xahau DEX | yes | no (XRPL only) | no | no | **yes, first class** |
-| Wallets | many | Xaman, Ledger, MetaMask Snap, Crossmark, GemWallet, WalletConnect | many | Xaman + Telegram bot | Xaman only |
+| Wallets | many | several | many | Xaman + Telegram bot | Xaman only |
 | Charting | basic | basic/medium | medium | basic | **best: our full chart engine, drawings, indicators, alerts** |
 | Extras | farming, dice, bridge, NFT | NFT, token analytics, ETF tracking | tokenised assets, Coreum bridge | Telegram bot, launches | no gambling, no launches |
 | Open source | no | no | partly | no | **yes, AGPL** |
