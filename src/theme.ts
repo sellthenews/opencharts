@@ -3,15 +3,17 @@
 
 export const THEME_KEY = 'opencharts:theme';
 
-export const THEME_NAMES = ['dark', 'dim', 'light', 'swapwick'] as const;
+export const THEME_NAMES = ['glass', 'terminal', 'dark', 'dim', 'light', 'swapwick'] as const;
 
 export type ThemeName = (typeof THEME_NAMES)[number];
 
 export function isThemeName(value: unknown): value is ThemeName {
-  return value === 'dark' || value === 'dim' || value === 'swapwick' || value === 'light';
+  return value === 'glass' || value === 'terminal' || value === 'dark' || value === 'dim' || value === 'swapwick' || value === 'light';
 }
 
 const THEME_LABEL_KEYS: Record<ThemeName, string> = {
+  glass: 'toolbar.glassTheme',
+  terminal: 'toolbar.terminalTheme',
   dark: 'toolbar.darkTheme',
   dim: 'toolbar.dimTheme',
   light: 'toolbar.lightTheme',
@@ -40,7 +42,7 @@ export function loadTheme(): ThemeName {
   } catch {
     /* ignore */
   }
-  return 'dark';
+  return 'glass';
 }
 
 export function isLightTheme(name?: string | null): boolean {
@@ -58,5 +60,7 @@ export function themeColorMeta(theme: ThemeName): string {
   if (theme === 'light') return '#ffffff';
   if (theme === 'dim') return '#343c48';
   if (theme === 'swapwick') return '#1a3036';
+  if (theme === 'glass') return '#0b1426';
+  if (theme === 'terminal') return '#0e1116';
   return '#12151c';
 }

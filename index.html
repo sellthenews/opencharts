@@ -39,7 +39,7 @@
           } catch (e2) {}
           try {
             var theme = localStorage.getItem('opencharts:theme');
-            if (theme === 'dark' || theme === 'dim' || theme === 'light' || theme === 'swapwick') {
+            if (theme === 'glass' || theme === 'terminal' || theme === 'dark' || theme === 'dim' || theme === 'light' || theme === 'swapwick') {
               document.documentElement.dataset.theme = theme;
             }
           } catch (eTheme) {}
@@ -250,6 +250,7 @@
           <span class="brand-name">Swapwick</span>
         </button>
         <span class="terminal-badge">XRPL • Xahau • RWA Terminal</span>
+        <button type="button" id="theme-quick" class="icon-btn" title="Theme" aria-label="Theme">◐</button>
         <span class="node-status" id="node-status" title="Ledger node"><span class="node-dot" aria-hidden="true"></span></span>
 
         <!-- The source and network are chosen from the symbol search now. These selects only hold that state. -->
@@ -357,6 +358,16 @@
                 </span>
               </button>
               <div class="group" id="theme-btns" hidden role="listbox" aria-labelledby="theme-label">
+                <button type="button" role="option" data-theme="glass" aria-selected="false">
+                  <span class="theme-swatch" data-swatch="glass" aria-hidden="true"></span>
+                  <span data-i18n="toolbar.glassTheme">Glass</span>
+                  <span class="theme-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" role="option" data-theme="terminal" aria-selected="false">
+                  <span class="theme-swatch" data-swatch="terminal" aria-hidden="true"></span>
+                  <span data-i18n="toolbar.terminalTheme">Terminal</span>
+                  <span class="theme-check" aria-hidden="true"></span>
+                </button>
                 <button type="button" role="option" data-theme="dark" aria-selected="false">
                   <span class="theme-swatch" data-swatch="dark" aria-hidden="true"></span>
                   <span data-i18n="toolbar.darkTheme">Dark theme</span>

@@ -12,7 +12,7 @@ import type { IChartApi, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweigh
 import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions, themeChartPaint } from './chart-options';
 import { crosshairPaint } from './chart-look';
 import { onChartLook, openChartLook, refreshChartLookForm } from './chart-look-ui';
-import { THEME_KEY, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
+import { THEME_KEY, THEME_NAMES, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
 import {
   buildChartView,
   isChartTypeId,
@@ -896,6 +896,12 @@ document.querySelector('#theme-toggle')?.addEventListener('click', (ev) => {
   const toggle = ev.currentTarget as HTMLButtonElement;
   setThemePickerOpen(toggle.getAttribute('aria-expanded') !== 'true');
 });
+document.querySelector('#theme-quick')?.addEventListener('click', () => {
+  const index = THEME_NAMES.indexOf(theme);
+  const next = THEME_NAMES[(index + 1) % THEME_NAMES.length] ?? 'glass';
+  setTheme(next);
+});
+
 document.querySelector('#theme-btns')?.addEventListener('click', (ev) => {
   ev.stopPropagation();
   const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-theme]');

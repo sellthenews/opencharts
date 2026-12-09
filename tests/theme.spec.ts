@@ -26,7 +26,8 @@ test('theme row expands a vertical list, remembers Swapwick, and marks the activ
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
   const names = (await list.locator('[data-theme]').evaluateAll((els) => els.map((el) => el.getAttribute('data-theme'))));
-  expect(names).toEqual(['dark', 'dim', 'light', 'swapwick']);
+  expect(names).toEqual(['glass', 'terminal', 'dark', 'dim', 'light', 'swapwick']);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
   await expect(list.locator('[data-theme="dark"] .theme-swatch')).toBeVisible();
   await expect(list.locator('[data-theme="dim"] .theme-swatch')).toBeVisible();
   await expect(list.locator('[data-theme="light"] .theme-swatch')).toBeVisible();
