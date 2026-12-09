@@ -904,6 +904,47 @@ button.interval.is-active:hover,
   min-width: 0;
 }
 
+.market-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 8px 0;
+}
+
+.market-tabs button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.market-tabs button.is-on {
+  color: var(--heading);
+  border-color: var(--accent);
+}
+
+.mkt-badge {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.mkt-badge.is-rwa {
+  color: #5b9cf6;
+  border-color: #5b9cf6;
+}
+
+.mkt-more {
+  margin: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .terminal-badge {
   flex: 0 0 auto;
   font-size: 11px;
@@ -4931,7 +4972,8 @@ html.xapp .xapp-fee.is-up {
 }
 
 @media (min-width: 901px) and (max-width: 1600px) {
-  .brand-name {
+  .brand-name,
+  .terminal-badge {
     display: none;
   }
 

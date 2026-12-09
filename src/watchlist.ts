@@ -9,7 +9,8 @@ import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { formatPairLabel } from './sources';
-import { CURATED_XRPL_PAIRS, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { VERIFIED_RWA } from './config/verifiedRWA';
 
 /** Liquid XRPL markets. Issuers checked against the account Domain or the publisher's xrp-ledger.toml. */
 const WATCH_ISSUERS = {
@@ -143,6 +144,14 @@ function formatPrice(price: number): string {
   return price.toLocaleString('en-US', { maximumSignificantDigits: 4, maximumFractionDigits: 12 });
 }
 
+function marketBadges(pairId: string): string {
+  const bits: string[] = [];
+  if (pairId.startsWith('amm:')) bits.push('<span class="mkt-badge">AMM</span>');
+  if (pairId === XRPL_DEFAULT_PAIR.id || VERIFIED_RWA.some((row) => pairId.includes(row.issuer))) bits.push('<span class="mkt-badge is-rwa">RWA</span>');
+  if (pairId.includes(':xahau:')) bits.push('<span class="mkt-badge is-xahau">XAHAU</span>');
+  return bits.join('');
+}
+
 function formatPct(pct: number | null): string {
   if (pct === null || !Number.isFinite(pct)) return '—';
   const sign = pct > 0 ? '+' : '';
@@ -158,6 +167,7 @@ export class WatchlistPanel {
   private highlightPair = '';
   private menu: HTMLElement | null = null;
   private dragging: { kind: 'item' | 'section'; id: string; section?: string } | null = null;
+  private marketTab: 'all' | 'xrpl' | 'rwa' | 'xahau' = 'all';
 
   constructor(
     private readonly root: HTMLElement,
@@ -590,6 +600,12 @@ export class WatchlistPanel {
 
   private onClick(ev: Event): void {
     const el = ev.target as HTMLElement;
+    const market = el.closest<HTMLButtonElement>('[data-market-tab]');
+    if (market?.dataset.marketTab === 'all' || market?.dataset.marketTab === 'xrpl' || market?.dataset.marketTab === 'rwa' || market?.dataset.marketTab === 'xahau') {
+      this.marketTab = market.dataset.marketTab;
+      this.render();
+      return;
+    }
     const menuBtn = el.closest<HTMLButtonElement>('[data-watch-action="list-menu"]');
     if (menuBtn) {
       ev.stopPropagation();
@@ -697,7 +713,7 @@ export class WatchlistPanel {
     return `<button type="button" class="watch-row" draggable="true" data-watch-key="${key}" data-section="${sectionId}" data-source="${item.sourceId}" data-pair="${item.pairId}">
       <span class="watch-handle" aria-hidden="true"></span>
       ${assetIconHtml(item.sourceId, item.pairId, label)}
-      <span class="watch-sym">${escapeHtml(label)}</span>
+      <span class="watch-sym">${escapeHtml(label)}${marketBadges(item.pairId)}</span>
       <span class="watch-ex">${escapeHtml(exch)}</span>
       <span class="watch-last">${last}</span>
       <span class="watch-chg${chgClass}">${chg}</span>
@@ -711,7 +727,10 @@ export class WatchlistPanel {
     const listOpts = this.state.lists
       .map((l) => `<option value="${l.id}"${l.id === list.id ? ' selected' : ''}>${escapeHtml(l.name)}</option>`)
       .join('');
-    const loose = list.items.map((item) => this.rowHtml(item, '')).join('');
+    const visibleItems = this.marketTab === 'xrpl' ? list.items.filter((item) => item.pairId.includes(':xrpl:')) : list.items;
+    const loose = this.marketTab === 'rwa' || this.marketTab === 'xahau'
+      ? ''
+      : visibleItems.map((item) => this.rowHtml(item, '')).join('');
     const sections = list.sections
       .map((sec) => {
         const rows = sec.collapsed ? '' : sec.items.map((item) => this.rowHtml(item, sec.id)).join('');
@@ -727,9 +746,17 @@ export class WatchlistPanel {
         </div>`;
       })
       .join('');
-    const body = `${loose || (!list.sections.length ? `<p class="watch-empty">${t('watch.empty')}</p>` : '')}<div class="watch-loose"></div>${sections}`;
+    const rwaBody = `${this.rowHtml({ sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id }, '')}<p class="mkt-more">More verified RWA coming</p>`;
+    const xahauBody = CURATED_XAHAU_PAIRS.map((pair) => this.rowHtml({ sourceId: 'dex', pairId: pair.id }, '')).join('')
+      || `<p class="watch-empty">${escapeHtml(XAHAU_DEFAULT_PAIR.label)}</p>`;
+    const watchBody = `${loose || (!list.sections.length ? `<p class="watch-empty">${t('watch.empty')}</p>` : '')}<div class="watch-loose"></div>${sections}`;
+    const body = this.marketTab === 'rwa' ? rwaBody : this.marketTab === 'xahau' ? xahauBody : watchBody;
+    const tab = (id: typeof this.marketTab, label: string) =>
+      `<button type="button" data-market-tab="${id}" class="${this.marketTab === id ? 'is-on' : ''}" aria-pressed="${this.marketTab === id ? 'true' : 'false'}">${label}</button>`;
+    const marketTabs = `<div class="market-tabs" role="tablist">${tab('all', 'All')}${tab('xrpl', 'XRPL DEX')}${tab('rwa', 'Tokenized Stocks (RWA)')}${tab('xahau', 'Xahau')}</div>`;
     this.notifyKrakenPairs();
     this.root.innerHTML = `
+      ${marketTabs}
       <div class="watch-head">
         <h2>${t('watch.title')}</h2>
         <div class="watch-lists">

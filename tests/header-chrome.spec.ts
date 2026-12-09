@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 test('header badge, slash search, and a node dot', async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('.terminal-badge')).toHaveText('XRPL • Xahau • RWA Terminal');
