@@ -42,6 +42,12 @@
           } catch (eTheme) {}
           var auto = navigator.webdriver === true;
           void home; void deep; void entered; void standalone; void auto;
+          var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
+          if (xapp) {
+            document.documentElement.classList.add('xapp');
+            document.documentElement.dataset.xappTab = 'chart';
+            if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'dark';
+          }
         } catch (e3) {}
       })();
     </script>
@@ -1030,5 +1036,11 @@
           </div>
         </div>
       </div>
+    <nav id="xapp-tabs" aria-label="Sections">
+      <button type="button" data-xapp-tab="chart" aria-selected="true">Chart</button>
+      <button type="button" data-xapp-tab="markets" aria-selected="false">Markets</button>
+      <button type="button" data-xapp-tab="swap" aria-selected="false">Swap</button>
+      <button type="button" data-xapp-tab="pnl" aria-selected="false">PnL</button>
+    </nav>
   </body>
 </html>

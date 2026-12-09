@@ -9,7 +9,7 @@
  */
 
 import { WALLETCONNECT_ENABLED } from '../config/wallets';
-import { connectXaman, disconnectXaman, onXamanChange, signWithXaman, xamanState } from './xaman';
+import { connectXaman, disconnectXaman, inXapp, onXamanChange, signWithXaman, xamanState } from './xaman';
 import type { LedgerId, TxJson } from './tx';
 import type { SignResult } from './xaman';
 
@@ -57,10 +57,16 @@ function fillWatchWallet(address: string): void {
   input.form?.requestSubmit();
 }
 
+let xappFilled = false;
 onXamanChange((next) => {
   if (session.kind && session.kind !== 'xaman') return;
-  if (next.account) remember('xaman', next.account, false);
-  else if (session.kind === 'xaman') remember('xaman', null, false);
+  if (next.account) {
+    remember('xaman', next.account, false);
+    if (inXapp() && !xappFilled) {
+      xappFilled = true;
+      fillWatchWallet(next.account);
+    }
+  } else if (session.kind === 'xaman') remember('xaman', null, false);
 });
 
 export async function connectWallet(kind: WalletKind): Promise<void> {
