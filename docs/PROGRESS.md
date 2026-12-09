@@ -20,7 +20,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 7 | Swap result screen | done | After signing, the panel states the result in plain language, including `tecPATH_PARTIAL`, `tecUNFUNDED_OFFER`, `tecNO_LINE`, `tecINSUF_RESERVE`, and `tefPAST_SEQ`, plus an explorer link. |
 | 8 | Full portfolio PnL | done | The panel uses `subscribe` from the engine on main (`docs/PNL_ENGINE.md`). It shows total PnL in XRP and USD, the per-token table, losses, win rate, and best and worst token and trade, with a progress bar while older history loads. |
 | 9 | Themes: Terminal + Glass | done | Glass is the default. Terminal uses the sharp dark tokens. Both are CSS variables on `[data-theme]`, with a header quick icon and the settings list. The chart area stays solid. |
-| 10 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
+| 10 | Spec-gap 1 Share Flex Card | done | Best and Worst each draw a PNG with the Swapwick logo and open an X intent with the same numbers. |
 | 11 | Spec-gap 2 Order Book limit orders | done | A book price fills a 0% limit form on the book tab. Placing it signs a limit offer with no Swapwick fee. |
 | 12 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
 | 13 | Spec-gap 4 Quick Swap summary lines | done | Preview shows Rate, Price impact %, fee as percent + token + USD (green 0% Free on limits), and network fee as ~0.000012 XRP. |
