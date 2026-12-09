@@ -15,8 +15,8 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 2 | QA (build, unit, e2e for touched features) | done | Build, unit tests, and the touched Playwright specs pass. `test.fixme`: three Fib settings-dialog specs and the 15-indicator patch timing spec. Fibonacci math was not changed. |
 | 3 | Xaman-only wallet | done | Connect opens Xaman. Crossmark, GemWallet, and WalletConnect are gone. Merged with this cleanup. |
 | 4 | Xaman xApp compliance | done | Merged in `#32`. Transparent first paint, `xAppStyle`, in-xApp Privacy / Terms / Support, Connect hidden. Checklist is in `docs/XAMAN_XAPP.md`. |
-| 5 | One-tap TrustSet | done | If the swap needs a trust line, the sign button says Add token, signs a TrustSet, then the swap preview continues. |
-| 6 | XRP reserve warning | todo | Before submission. Show base reserve + owner reserve and spendable XRP before signing. Block the sign when spendable XRP is not enough. |
+| 5 | One-tap TrustSet | done | Merged in `#33`. Add token signs a TrustSet, then the swap preview continues. |
+| 6 | XRP reserve warning | done | The preview shows base reserve, owner reserve, and spendable XRP. Signing is blocked when spendable XRP is below the step. |
 | 7 | Swap result screen | todo | Before submission. Success or fail, with a plain-language reason for `tecPATH_PARTIAL`, `tecUNFUNDED_OFFER`, `tecNO_LINE`, `tecINSUF_RESERVE`, `tefPAST_SEQ`, and an explorer link. |
 | 8 | Full portfolio PnL | in-progress | **UI only on this branch.** Agent `bc-c986233c` owns the PnL engine and merges it to main. Do not edit `src/dex/wallet-pnl.ts`, `src/dex/pnl-worker.ts`, `src/dex/tx-cache.ts`, `src/dex/xrpl-nodes.ts`, their tests, or the PnL math. This queue item is the panel on top of that API: pull main first, then total PnL in XRP and USD, the per-token table, losses, win rate, best and worst. The engine doc is `docs/PNL_ENGINE.md`. |
 | 9 | Themes: Terminal + Glass | todo | After the PnL panel. Glass is the default. Terminal matches `design-target.jpg`. CSS variables on `[data-theme]`, header toggle, `localStorage`, xApp too. Chart area stays solid. |
