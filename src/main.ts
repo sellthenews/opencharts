@@ -80,6 +80,7 @@ import { initDialogA11y } from './dialog-a11y';
 import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
 import { initDexPanel, type DexPanelApi } from './dex/panel';
+import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -1292,6 +1293,7 @@ function paintPriceSeries(candles: Candle[]): ChartView {
   if (mid) series.applyOptions({ priceFormat: priceFormatFor(mid.close) });
   if (view.points.kind === 'baseline') writeBaselinePrice(series, view.points.basePrice);
   writeSeriesData(series, viewAllPoints(view));
+  syncWalletChartNow();
   return view;
 }
 
@@ -2759,6 +2761,20 @@ function initChartChrome(): void {
 }
 
 initChartChrome();
+initWatchWallet({
+  getSeries: () => series,
+  getCandles: () => lastCandles,
+  getIntervalSec: () => intervalSeconds(intervalId) ?? 3600,
+  getPair: () => {
+    if (sourceId !== 'dex') return null;
+    const ref = lookupDexPair(pairId);
+    if (!ref || ref.networkId !== 'xrpl') return null;
+    const native = { currency: 'XRP', issuer: '' };
+    const leg = (currency: string, issuer?: string) => (!issuer && (currency === 'XRP' || currency === 'XAH') ? native : { currency, issuer: issuer ?? '' });
+    return { label: ref.label, base: leg(ref.base, ref.baseIssuer), quote: leg(ref.quote, ref.quoteIssuer) };
+  },
+  onLayout: () => resizeCharts(),
+});
 void loadChart();
 
 async function checkFreshBuild(): Promise<void> {

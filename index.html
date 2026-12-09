@@ -283,6 +283,15 @@
           <select id="pair" data-pair class="visually-hidden" tabindex="-1" aria-hidden="true"></select>
         </label>
 
+        <form id="watch-wallet" class="watch-wallet" autocomplete="off">
+          <label class="watch-wallet-field">Watch
+            <input id="watch-wallet-addr" name="address" placeholder="r-address" spellcheck="false" autocapitalize="off" />
+          </label>
+          <button type="submit">Load</button>
+          <button type="button" id="watch-wallet-demo">Load Demo Whale Wallet</button>
+          <button type="button" id="watch-wallet-marks" aria-pressed="true" title="Buy and sell markers">B/S</button>
+        </form>
+
         <div class="group" role="group" aria-label="Interval" id="intervals" data-i18n-aria="toolbar.interval"></div>
         <span id="candle-eta" class="candle-eta" title="Time until this candle closes" data-i18n-title="toolbar.countdown"></span>
         <button type="button" id="prepost-btn" hidden aria-pressed="false" title="Include pre-market and after-hours" data-i18n="toolbar.prepost" data-i18n-title="toolbar.prepostTitle">Pre/post</button>
@@ -459,6 +468,7 @@
         </button>
         <nav id="tool-rail" aria-label="Drawing tools"></nav>
         <div id="rail-flyout" hidden role="menu" aria-label="Tool menu"></div>
+        <div class="chart-column">
       <div id="charts" data-panes="1">
         <div id="chart-wrap">
           <div id="chart"></div>
@@ -517,6 +527,22 @@
         <div class="chart-cell extra-cell" data-extra="1"></div>
         <div class="chart-cell extra-cell" data-extra="2"></div>
       </div>
+        </div>
+        <section id="wallet-pnl" class="wallet-pnl is-collapsed" aria-label="Portfolio and on-chain PnL">
+          <button type="button" id="wallet-pnl-toggle" aria-expanded="false" aria-controls="wallet-pnl-body">Portfolio &amp; On-Chain PnL</button>
+          <div id="wallet-pnl-body" hidden>
+            <div id="wallet-kpis" class="wallet-kpis"></div>
+            <div class="wallet-moves">
+              <div><h3>Best moves</h3><ol id="wallet-best"></ol></div>
+              <div><h3>Worst moves</h3><ol id="wallet-worst"></ol></div>
+            </div>
+            <table class="wallet-table">
+              <thead><tr><th>Asset</th><th>Qty</th><th>Avg entry</th><th>Price</th><th>PnL</th></tr></thead>
+              <tbody id="wallet-assets"></tbody>
+            </table>
+            <p id="wallet-pnl-note" class="wallet-note"></p>
+          </div>
+        </section>
         </div>
       <footer class="site-foot">
         <button type="button" id="support-meter" class="support-meter" aria-label="Keep Swapwick free">
