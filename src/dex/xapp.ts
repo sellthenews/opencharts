@@ -20,6 +20,22 @@ export interface XappGate {
   webview?: boolean;
 }
 
+/** Xaman's `xAppStyle` query, mapped onto Swapwick themes. Royal uses dark so text stays readable. */
+export function xappTheme(style: string | null | undefined): 'light' | 'dark' | 'dim' | null {
+  switch ((style ?? '').toUpperCase()) {
+    case 'LIGHT':
+      return 'light';
+    case 'DARK':
+      return 'dark';
+    case 'MOONLIGHT':
+      return 'dim';
+    case 'ROYAL':
+      return 'dark';
+    default:
+      return null;
+  }
+}
+
 /** True inside the Xaman xApp webview, the builder, or an explicit `?xapp=1` launch URL. */
 export function detectXapp(gate: XappGate): boolean {
   const params = new URLSearchParams(gate.search.startsWith('?') ? gate.search.slice(1) : gate.search);

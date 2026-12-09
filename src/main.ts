@@ -82,7 +82,7 @@ import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } f
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
-import { initXappChrome } from './dex/xapp';
+import { initXappChrome, xappActive, xappTheme } from './dex/xapp';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -152,7 +152,15 @@ const MAGNET_KEY = 'opencharts:magnet';
 const IND_HIDDEN_KEY = 'opencharts:indicators-hidden';
 type CursorMode = 'cross' | 'dot' | 'arrow';
 
-let theme: ThemeName = loadTheme();
+function initialTheme(): ThemeName {
+  if (xappActive()) {
+    const styled = xappTheme(new URLSearchParams(location.search).get('xAppStyle'));
+    if (styled && isThemeName(styled)) return styled;
+  }
+  return loadTheme();
+}
+
+let theme: ThemeName = initialTheme();
 
 function syncThemeButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('#theme-btns [data-theme]').forEach((btn) => {
