@@ -29,7 +29,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 16 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
 | 17 | Spec-gap 8 Markets tabs | done | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau. AMM, RWA, and XAHAU badges. A row opens that chart. RWA lists only RLUSD and says More verified RWA coming. |
 | 18 | Spec-gap 9 RSI, MACD, four scales | done | A new chart opens with volume, RSI, and MACD panes. Log, percent, indexed-to-100, and invert stay as they were. |
-| 19 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px layout spec passed once after the toolbar shrink. Full suite still hits ledger errors. |
+| 19 | Spec-gap 10 Mobile bottom nav | done | Phones outside the xApp get Chart, Markets, Swap, and PnL on a bottom bar. The page does not scroll sideways at 390px. |
 | 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
 | 21 | RWA tab | todo | Verified-RWA badge and anti-scam banner are on main. The markets RWA tab is not. |
 | 22 | AMM deposit and withdraw | todo | After themes, redesign, and the PnL panel. AMM pools tab. `AMMDeposit` / `AMMWithdraw` via Xaman. Swapwick fee is 10 bps on deposit, batched with the same fee wallet. Add the rate in `fees.ts`. |
