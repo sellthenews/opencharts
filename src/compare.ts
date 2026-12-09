@@ -353,8 +353,10 @@ export function initComparePanel(opts: {
   opts.results.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-compare-add]');
     if (!btn) return;
-    const [sourceId, pairId] = (btn.getAttribute('data-compare-add') ?? '').split(':');
-    if (sourceId && pairId) add(sourceId, pairId);
+    const raw = btn.getAttribute('data-compare-add') ?? '';
+    const cut = raw.indexOf(':');
+    if (cut <= 0) return;
+    add(raw.slice(0, cut), raw.slice(cut + 1));
   });
   const onRemove = (ev: Event) => {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-compare-remove]');

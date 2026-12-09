@@ -11,10 +11,10 @@ test('XRP/USD 1D: trend line persists after reload', async ({ page }) => {
   await page.goto('/');
 
   const source = page.locator('#source');
-  await expect(source).toHaveValue('kraken');
-  await expect(page.locator('#pair')).toHaveValue('XRPUSD');
+  await expect(source).toHaveValue('dex');
+  await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
 
-  const dayBtn = page.locator('[data-interval="1D"]');
+  const dayBtn = page.locator('.interval-favs [data-interval="1D"]');
   if (!(await dayBtn.evaluate((el) => el.classList.contains('is-active')))) {
     await dayBtn.click();
   }
@@ -36,7 +36,7 @@ test('XRP/USD 1D: trend line persists after reload', async ({ page }) => {
     const list = window.__opencharts.getDrawings();
     return {
       list,
-      stored: localStorage.getItem('opencharts:drawings:kraken:XRPUSD'),
+      stored: localStorage.getItem('opencharts:drawings:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3'),
     };
   });
   expect(before.list.length).toBeGreaterThanOrEqual(1);
@@ -53,7 +53,7 @@ test('XRP/USD 1D: trend line persists after reload', async ({ page }) => {
     const list = window.__opencharts.getDrawings();
     return {
       list,
-      stored: localStorage.getItem('opencharts:drawings:kraken:XRPUSD'),
+      stored: localStorage.getItem('opencharts:drawings:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3'),
     };
   });
   expect(after.stored).toEqual(before.stored);

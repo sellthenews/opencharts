@@ -54,9 +54,10 @@ async function mockLedgers(page: Page): Promise<void> {
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ result: { status: 'success', ...rpcResult(body.method, body.params?.[0] ?? {}) } }) });
   };
   await page.route('https://xrplcluster.com/**', handler);
+  await page.route('https://honeycluster.io/**', handler);
   await page.route('https://s2.ripple.com:51234/**', handler);
+  await page.route('https://s1.ripple.com:51234/**', handler);
   await page.route('https://xahau.network/**', handler);
-  await page.route('https://xahau.org/**', handler);
   await page.route('**/dex/rpc/**', handler);
   await page.route('**/xaman/config', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"apiKey":null}' }));
 }
@@ -132,5 +133,5 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   // Leaving DEX mode brings back the chart you had
   await page.locator('#dex-btn').click();
   await expect(page.locator('#dex-panel')).toBeHidden();
-  await expect(page.locator('#source')).toHaveValue('kraken');
+  await expect(page.locator('#source')).toHaveValue('dex');
 });

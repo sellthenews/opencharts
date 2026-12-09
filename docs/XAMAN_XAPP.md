@@ -46,4 +46,4 @@ No new script host. The SDK stays on this origin (`script-src 'self'`).
 
 `openSignRequest` and `openBrowser` are messages to the Xaman webview, not page network calls. They do not need extra `frame-src`.
 
-If the Cloudflare header rule is tighter than the list above, add those four Xaman entries. Do not add WalletConnect hosts unless `WALLETCONNECT_ENABLED` is turned on later.
+If the Cloudflare header rule is tighter than the list above, add those four Xaman entries.

@@ -39,13 +39,13 @@ test('Fib anchors stay on time/price after zoom, pan, and price-axis drag', asyn
   expect(before!.y).not.toBeNull();
 
   await page.keyboard.press('Escape');
-  await page.mouse.click(b.x + b.width * 0.12, b.y + b.height * 0.12);
+  await page.mouse.click(b.x + 30, b.y + b.height * 0.82);
 
-  await page.mouse.move(b.x + b.width * 0.12, b.y + b.height * 0.18);
+  await page.mouse.move(b.x + 30, b.y + b.height * 0.72);
   await page.mouse.wheel(0, -400);
   await page.waitForTimeout(150);
 
-  await page.mouse.move(b.x + b.width * 0.15, b.y + b.height * 0.2);
+  await page.mouse.move(b.x + 80, b.y + b.height * 0.72);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width * 0.08, b.y + b.height * 0.2, { steps: 8 });
   await page.mouse.up();

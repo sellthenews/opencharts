@@ -3,6 +3,7 @@
 
 import { getStocksProxyUrl } from '../config';
 import type { Candle } from './types';
+import { ledgerHttpUrls } from '../config/ledger-nodes';
 import {
   DROPS,
   amountValue,
@@ -173,34 +174,42 @@ async function callWorkerRpc(proxy: string, payload: unknown): Promise<Record<st
  * 418 (usage exceeded). If the Worker has not been updated yet (404), the
  * original error is rethrown or DEX_PROXY_MISSING is raised.
  */
+let ledgerRetryListener: ((attempt: number) => void) | null = null;
+
+/** UI hook. Fired before a backoff when every public node in this round failed. */
+export function onLedgerRetry(fn: ((attempt: number) => void) | null): void {
+  ledgerRetryListener = fn;
+}
+
+function networkRpcUrls(network: DexNetwork, method?: string): string[] {
+  if (network.nodes?.length) return ledgerHttpUrls(network.id, method);
+  if (network.rpcs?.length) return [...network.rpcs];
+  return [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
+}
+
 export async function ledgerRpc<T = Record<string, unknown>>(
   network: DexNetwork,
   method: LedgerRpcMethod,
   params: Record<string, unknown> = {},
+  opts?: { attempts?: number },
 ): Promise<T> {
-  if (!network.rpc) throw new Error(`No official RPC for ${network.name}`);
+  const urls = networkRpcUrls(network, method);
+  if (!urls.length) throw new Error(`No official RPC for ${network.name}`);
   const payload = { method, params: [params] };
-  const urls = [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
   let lastErr: Error | null = null;
-  for (let attempt = 0; attempt < RPC_ATTEMPTS; attempt++) {
+  const attempts = Math.max(1, opts?.attempts ?? RPC_ATTEMPTS);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     let retryable = false;
-    let reachableBusy: string | null = null;
+    let sawReachable = false;
     for (const url of urls) {
-      // After a reachable tooBusy, keep retrying that node instead of a dead fallback.
-      if (reachableBusy && url !== reachableBusy && /tooBusy|units quota|slowDown/i.test(lastErr?.message ?? '')) {
-        continue;
-      }
       const outcome = await callOfficialRpc(url, payload);
       if (outcome.ok) return outcome.result as T;
       lastErr = new Error(outcome.error);
+      if (outcome.reachable) sawReachable = true;
       if (outcome.retryable) retryable = true;
-      if (outcome.reachable && isRetryableLedgerError(outcome.error)) reachableBusy = url;
-      // Network failure: try the next official URL on this attempt.
-      if (!outcome.reachable) continue;
-      if (outcome.retryable) break;
     }
     const proxy = workerRpcUrl(network.id);
-    if (proxy && shouldTryWorkerFallback(lastErr?.message ?? '')) {
+    if (proxy && !sawReachable && shouldTryWorkerFallback(lastErr?.message ?? '')) {
       try {
         return (await callWorkerRpc(proxy, payload)) as T;
       } catch (err) {
@@ -214,7 +223,8 @@ export async function ledgerRpc<T = Record<string, unknown>>(
         }
       }
     }
-    if (!retryable || attempt === RPC_ATTEMPTS - 1) break;
+    if (!retryable || attempt === attempts - 1) break;
+    ledgerRetryListener?.(attempt + 1);
     await sleep(retryDelayMs(lastErr?.message ?? '', attempt));
   }
   throw lastErr ?? new Error(`${network.name} RPC unavailable`);

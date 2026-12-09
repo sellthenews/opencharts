@@ -40,8 +40,7 @@ export function xappActive(): boolean {
 
 /**
  * Xaman submits arbitrary tx JSON (this app already sends AMM types the SDK list omits).
- * Crossmark and GemWallet stay on a second signature; their extension UIs are not treated as Batch-capable.
- * Batch is an XRPL mainnet amendment (BatchV1_1). Xahau is left on the two-step flow.
+ * Batch is an XRPL mainnet amendment (BatchV1_1). Xahau stays on a second signature after the offer fills.
  */
 export function batchSupported(kind: string | null, ledger: string): boolean {
   return ledger === 'xrpl' && kind === 'xaman';

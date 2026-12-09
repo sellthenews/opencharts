@@ -35,4 +35,4 @@ Swapwick is AGPL-3.0-or-later. This note is a review of the data sources and lib
 ## Still manual
 
 - Redeploy the Worker so `/treasury/yields`, `/quotes/xrp`, and `/visits` exist.
-- If Yahoo ever blocks the proxy, replace `src/sources/yahoo.ts` rather than adding another unofficial scrape.
+- Stock, ETF, forex, and CEX chart sources have been removed from the app. Do not add Yahoo, Stooq, Finnhub, or a CEX REST client back into `src/sources/`.

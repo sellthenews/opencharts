@@ -114,7 +114,7 @@ test('volume settings can turn the moving average off; RSI divergences default t
   await ma.click();
   await expect(ma).not.toBeChecked();
   const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('opencharts:indicators:kraken:XRPUSD');
+    const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
     const parsed = raw ? (JSON.parse(raw) as { items?: { kind: string; params?: { ma?: string; period?: number } }[] }) : null;
     const vol = parsed?.items?.find((i) => i.kind === 'volume');
     return vol?.params ?? null;

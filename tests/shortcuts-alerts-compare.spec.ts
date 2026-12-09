@@ -58,7 +58,7 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await expect(page.locator('#interval-hint')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect.poll(async () => page.evaluate(() => window.__opencharts.getInterval())).toBe('4h');
-  await expect(page.locator('[data-interval="4h"]')).toHaveClass(/is-active/);
+  await expect(page.locator('.interval-favs [data-interval="4h"]')).toHaveClass(/is-active/);
 
   await page.evaluate(() => {
     window.__opencharts.importDrawings(
@@ -82,7 +82,9 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
-  await page.locator('#chart-wrap').click({ position: { x: 20, y: 20 } });
+  const chart = await page.locator('#chart-wrap').boundingBox();
+  expect(chart).toBeTruthy();
+  await page.mouse.click(chart!.x + chart!.width * 0.55, chart!.y + chart!.height * 0.62);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(0);
   await page.keyboard.press('Control+y');
@@ -123,11 +125,12 @@ test('compare overlay persists percent legend', async ({ page }) => {
   await page.locator('#settings-btn').click();
   await page.locator('#compare-btn').click();
   await expect(page.locator('#compare-pop')).toBeVisible();
-  await page.locator('[data-compare-add="kraken:BTCUSD"]').click();
-  await expect(page.locator('#compare-legend')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('#compare-legend')).toContainText('BTC/USD');
+  await page.locator('#compare-search').fill('PHNIX');
+  await page.locator('[data-compare-add]').first().click();
+  await expect(page.locator('#compare-legend')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('#compare-legend')).toContainText('PHNIX');
   const keys = await page.evaluate(() => JSON.parse(localStorage.getItem('opencharts:compare') ?? '[]'));
-  expect(keys.some((k: { pairId: string }) => k.pairId === 'BTCUSD')).toBeTruthy();
+  expect(keys.some((k: { pairId: string }) => k.pairId.includes('PHNIX') || k.pairId.includes('50484E4958'))).toBeTruthy();
 
   fs.mkdirSync('screenshots-test', { recursive: true });
   await page.locator('body').click({ position: { x: 10, y: 10 } });

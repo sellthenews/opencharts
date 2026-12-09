@@ -19,7 +19,7 @@ async function candleCount(page: Page): Promise<number> {
 async function pickDexSymbol(page: Page, query: string, label: RegExp): Promise<void> {
   await page.locator('#pair-btn').click();
   await expect(page.locator('#sym-modal')).toBeVisible();
-  await page.locator('[data-sym-cat="dex"]').click();
+  await page.locator('[data-sym-cat="xrpl"]').click();
   await page.locator('#sym-search').fill(query);
   const row = page.locator('#sym-results .sym-row', { hasText: label }).first();
   await expect(row).toBeVisible({ timeout: 45_000 });
@@ -30,7 +30,7 @@ async function pickDexSymbol(page: Page, query: string, label: RegExp): Promise<
 test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereum and Solana', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/');
-  await waitReady(page, 45_000);
+  await waitReady(page);
 
   await page.selectOption('#source', 'dex');
   await expect(page.locator('#dex-network')).toHaveValue('xrpl');
@@ -40,7 +40,7 @@ test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereu
 
   await page.locator('#pair-btn').click();
   await expect(page.locator('#sym-modal')).toBeVisible();
-  await page.locator('[data-sym-cat="dex"]').click();
+  await page.locator('[data-sym-cat="xrpl"]').click();
   await expect(page.locator('#sym-search')).toHaveAttribute('placeholder', /currency\.issuer/i);
   await expect(page.locator('#sym-results .sym-row').nth(8)).toBeVisible({ timeout: 45_000 });
   const labels = await page.locator('#sym-results .sym-row').allTextContents();
@@ -70,19 +70,9 @@ test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereu
 
   await page.locator('#pair-btn').click();
   await expect(page.locator('#sym-modal')).toBeVisible();
-  await page.locator('[data-sym-cat="dex"]').click();
+  await page.locator('[data-sym-cat="xahau"]').click();
   await page.locator('#sym-search').fill('CLV');
   await expect(page.locator('#sym-results .sym-row', { hasText: /CLV/i }).first()).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press('Escape');
-
-  await page.selectOption('#dex-network', 'eth');
-  await expect(page.locator('#pair-btn')).toHaveText(/WETH\/USDC/i);
-  await waitReady(page);
-  expect(await candleCount(page)).toBeGreaterThan(5);
-
-  await page.selectOption('#dex-network', 'solana');
-  await expect(page.locator('#pair-btn')).toHaveText(/SOL\/USDC/i);
-  await waitReady(page);
-  expect(await candleCount(page)).toBeGreaterThan(5);
-  await page.screenshot({ path: path.join(SHOT, 'e3-dex-solana.png'), fullPage: true });
+  await expect(page.locator('#dex-network option')).toHaveCount(2);
 });

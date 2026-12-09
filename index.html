@@ -6,9 +6,9 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>Swapwick</title>
-    <meta name="description" content="Swapwick is a free, open-source candlestick chart. Indicators, drawings, and alerts. DEX trading is not live yet." />
+    <meta name="description" content="Swapwick is a full-screen chart and DEX for XRPL, Xahau, and verified on-chain RWA." />
     <meta property="og:title" content="Swapwick" />
-    <meta property="og:description" content="A free candlestick chart for crypto, stocks, and DEX pairs. No paid tier." />
+    <meta property="og:description" content="A full-screen terminal for XRPL, Xahau, and verified on-chain RWA." />
     <meta name="theme-color" content="#0e1116" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -66,7 +66,6 @@
             </button>
             <div id="intro-lang-menu" hidden role="listbox" aria-labelledby="intro-lang-btn"></div>
           </div>
-          <button type="button" id="intro-support" class="intro-btn intro-btn-ghost" data-i18n="land.support">Help us ship DEX trading</button>
           <button type="button" id="intro-open" class="intro-btn intro-btn-primary" data-i18n="land.openApp">Open the chart</button>
         </div>
       </header>
@@ -74,10 +73,9 @@
         <div class="intro-hero">
           <p class="intro-kicker" data-i18n="land.heroKicker">Free and open source</p>
           <h1 id="intro-title" tabindex="-1" data-i18n="land.heroTitle">Your chart is one click away.</h1>
-          <p class="intro-lead" data-i18n="land.heroLead">Crypto, stocks, and DEX pairs. Indicator settings, four price scales, and a drawing list are on the chart when it opens.</p>
+          <p class="intro-lead" data-i18n="land.heroLead">XRPL, Xahau, and verified on-chain RWA. The chart opens on XRP/RLUSD.</p>
           <div class="intro-cta">
             <button type="button" id="intro-open-hero" class="intro-btn intro-btn-primary" data-i18n="land.openFree">Open the chart, free</button>
-            <button type="button" id="intro-support-hero" class="intro-btn intro-btn-ghost" data-i18n="land.support">Help us ship DEX trading</button>
           </div>
           <p class="intro-proof" id="intro-proof">
             <span id="hero-visits" class="proof-n" hidden></span>
@@ -86,7 +84,6 @@
             <span id="member-count" class="proof-n" hidden></span>
             <span id="member-label" hidden data-i18n="land.proofMembers">accounts</span>
           </p>
-          <p class="intro-note" data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</p>
           <ul class="why-strip">
             <li>
               <strong data-i18n="land.why1">Indicators you can set</strong>
@@ -195,27 +192,10 @@
             </div>
           </form>
         </section>
-        <section class="intro-fund reveal" aria-labelledby="intro-fund-title">
-          <h2 id="intro-fund-title" data-i18n="land.fundTitle">Help us ship DEX trading</h2>
-          <p data-i18n="land.fundBody">The goal is live trading on the XRP Ledger and Xahau. Swapwick stays free and open source while that is built.</p>
-          <p data-i18n="land.fundUse">A gift pays for market data, servers, and the security work that connection needs.</p>
-          <p class="fund-perk" data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</p>
-          <div class="fund-amounts" id="intro-fund-amounts">
-            <a data-intro-amount="1" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=1" target="_blank" rel="noopener noreferrer">1 XRP</a>
-            <a data-intro-amount="5" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=5" target="_blank" rel="noopener noreferrer">5 XRP</a>
-            <a data-intro-amount="10" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=10" target="_blank" rel="noopener noreferrer">10 XRP</a>
-          </div>
-          <p class="intro-note" data-i18n="land.walletSoon">Wallet connection and live DEX trading are not available yet.</p>
-          <button type="button" id="intro-fund" class="intro-btn intro-btn-ghost" data-i18n="land.fundCta">More ways to give</button>
-        </section>
         <section class="intro-final reveal" aria-labelledby="intro-final-title">
           <h2 id="intro-final-title" data-i18n="land.finalTitle">The chart is open.</h2>
           <p data-i18n="land.finalBody">Same tools for every account.</p>
           <button type="button" id="intro-final" class="intro-btn intro-btn-primary" data-i18n="land.openFree">Open the chart, free</button>
-          <p class="final-support">
-            <button type="button" id="intro-support-end" data-i18n="land.support">Help us ship DEX trading</button>
-            <span data-i18n="land.fundPerk">We plan to recognize early supporters when premium features arrive.</span>
-          </p>
         </section>
         <footer class="intro-foot">
           <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
@@ -285,7 +265,6 @@
           <button type="button" id="pair-btn" title="Search symbol (start typing)" data-i18n-title="toolbar.searchSymbol">XRP/USD</button>
           <span id="pair-src" class="pair-src" aria-hidden="true"></span>
           <span id="pair-verify" class="pair-verify"></span>
-          <button type="button" id="xrp-toggle" title="Switch between XRP and XRPN" data-i18n-title="toolbar.xrpToggle">XRPN</button>
           <select id="pair" data-pair class="visually-hidden" tabindex="-1" aria-hidden="true"></select>
         </label>
 
@@ -337,21 +316,11 @@
 
         <div class="toolbar-right">
         <div class="connect-wallet">
-          <button type="button" id="connect-wallet-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="connect-wallet-menu">Connect wallet</button>
-          <div id="connect-wallet-menu" class="connect-wallet-menu" hidden role="menu">
-            <button type="button" data-wallet="xaman">Xaman</button>
-            <button type="button" data-wallet="crossmark">Crossmark</button>
-            <button type="button" data-wallet="gemwallet">GemWallet</button>
-            <button type="button" data-wallet="walletconnect" disabled title="WalletConnect needs a project id. It is off in this build.">WalletConnect</button>
-          </div>
+          <button type="button" id="connect-wallet-btn">Connect Xaman</button>
           <span id="connect-wallet-addr" class="connect-wallet-addr" hidden></span>
           <button type="button" id="connect-wallet-out" hidden>Disconnect</button>
         </div>
         <button type="button" id="dex-btn" class="dex-btn" aria-pressed="false" title="DEX trading is not connected yet" data-i18n-title="dex.modeTitle"><span class="dex-btn-dot" aria-hidden="true"></span><span data-i18n="dex.mode">Swap</span></button>
-        <button type="button" id="support-btn" class="support-btn" title="Support" data-i18n-title="support.button" data-i18n-aria="support.button" aria-label="Support">
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 17.2 8.6 15.9C4.4 12.1 1.7 9.6 1.7 6.6A3.8 3.8 0 0 1 5.6 2.7c1.3 0 2.5.6 3.3 1.6L10 5.8l1.1-1.5a4.2 4.2 0 0 1 3.3-1.6 3.8 3.8 0 0 1 3.9 3.9c0 3-2.7 5.5-6.9 9.3L10 17.2z"/></svg>
-          <span data-i18n="support.button">Support</span>
-        </button>
         <div class="lang-wrap" id="lang-wrap">
           <button type="button" id="lang-btn" class="icon-btn" title="Language" aria-label="Language" data-i18n-title="toolbar.language" data-i18n-aria="toolbar.language" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-menu">
             <span class="lang-flag" aria-hidden="true"></span>
@@ -369,7 +338,6 @@
             </div>
             <button type="button" role="menuitem" id="settings-home" data-i18n="land.home">Home</button>
             <button type="button" role="menuitem" id="settings-account" data-i18n="toolbar.account">Account</button>
-            <button type="button" role="menuitem" id="settings-support" data-i18n="support.button">Support</button>
             <div class="settings-sep" role="separator"></div>
             <div class="settings-theme" id="settings-theme">
               <button type="button" id="theme-toggle" class="settings-theme-toggle" aria-expanded="false" aria-controls="theme-btns">
@@ -432,7 +400,7 @@
                 <div id="compare-list" class="compare-list"></div>
               </div>
             </div>
-            <span id="live-status" class="live-status settings-live" data-live="off" title="Public Kraken WebSocket (OHLC and ticker)" data-i18n-title="toolbar.liveTitle">Offline</span>
+            <span id="live-status" class="live-status settings-live" data-live="off" title="Prices refresh from the ledger" data-i18n-title="toolbar.liveTitle">Offline</span>
             <div class="settings-sep" role="separator"></div>
             <button type="button" role="menuitem" id="settings-export" data-i18n="toolbar.exportData">Export data</button>
             <button type="button" role="menuitem" id="settings-import" data-i18n="toolbar.importData">Import data</button>
@@ -562,15 +530,11 @@
         </section>
         </div>
       <footer class="site-foot">
-        <button type="button" id="support-meter" class="support-meter" aria-label="Keep Swapwick free">
-          <span id="support-meter-text">Keep Swapwick free — monthly costs: $20 · raised: $0 (0%)</span>
-          <span class="support-meter-track" aria-hidden="true"><span class="support-meter-fill"></span></span>
-        </button>
         <a href="https://github.com/sellthenews/opencharts/blob/main/LICENSE" data-i18n="toolbar.openSource">Open source (AGPL-3.0)</a>
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <a href="./privacy.html" data-i18n="toolbar.privacy">Privacy</a>
         <span class="site-foot-sep" aria-hidden="true">·</span>
-        <span class="site-foot-credit"><span data-i18n="toolbar.dataFrom">Data:</span> <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> · <a href="https://finnhub.io/" target="_blank" rel="noopener noreferrer">Finnhub</a> · <a href="https://stooq.pl/" target="_blank" rel="noopener noreferrer">Stooq</a></span>
+        <span class="site-foot-credit"><span data-i18n="toolbar.dataFrom">Data:</span> XRPL · Xahau</span>
         <span class="site-foot-sep" aria-hidden="true">·</span>
         <span class="site-foot-credit"><a href="https://www.npmjs.com/package/lightweight-charts" target="_blank" rel="noopener noreferrer">lightweight-charts</a></span>
         <span class="site-foot-sep" aria-hidden="true">·</span>
@@ -664,11 +628,7 @@
           </div>
           <div class="sym-controls">
             <div id="sym-cats" class="sym-tabs" role="tablist" aria-label="Asset type" data-i18n-aria="sym.assetType">
-              <button type="button" role="tab" data-sym-cat="all" class="is-active" data-i18n="sym.all">All</button>
-              <button type="button" role="tab" data-sym-cat="crypto" data-i18n="sym.crypto">Crypto</button>
-              <button type="button" role="tab" data-sym-cat="stocks" data-i18n="sym.stocks">Stocks</button>
-              <button type="button" role="tab" data-sym-cat="dex">DEX</button>
-              <button type="button" role="tab" data-sym-cat="xrpl">XRPL</button>
+              <button type="button" role="tab" data-sym-cat="xrpl" class="is-active">XRPL</button>
               <button type="button" role="tab" data-sym-cat="xahau">Xahau</button>
             </div>
             <label class="sym-source" id="sym-sector-wrap">
@@ -926,46 +886,6 @@
     </div>
     <script type="module" src="./src/main.ts"></script>
 
-      <div id="support-modal" hidden>
-        <div class="fib-modal-backdrop" data-support-dismiss></div>
-        <div class="fib-modal-box support-box" role="dialog" aria-modal="true" aria-labelledby="support-title" tabindex="-1">
-          <div class="ind-modal-head">
-            <h2 id="support-title" data-i18n="support.title">Support Swapwick</h2>
-            <button type="button" id="support-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
-          </div>
-          <p class="support-body" data-i18n="support.body">Swapwick is free and open source. One person runs it. Servers, market data, and the domain cost money every month. Live trading on the XRP Ledger and Xahau is not connected yet, and building it is not free. Gifts pay for that work. We plan to recognize early supporters when premium features arrive.</p>
-          <div id="support-goal" class="support-goal">
-            <p id="support-goal-text">Keep Swapwick free — monthly costs: $20 · raised: $0 (0%)</p>
-            <span class="support-meter-track" aria-hidden="true"><span class="support-meter-fill" id="support-goal-fill"></span></span>
-          </div>
-          <div class="support-qr"><svg viewBox="0 0 198 198" width="168" height="168" role="img" aria-label="QR code" data-i18n-aria="support.qr"><g transform="scale(6)"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h1m1 0h1m1 0h1m2 0h3m1 0h2m1 0h7m-29 1h1m5 0h1m1 0h5m1 0h2m1 0h1m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m1 0h3m3 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m5 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m2 0h2m3 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h2m1 0h1m1 0h4m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h2m1 0h2m2 0h1m2 0h1m-21 1h1m1 0h2m1 0h3m3 0h4m1 0h3m1 0h1m1 0h1m2 0h1m1 0h2m-29 1h2m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m2 0h3m2 0h2m1 0h1m1 0h1m-28 1h4m1 0h2m1 0h1m1 0h2m1 0h1m3 0h1m1 0h1m4 0h2m-26 1h1m2 0h1m7 0h5m4 0h1m1 0h1m3 0h1m-27 1h2m2 0h4m1 0h2m7 0h1m3 0h1m1 0h2m1 0h1m-29 1h3m1 0h1m2 0h2m4 0h1m2 0h3m2 0h1m1 0h1m2 0h1m1 0h1m-27 1h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1m1 0h2m1 0h4m1 0h1m1 0h3m-29 1h1m2 0h2m3 0h1m2 0h1m1 0h1m1 0h1m3 0h3m2 0h1m-22 1h6m1 0h1m1 0h1m3 0h1m1 0h1m2 0h1m3 0h1m1 0h1m-25 1h3m1 0h3m2 0h2m3 0h2m2 0h3m1 0h1m2 0h1m-29 1h1m1 0h6m1 0h4m2 0h2m1 0h1m4 0h3m-19 1h1m1 0h2m4 0h1m1 0h1m2 0h1m2 0h1m1 0h2m1 0h1m-28 1h4m1 0h1m2 0h1m3 0h1m1 0h2m1 0h1m1 0h5m3 0h1m-21 1h2m1 0h1m1 0h2m1 0h1m1 0h3m3 0h2m2 0h1m-29 1h7m1 0h2m2 0h2m3 0h4m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h3m1 0h1m2 0h1m3 0h2m3 0h2m-26 1h1m1 0h3m1 0h1m3 0h2m2 0h4m2 0h8m-28 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m1 0h2m3 0h1m2 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h4m2 0h1m2 0h1m2 0h1m-29 1h1m5 0h1m3 0h1m1 0h1m2 0h2m1 0h4m1 0h3m1 0h1m-28 1h7m1 0h1m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1"/></g></svg></div>
-          <p class="support-xrp" data-i18n="support.xrp">XRP or RLUSD on the XRP Ledger</p>
-          <div class="support-assets" role="group" aria-label="Asset">
-            <button type="button" class="is-active" data-support-asset="xrp" aria-pressed="true">XRP</button>
-            <button type="button" data-support-asset="rlusd" aria-pressed="false">RLUSD</button>
-          </div>
-          <p id="support-address-missing" class="support-missing" hidden>XRP address is not set yet.</p>
-          <div class="support-addr" id="support-addr">
-            <code id="support-address" dir="ltr">rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ</code>
-            <button type="button" id="support-copy" data-i18n="support.copy">Copy</button>
-          </div>
-          <div id="support-tag" class="support-addr" hidden>
-            <span class="support-tag-label">Destination tag</span>
-            <code id="support-tag-value" dir="ltr"></code>
-            <button type="button" id="support-tag-copy" data-i18n="support.copy">Copy</button>
-          </div>
-          <div id="support-amounts" class="support-amounts">
-            <a data-support-amount="1" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=1" target="_blank" rel="noopener noreferrer">1 XRP</a>
-            <a data-support-amount="5" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=5" target="_blank" rel="noopener noreferrer">5 XRP</a>
-            <a data-support-amount="10" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ?amount=10" target="_blank" rel="noopener noreferrer">10 XRP</a>
-          </div>
-          <a id="support-xaman" class="support-xaman" href="https://xaman.app/detect/request:rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ" target="_blank" rel="noopener noreferrer" data-i18n="support.xaman">Open in Xaman</a>
-          <div id="support-links" class="support-links" hidden>
-            <a id="support-kofi" href="https://ko-fi.com/" target="_blank" rel="noopener noreferrer" hidden>Ko-fi</a>
-            <a id="support-github" href="https://github.com/sponsors" target="_blank" rel="noopener noreferrer" hidden>GitHub Sponsors</a>
-          </div>
-        </div>
-      </div>
       <div id="backup-modal" hidden>
       <div class="fib-modal-backdrop"></div>
       <div class="fib-modal-box" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title" tabindex="-1">

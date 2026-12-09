@@ -17,10 +17,8 @@ test('xApp mode is the token, the launch query, or the Xaman user agent', () => 
   assert.equal(detectXapp({ ...closed, webview: true }), true);
 });
 
-test('Xaman on XRPL can batch; other wallets and Xahau cannot', () => {
+test('Xaman on XRPL can batch; Xahau cannot', () => {
   assert.equal(batchSupported('xaman', 'xrpl'), true);
-  assert.equal(batchSupported('crossmark', 'xrpl'), false);
-  assert.equal(batchSupported('gemwallet', 'xrpl'), false);
   assert.equal(batchSupported('xaman', 'xahau'), false);
   assert.equal(batchSupported(null, 'xrpl'), false);
 });

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-/** Official public JSON-RPC, listed at https://xrpl.org/docs/tutorials/public-servers */
-export const XRPL_RPC = 'https://xrplcluster.com/';
-export const XRPL_RPC_FALLBACK = 'https://s2.ripple.com:51234/';
+import { XAHAU_NODES, XRPL_NODES, ledgerHttpUrls, type LedgerNode } from '../config/ledger-nodes';
 
-/** Official public JSON-RPC, listed at https://xahau.network/docs/features/public-nodes-rpc/ */
-export const XAHAU_RPC = 'https://xahau.network/';
-export const XAHAU_RPC_FALLBACK = 'https://xahau.org/';
+/** First XRPL JSON-RPC URL. The ordered list lives in src/config/ledger-nodes.ts. */
+export const XRPL_RPC = XRPL_NODES[0]!.http;
+export const XRPL_RPC_FALLBACK = XRPL_NODES[2]!.http;
+export const XRPL_RPC_URLS = ledgerHttpUrls('xrpl');
+
+/** Official public JSON-RPC for Xahau. */
+export const XAHAU_RPC = XAHAU_NODES[0]!.http;
+export const XAHAU_RPC_FALLBACK = XAHAU_RPC;
 
 export const GECKO_API = 'https://api.geckoterminal.com/api/v2';
 
@@ -26,14 +29,18 @@ export interface DexNetwork {
   /** Official JSON-RPC origin, with trailing slash. */
   rpc?: string;
   rpcFallback?: string;
+  /** Extra public nodes tried after rpc, in order. */
+  rpcs?: readonly string[];
+  /** Ordered public nodes. Preferred over rpc / rpcs. */
+  nodes?: readonly LedgerNode[];
   /** Native currency code as the ledger JSON-RPC expects it. */
   native: string;
   nativeLabel: string;
 }
 
 export const DEX_NETWORKS: readonly DexNetwork[] = [
-  { id: 'xrpl', name: 'XRPL', kind: 'amm', rpc: XRPL_RPC, rpcFallback: XRPL_RPC_FALLBACK, native: 'XRP', nativeLabel: 'XRP' },
-  { id: 'xahau', name: 'Xahau', kind: 'book', rpc: XAHAU_RPC, rpcFallback: XAHAU_RPC_FALLBACK, native: 'XAH', nativeLabel: 'XAH' },
+  { id: 'xrpl', name: 'XRPL', kind: 'amm', rpc: XRPL_RPC, rpcFallback: XRPL_RPC_FALLBACK, rpcs: XRPL_RPC_URLS, nodes: XRPL_NODES, native: 'XRP', nativeLabel: 'XRP' },
+  { id: 'xahau', name: 'Xahau', kind: 'book', rpc: XAHAU_RPC, rpcFallback: XAHAU_RPC_FALLBACK, nodes: XAHAU_NODES, native: 'XAH', nativeLabel: 'XAH' },
 ] as const;
 
 const BY_ID = new Map(DEX_NETWORKS.map((n) => [n.id, n]));

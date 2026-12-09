@@ -8,6 +8,8 @@
  * addresses below, even when APP_ORIGIN is missing or wrong.
  */
 
+import { ledgerConnectSources } from '../src/config/ledger-nodes';
+
 export const PRODUCTION_ORIGINS = new Set([
   'https://swapwick.com',
   'https://www.swapwick.com',
@@ -102,7 +104,7 @@ export const PAGE_CSP = [
   "font-src 'self' data:",
   "manifest-src 'self'",
   "worker-src 'self'",
-  "connect-src 'self' https://opencharts-proxy.opencharts.workers.dev https://api.kraken.com wss://ws.kraken.com https://api.binance.com https://api.exchange.coinbase.com https://www.bitstamp.net https://api.coingecko.com https://api.geckoterminal.com https://xrplcluster.com https://s2.ripple.com:51234 https://xahau.network https://xahau.org https://cdn.jsdelivr.net https://assets.coincap.io https://assets.parqet.com https://images.financialmodelingprep.com https://s1.xrplmeta.org https://abacus.jasoncameron.dev https://xumm.app https://*.xumm.app wss://xumm.app wss://*.xumm.app",
+  `connect-src 'self' https://opencharts-proxy.opencharts.workers.dev https://api.kraken.com wss://ws.kraken.com https://api.binance.com https://api.exchange.coinbase.com https://www.bitstamp.net https://api.coingecko.com https://api.geckoterminal.com ${ledgerConnectSources()} https://cdn.jsdelivr.net https://assets.coincap.io https://assets.parqet.com https://images.financialmodelingprep.com https://s1.xrplmeta.org https://abacus.jasoncameron.dev https://xumm.app https://*.xumm.app wss://xumm.app wss://*.xumm.app`,
 ].join('; ');
 
 export function applyApiSecurityHeaders(headers: Headers): void {

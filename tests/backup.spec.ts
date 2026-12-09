@@ -26,7 +26,7 @@ async function openchartsData(page: Page): Promise<Record<string, string>> {
 function stableOpencharts(data: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (key.startsWith('opencharts:symbols:')) continue;
+    if (key.startsWith('opencharts:symbols:') || key.startsWith('opencharts:asset-icons:')) continue;
     out[key] = value;
   }
   return out;

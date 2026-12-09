@@ -3,11 +3,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SUPPORT_CONFIG, supportAddress } from '../src/config/support.ts';
 import { FEE_WALLET_ADDRESS, LIMIT_ORDER_FEE_BPS, MARKET_SWAP_FEE_BPS, PROMO_FREE_MODE, calcSwapFees } from '../src/config/fees.ts';
 
-test('the fee wallet is the support XRP address', () => {
-  assert.equal(FEE_WALLET_ADDRESS, supportAddress(SUPPORT_CONFIG));
+test('the fee wallet is the configured classic address', () => {
   assert.equal(FEE_WALLET_ADDRESS, 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ');
 });
 

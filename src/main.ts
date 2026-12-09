@@ -38,8 +38,9 @@ import { macd, rsi } from './indicators/math';
 import { describeLoadError } from './load-error';
 import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
-import { XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
+import { onLedgerRetry } from './sources/ledger-rpc';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
@@ -49,7 +50,6 @@ import { askConfirm } from './confirm-dialog';
 import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
 import { initBackupUi } from './backup';
-import { initSupport } from './support';
 import { initAccounts } from './accounts';
 import { initTemplatesUi } from './templates';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
@@ -60,7 +60,7 @@ import { MiniChart } from './minichart';
 import type { MiniState } from './minichart';
 import { alertLabel, checkAlert, createAlert, loadAlerts, notifyAlert, requestAlertPermission, saveAlerts, trendPriceAt } from './alerts';
 import type { PriceAlert } from './alerts';
-import { KrakenLive, type LiveStatus } from './live/kraken-ws';
+type LiveStatus = 'off' | 'connecting' | 'live';
 import { mergeLiveCandle } from './live/merge';
 import { WatchlistPanel } from './watchlist';
 import type { WatchState } from './watchlist';
@@ -140,6 +140,7 @@ const PREPOST_KEY = 'opencharts:prepost';
 const POLL_MS = 15_000;
 let includePrePost = localStorage.getItem(PREPOST_KEY) === 'on';
 let feedError = false;
+let feedRetrying = false;
 let wsStatus: LiveStatus = 'off';
 
 const DEFAULT_SOURCE = 'dex';
@@ -224,9 +225,9 @@ const HISTORY_LEFT_EDGE = 80;
 
 let paneCount: 1 | 2 | 4 = 1;
 const defaultExtras: MiniState[] = [
-  { sourceId: 'kraken', pairId: 'BTCUSD', intervalId: '1D' },
-  { sourceId: 'kraken', pairId: 'ETHUSD', intervalId: '1D' },
-  { sourceId: 'kraken', pairId: 'XRPUSD', intervalId: '4h' },
+  { sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id, intervalId: '1h' },
+  { sourceId: 'dex', pairId: XAHAU_DEFAULT_PAIR.id, intervalId: '1h' },
+  { sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id, intervalId: '4h' },
 ];
 let extras: MiniState[] = defaultExtras.map((e) => ({ ...e }));
 const miniCharts: MiniChart[] = [];
@@ -618,7 +619,6 @@ function setStatus(text: string, error = false): void {
 }
 
 initBackupUi({ setStatus });
-initSupport();
 initAccounts({
   onStatus: (message, error) => setStatus(message, error),
   onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
@@ -1088,12 +1088,10 @@ function persistIndicators(items: IndicatorInstance[]): void {
 function syncIndicatorContext(): void {
   const scope = `${sourceId}:${pairId}`;
   if (scope === indicatorScope) return;
-  const carried = structuredClone(indicatorItems);
-  const carriedPanes = paneStretches ? [...paneStretches] : paneStretches;
   indicatorScope = scope;
-  indicatorItems = carried;
-  paneStretches = carriedPanes;
-  saveIndicatorSettings(indicatorItems, sourceId, pairId, paneStretches);
+  const stored = loadIndicatorSettings(sourceId, pairId);
+  indicatorItems = stored.items;
+  paneStretches = stored.panes;
   indicators.clearHigherTf();
   indicators.setChartInterval(intervalId);
   indicators.setPaneStretches(paneStretches);
@@ -1169,7 +1167,7 @@ function resizeCharts(): void {
 
 const PHONE_MQ = window.matchMedia('(max-width: 900px), (max-height: 500px) and (orientation: landscape)');
 const PORTRAIT_MQ = window.matchMedia('(max-width: 500px)');
-const MORE_ITEM_SELECTORS = ['#xrp-toggle', '#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
+const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
 const moreHomes = new Map<string, Comment>();
 
 function isPhoneLayout(): boolean {
@@ -1422,7 +1420,6 @@ async function loadOlderHistory(announce = false): Promise<number> {
     const shift = merged.filter((c) => c.time < first).length - Math.max(0, prevCount + added.length - merged.length);
     setCachedCandles(sourceId, pairId, intervalId, merged, cacheVariant());
     applyPriceData(merged, false, Math.max(0, shift));
-    setStatus('');
     queueMicrotask(() => maybeLoadOlderHistory());
     return Math.max(0, shift);
   } catch (err) {
@@ -1459,51 +1456,30 @@ function setChartLoading(mode: LoaderMode): void {
 function setLiveStatus(status: LiveStatus): void {
   wsStatus = status;
   const el = document.querySelector<HTMLElement>('#live-status');
-  let mode: string = status;
-  let label = status === 'live' ? t('toolbar.live') : status === 'connecting' ? t('toolbar.connecting') : t('toolbar.offline');
-  if (sourceId !== 'kraken') {
-    mode = feedError ? 'error' : 'delayed';
-    label = feedError ? t('toolbar.error') : t('toolbar.delayed');
-  } else if (feedError && status !== 'live') {
-    mode = 'error';
-    label = t('toolbar.error');
-  }
+  const mode = feedRetrying ? 'retry' : feedError ? 'error' : 'delayed';
+  const label = feedRetrying ? t('toolbar.retrying') : feedError ? t('toolbar.error') : t('toolbar.delayed');
   if (el) {
     el.dataset.live = mode;
     el.textContent = label;
-    el.title = sourceId === 'kraken' ? t('toolbar.liveTitle') : label;
+    el.title = label;
   }
   appEl.dataset.live = mode;
 }
 
-const live = new KrakenLive(
-  (pair, _srcInterval, candle) => {
-    if (sourceId !== 'kraken' || pair !== pairId) return;
-    const merged = mergeLiveCandle(lastCandles, candle, intervalId);
-    lastCandles = merged;
-    const last = merged[merged.length - 1];
-    if (last) {
-      if (isSyntheticChartType(chartType) || chartType === 'heikin') {
-        applyPriceData(merged, false);
-      } else {
-        const view = buildChartView(chartType, merged);
-        lastChartView = view;
-        writeSeriesUpdate(series, viewLastPoint(view));
-        applyIndicators();
-      }
-      evaluateAlerts('kraken', pair, last.close);
-    }
-  },
-  (pair, ticker) => {
-    watchlist?.updateQuote('kraken', pair, ticker);
-    evaluateAlerts('kraken', pair, ticker.last);
-  },
-  (status) => setLiveStatus(status),
-);
+onLedgerRetry(() => {
+  feedRetrying = true;
+  feedError = false;
+  setLiveStatus(wsStatus);
+  setStatus(t('toolbar.retrying'));
+});
+
+const live = {
+  setChart(_pair: string | null, _interval: string | null) {},
+  setTickers(_pairs: string[]) {},
+};
 
 function syncLiveChart(): void {
-  if (sourceId === 'kraken') live.setChart(pairId, intervalId);
-  else live.setChart(null, null);
+  live.setChart(null, null);
 }
 
 let fitNextLoad = false;
@@ -1542,11 +1518,10 @@ async function loadChart(): Promise<void> {
     applyPriceData(candles, resetView || !(cached?.length || hadData));
     drawings.setContext(src.id, pairId);
     syncLiveChart();
+    feedRetrying = false;
     feedError = false;
     setLiveStatus(wsStatus);
     setStatus('');
-    if (!historyExhausted && candles.length < MAX_HISTORY) await loadOlderHistory();
-    if (seq !== loadSeq) return;
     setReady(true);
     setChartLoading('off');
     watchlist?.highlight(sourceId, pairId);
@@ -1561,6 +1536,7 @@ async function loadChart(): Promise<void> {
       setReady(false);
     }
     syncLiveChart();
+    feedRetrying = false;
     feedError = true;
     setLiveStatus(wsStatus);
     setStatus(describeLoadError(sourceId, src.name, err), true);
@@ -1604,6 +1580,7 @@ async function refreshOpenCandle(): Promise<void> {
       evaluateAlerts(sourceId, pairId, last.close);
       setCachedCandles(sourceId, pairId, intervalId, merged, cacheVariant());
     }
+    feedRetrying = false;
     feedError = false;
     setLiveStatus(wsStatus);
     if (!statusEl.classList.contains('is-error')) {
@@ -1611,6 +1588,7 @@ async function refreshOpenCandle(): Promise<void> {
     }
   } catch (err) {
     if (seq !== loadSeq) return;
+    feedRetrying = false;
     feedError = true;
     setLiveStatus(wsStatus);
     setStatus(describeLoadError(sourceId, src.name, err), true);
@@ -1915,7 +1893,6 @@ dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.data
   } else if (localStorage.getItem(DEX_MODE_KEY) === 'dex') setDexMode(true);
 }
 // Market data comes from XRPL and Xahau nodes. Leave the Kraken socket unstarted.
-// live.start();
 syncLiveChart();
 
 function setPaneCount(count: 1 | 2 | 4): void {
@@ -2330,7 +2307,7 @@ function setCursorMode(mode: CursorModeState): void {
 
 const DRAW_BAR_POS_KEY = 'opencharts:draw-bar-pos';
 let drawBarCollapsed = localStorage.getItem('opencharts:draw-bar-collapsed') === 'on';
-let drawBarPos = { x: 8, y: 118 };
+let drawBarPos = { x: 8, y: 8 };
 try {
   const raw = localStorage.getItem(DRAW_BAR_POS_KEY);
   if (raw) {
@@ -2672,11 +2649,6 @@ function syncSymbolChrome(): void {
     pre.classList.toggle('is-on', includePrePost);
     pre.setAttribute('aria-pressed', includePrePost ? 'true' : 'false');
   }
-  const toggle = document.querySelector<HTMLButtonElement>('#xrp-toggle');
-  if (toggle) {
-    const onXrpn = sourceId === 'yahoo' && pairId.toUpperCase() === 'XRPN';
-    toggle.textContent = onXrpn ? 'XRP' : 'XRPN';
-  }
   const tz = document.querySelector<HTMLSelectElement>('#tz-select');
   if (tz && document.activeElement !== tz) tz.value = chartTimeZone();
 }
@@ -2741,11 +2713,6 @@ function initChartChrome(): void {
     localStorage.setItem(PREPOST_KEY, includePrePost ? 'on' : 'off');
     syncSymbolChrome();
     void loadChart();
-  });
-  document.querySelector('#xrp-toggle')?.addEventListener('click', () => {
-    const onXrpn = sourceId === 'yahoo' && pairId.toUpperCase() === 'XRPN';
-    if (onXrpn) applySelection('kraken', 'XRPUSD');
-    else applySelection('yahoo', 'XRPN');
   });
   document.querySelector('#settings-png')?.addEventListener('click', () => void exportChartPng('file'));
   document.querySelector('#settings-png-copy')?.addEventListener('click', () => void exportChartPng('copy'));

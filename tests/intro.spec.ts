@@ -3,42 +3,18 @@
 
 import { expect, test } from '@playwright/test';
 
-const ADDRESS = 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ';
-
-test('the intro is part of the page, then Open app and Support use the existing chart', async ({ page }) => {
+test('the chart opens immediately, including a home link', async ({ page }) => {
   await page.goto('/?home=1');
-  await expect(page.locator('#intro')).toBeVisible();
-  await expect(page.locator('#intro-title')).toContainText('See the price');
-  await expect(page.locator('#intro')).toContainText('DEX swap');
-  await expect(page.locator('#intro')).toContainText('Completely free');
-  await expect(page.locator('html')).toHaveClass(/show-intro/);
-
-  await page.locator('#intro-lang-btn').click();
-  await page.locator('#intro-lang-menu [data-lang="pl"]').click();
-  await expect(page.locator('#intro-title')).toContainText('Zobacz cenę');
-  await expect(page.locator('#intro-support-hero')).toHaveText('Wesprzyj projekt');
-
-  await page.locator('#intro-support-hero').click();
-  await expect(page.locator('#support-modal')).toBeVisible();
-  await expect(page.locator('#support-address')).toHaveText(ADDRESS);
-  await page.locator('#support-close').click();
-  await expect(page.locator('#support-modal')).toBeHidden();
-  await expect(page.locator('#intro')).toBeVisible();
-
-  await page.locator('#intro-open-hero').click();
   await expect(page.locator('#intro')).toBeHidden();
+  await expect(page.locator('html')).not.toHaveClass(/show-intro/);
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page).toHaveURL(/#app$/);
-  await expect(page.locator('#dex-btn')).toContainText('Swap');
-  await expect(page.locator('#chart')).toBeVisible();
-
-  await page.reload();
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('#intro')).toBeHidden();
+  await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/);
+  await expect(page.locator('#support-btn')).toHaveCount(0);
+  await expect(page.locator('#support-meter')).toHaveCount(0);
 
   await page.locator('#brand-home').click();
-  await expect(page.locator('#intro')).toBeVisible();
-  await expect(page).toHaveURL(/#home$/);
+  await expect(page.locator('#intro')).toBeHidden();
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
 });
 
 test('a dex deep link skips the intro and opens the DEX', async ({ page }) => {

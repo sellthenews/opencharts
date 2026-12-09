@@ -29,5 +29,5 @@ test('every language has the intro copy, and Polish is not a copy of English', (
     }
   }
   assert.notEqual(LANDING.pl['land.heroTitle'], LANDING.en['land.heroTitle']);
-  assert.notEqual(LANDING.pl['land.support'], LANDING.en['land.support']);
+  assert.notEqual(LANDING.pl['land.askTitle'], LANDING.en['land.askTitle']);
 });

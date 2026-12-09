@@ -192,7 +192,7 @@ export class WatchlistPanel {
     document.querySelector('#asset-strip')?.addEventListener('click', openFromChip);
     document.querySelector('#phone-assets')?.addEventListener('click', openFromChip);
     onLangChange(() => this.render());
-    void this.refreshQuotes();
+    window.setTimeout(() => void this.refreshQuotes(), 1500);
     this.startTimer();
     this.notifyKrakenPairs();
   }
