@@ -4760,6 +4760,25 @@ html[data-mode="dex"] .sym-source {
   margin-top: 6px;
 }
 
+.dex-result {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.dex-result p {
+  margin: 0 0 4px;
+}
+
+.dex-result.is-up {
+  color: var(--up);
+}
+
+.dex-result.is-down {
+  color: var(--down);
+}
+
 .dex-note {
   margin: 6px 0 0;
   font-size: 12px;
