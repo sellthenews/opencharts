@@ -7082,12 +7082,18 @@ textarea,
   font-size: 12px;
 }
 
-#xapp-tabs {
+#xapp-tabs,
+#xapp-legal {
   display: none;
 }
 
 html.xapp,
-html.xapp body,
+html.xapp body {
+  height: 100%;
+  overflow-x: hidden;
+  background: transparent !important;
+}
+
 html.xapp #app {
   height: 100%;
   overflow-x: hidden;
@@ -7098,14 +7104,45 @@ html.xapp #intro,
 html.xapp #sign-gate,
 html.xapp .site-foot,
 html.xapp .connect-wallet,
+html.xapp #xaman-btn,
 html.xapp #tool-rail,
 html.xapp #tools-toggle {
   display: none !important;
 }
 
+html.xapp #xapp-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  position: fixed;
+  z-index: 39;
+  left: 0;
+  right: 0;
+  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+html.xapp #xapp-legal p {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+
+html.xapp #xapp-legal a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
 html.xapp #workspace {
   min-height: 100%;
-  padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
 }
 
 html.xapp .workspace-body {
@@ -7128,12 +7165,14 @@ html.xapp #xapp-tabs {
 
 html.xapp #xapp-tabs button {
   flex: 1;
-  min-width: 0;
+  min-width: 40px;
+  min-height: 40px;
   background: transparent;
   color: var(--muted);
   border: 0;
   padding: 8px 4px;
   font: inherit;
+  font-size: 16px;
 }
 
 html.xapp #xapp-tabs button.is-active {
@@ -7163,7 +7202,7 @@ html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
   left: 0;
   right: 0;
   top: 0;
-  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   width: auto !important;
   max-width: 100%;
   overflow: auto;

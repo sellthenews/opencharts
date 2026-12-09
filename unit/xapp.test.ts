@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OFFER_FLAGS } from '../src/dex/tx.ts';
-import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchSupported, buildBatch, detectXapp } from '../src/dex/xapp.ts';
+import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
 
@@ -15,6 +15,14 @@ test('xApp mode is the token, the launch query, or the Xaman user agent', () => 
   assert.equal(detectXapp({ ...closed, userAgent: 'Mozilla/5.0 xumm/xapp' }), true);
   assert.equal(detectXapp({ ...closed, userAgent: 'xAppBuilder' }), true);
   assert.equal(detectXapp({ ...closed, webview: true }), true);
+});
+
+test('xAppStyle maps onto a readable Swapwick theme', () => {
+  assert.equal(xappTheme('LIGHT'), 'light');
+  assert.equal(xappTheme('dark'), 'dark');
+  assert.equal(xappTheme('MOONLIGHT'), 'dim');
+  assert.equal(xappTheme('ROYAL'), 'dark');
+  assert.equal(xappTheme(''), null);
 });
 
 test('Xaman on XRPL can batch; Xahau cannot', () => {

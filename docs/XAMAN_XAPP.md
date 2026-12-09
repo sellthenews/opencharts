@@ -24,6 +24,37 @@ Open the [Xaman Developer Console](https://apps.xumm.dev) with the same Xumm app
 
 Save, then open the xApp from Xaman on a phone. The account should fill Watch Wallet without a Connect button. Chart, Markets, Swap, and PnL sit on the bottom tab bar.
 
+## Requirement map
+
+Checked against the Xaman xApp requirements and the publishing review notes.
+
+| Requirement | How Swapwick meets it |
+| --- | --- |
+| Public source | This repository is public. |
+| Transparent page from the first paint | `html.xapp` and `body` are `background: transparent` in a style tag in `index.html`, before the stylesheet. The chart itself stays on `--bg`. |
+| `xAppStyle` | `LIGHT`, `DARK`, `MOONLIGHT`, and `ROYAL` set the theme before paint. Royal uses the dark theme so text stays readable in every Xaman theme. |
+| No Connect, Login, or Disconnect inside the xApp | `?xapp=1` hides `.connect-wallet` and `#xaman-btn`. The account comes from the one-time token. Signing is a separate button the user presses. |
+| Privacy, Terms, and Support inside the xApp | `#xapp-legal` sits above the tabs and links to `privacy.html`, `terms.html`, and GitHub issues. The site footer is hidden in the xApp, so these links are not only in the footer. |
+| Independence | The same bar says Swapwick is not XRPL Labs and not Xaman. |
+| Fees explained before sign | The swap preview shows the Swapwick fee and the network fee before the sign button. |
+| No seed entry | The UI never asks for a family seed, secret numbers, or a private key. |
+| Signing only after a click | `openSignRequest` runs from the sign button, not on load. |
+| External links | `http` and `https` links call `xapp.openBrowser`. |
+| No payload polling | After the SDK reports `SIGNED`, the app reads the payload once for the hash. |
+| 360px, 16px text, 40px targets | The xApp legal bar and tabs use 16px text and at least 40px targets. |
+
+## What Mateusz does in the Xaman console
+
+These steps are not in the repo:
+
+- Complete Xaman KYC and use a non-anonymous identity.
+- Upload `public/icons/icon-512.png`.
+- Set the xApp URL to `https://swapwick.com/?xapp=1` and the origin to `https://swapwick.com`.
+- Use the same public API key as `VITE_XAMAN_API_KEY`.
+- Add testers by Device ID (up to 10, plus the owner).
+- File the review ticket in the Xaman Support xApp, not on the website. Include the GitHub link, the fee schedule (20 / 15 / 10 bps, limit orders 0, fee wallet), and the transaction types (OfferCreate, Payment, TrustSet, Batch).
+- If Cloudflare's content security policy is tighter than the Worker header, allow `https://xumm.app`, `https://*.xumm.app`, `wss://xumm.app`, and `wss://*.xumm.app`.
+
 ## Review checklist
 
 - Launch URL is `https://swapwick.com/?xapp=1` and the icon is the 512 PNG.
