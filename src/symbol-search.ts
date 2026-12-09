@@ -21,6 +21,7 @@ import { DEX_NETWORKS, loadDexNetworkId } from './sources/dex-networks';
 import { exchangeMeta, listingMeta } from './sources/exchange-meta';
 import { SECTORS } from './sources/sectors';
 import { lookupDexPair } from './sources/dex';
+import { pairVerificationBadge } from './dex/token-verification';
 
 
 function escapeHtml(value: string): string {
@@ -192,6 +193,11 @@ export function initSymbolSearch(opts: {
     opts.pairBtn.textContent = label;
     opts.pairBtn.title = `${label} · ${meta.name}`;
     if (opts.pairSrc) opts.pairSrc.textContent = meta.name;
+    const mark = document.querySelector<HTMLElement>('#pair-verify');
+    if (mark) {
+      const ref = sourceId === 'dex' ? lookupDexPair(pairId) : undefined;
+      mark.innerHTML = ref ? pairVerificationBadge(ref.base, ref.baseIssuer, ref.quote, ref.quoteIssuer) : '';
+    }
     syncPlaceholder();
   }
 
@@ -425,11 +431,18 @@ export function initSymbolSearch(opts: {
     const sectorHtml = sectorName ? `<span class="sym-sector" title="${escapeHtml(sectorName)}">${escapeHtml(sectorName)}</span>` : '';
     return `<button type="button" class="sym-row${currentCls}${activeCls}" role="option" id="sym-opt-${i}" data-sym-index="${i}">
           ${assetIconHtml(item.sourceId, item.id, item.label)}
-          <span class="sym-label"><span class="sym-ticker">${highlight(item.label, query)}</span>${name}</span>
+          <span class="sym-label"><span class="sym-ticker">${highlight(item.label, query)}</span>${name}${dexVerifyMark(item)}</span>
           ${sectorHtml}
           <span class="sym-type" data-type="${type.key}">${escapeHtml(type.label)}</span>
           <span class="sym-ex"><span class="sym-ex-name">${escapeHtml(ex.name)}</span><span class="ex-badge" data-ex="${ex.key}" aria-hidden="true">${escapeHtml(ex.badge)}</span></span>
         </button>`;
+  }
+
+  function dexVerifyMark(item: SymbolInfo): string {
+    if (item.sourceId !== 'dex') return '';
+    const ref = lookupDexPair(item.id);
+    if (!ref) return '';
+    return pairVerificationBadge(ref.base, ref.baseIssuer, ref.quote, ref.quoteIssuer);
   }
 
   function renderResults(): void {

@@ -31,6 +31,8 @@ import {
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, signWithXaman, xamanState } from './xaman';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
+import { verificationBadge, verifyToken } from './token-verification';
+import { NETWORK_FEE_DROPS, calcSwapFees } from '../config/fees';
 
 type Tab = 'book' | 'trade' | 'swap' | 'amm' | 'account';
 
@@ -84,6 +86,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
   let ammErr = '';
   let pairSeq = 0;
+  let riskAccepted = false;
 
   root.innerHTML = `
     <div class="dex-head">
@@ -171,7 +174,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         `<div class="dex-issuer"><span class="dex-muted">${escapeHtml(tok)} · <a href="${explorerAccountUrl(ledger, f.issuer)}" target="_blank" rel="noopener noreferrer">${escapeHtml(short(f.issuer))}</a></span> ${parts.join(' ')}</div>${warn}`,
       );
     }
-    pairEl.innerHTML = `<strong>${escapeHtml(code(base))}/${escapeHtml(code(quote))}</strong> <span class="dex-muted">${ledger === 'xahau' ? 'Xahau' : 'XRPL'}</span>${badges.join('')}`;
+    const issued = [base, quote].filter((a) => a.issuer);
+    const statuses = issued.map((a) => verifyToken({ currencyCode: a.currency, issuer: a.issuer }));
+    const headBadge = statuses.includes('impersonation')
+      ? verificationBadge('impersonation')
+      : statuses.includes('verified')
+        ? verificationBadge('verified')
+        : '';
+    pairEl.innerHTML = `<strong>${escapeHtml(code(base))}/${escapeHtml(code(quote))}</strong> ${headBadge} <span class="dex-muted">${ledger === 'xahau' ? 'Xahau' : 'XRPL'}</span>${badges.join('')}`;
   }
 
   /* ---------------- data ---------------- */
@@ -244,7 +254,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (seq !== pairSeq) return;
       bookErr = err instanceof Error ? err.message : String(err);
     }
-    if (tab === 'book' || tab === 'trade') render();
+      if (tab === 'book' || tab === 'trade' || tab === 'swap') render();
   }
 
   async function loadAccount(): Promise<void> {
@@ -302,7 +312,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (timer) clearInterval(timer);
     timer = setInterval(() => {
       if (!visible || document.hidden) return;
-      if (tab === 'book' || tab === 'trade') void loadBook();
+      if (tab === 'book' || tab === 'trade' || tab === 'swap') void loadBook();
     }, 8000);
   }
 
@@ -393,13 +403,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function previewHtml(): string {
     if (!preview) return signNote ? `<p class="dex-note" role="status">${signNote}</p>` : '';
     const s = xamanState();
+    const blocked = preview.tx.TransactionType === 'Payment' && swapRiskBlocked();
     const signLabel = !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
       ${preview.warn.map((w) => `<p class="dex-warn">${escapeHtml(w)}</p>`).join('')}
       <details><summary>JSON</summary><pre>${escapeHtml(JSON.stringify(preview.tx, null, 2))}</pre></details>
-      <button type="button" class="dex-sign" data-dex-sign ${s.configured && s.account ? '' : 'disabled'}>${escapeHtml(signLabel)}</button>
+      <button type="button" class="dex-sign" data-dex-sign ${s.configured && s.account && !blocked ? '' : 'disabled'}>${escapeHtml(signLabel)}</button>
       ${signNote ? `<p class="dex-note">${signNote}</p>` : ''}
     </div>`;
   }
@@ -444,17 +455,114 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return issuer ? { currency: currency!, issuer } : { currency: currency! };
   }
 
+  function issuedStatus(a: Asset): 'verified' | 'unverified' | 'impersonation' {
+    if (isNative(a, ledger) || !a.issuer) return 'unverified';
+    return verifyToken({ currencyCode: a.currency, issuer: a.issuer });
+  }
+
+  function swapSelection(form: HTMLFormElement | null): { from: Asset; to: Asset } {
+    const fromEl = form?.querySelector<HTMLSelectElement>('[name="from"]');
+    const toEl = form?.querySelector<HTMLSelectElement>('[name="to"]');
+    return {
+      from: fromEl?.value ? assetFromKey(fromEl.value) : quote,
+      to: toEl?.value ? assetFromKey(toEl.value) : base,
+    };
+  }
+
+  function swapRiskBlocked(form: HTMLFormElement | null = body.querySelector('[data-dex-form="swap"]')): boolean {
+    const { from, to } = swapSelection(form);
+    const bad = issuedStatus(from) === 'impersonation' || issuedStatus(to) === 'impersonation';
+    return bad && !riskAccepted;
+  }
+
+  function swapRiskHtml(from: Asset, to: Asset): string {
+    const bad = issuedStatus(from) === 'impersonation' || issuedStatus(to) === 'impersonation';
+    const marks = [from, to]
+      .map((a) => verificationBadge(issuedStatus(a)))
+      .filter(Boolean)
+      .join(' ');
+    if (!bad) return marks;
+    return `${marks}<p class="rwa-banner" role="alert">This token uses a known name, but the issuer is not the verified one. It may be a scam.</p>
+      <label class="rwa-ack"><input type="checkbox" data-rwa-ack ${riskAccepted ? 'checked' : ''}/> I understand the risk</label>`;
+  }
+
+  /** Quote per base from the book: asks when paying the quote, bids when paying the base. */
+  function bookUnitPrice(from: Asset, to: Asset): number | null {
+    if (!book) return null;
+    const s = spread(book);
+    if (assetKey(from) === assetKey(quote) && assetKey(to) === assetKey(base)) return s.ask;
+    if (assetKey(from) === assetKey(base) && assetKey(to) === assetKey(quote)) return s.bid;
+    if (s.bid != null && s.ask != null) return (s.bid + s.ask) / 2;
+    return s.ask ?? s.bid;
+  }
+
+  function xrpNotional(from: Asset, pay: number, to: Asset, receive: number, unit: number | null): number {
+    if (!(pay > 0)) return 0;
+    if (isNative(from, ledger)) return pay;
+    if (isNative(to, ledger) && receive > 0) return receive;
+    if (isNative(quote, ledger) && unit != null && unit > 0 && assetKey(from) === assetKey(base)) return pay * unit;
+    if (isNative(base, ledger) && unit != null && unit > 0 && assetKey(from) === assetKey(quote)) return pay / unit;
+    return 0;
+  }
+
   function swapHtml(): string {
     const list = swapAssets();
     const opt = (a: Asset, sel: boolean) => `<option value="${escapeHtml(assetKey(a))}"${sel ? ' selected' : ''}>${escapeHtml(code(a))}${a.issuer ? ` · ${escapeHtml(short(a.issuer))}` : ''}</option>`;
-    return `<form class="dex-form" data-dex-form="swap" novalidate>
-      <label>${escapeHtml(t('dex.from'))} <select name="from">${list.map((a) => opt(a, assetKey(a) === assetKey(quote))).join('')}</select></label>
-      <label>${escapeHtml(t('dex.to'))} <select name="to">${list.map((a) => opt(a, assetKey(a) === assetKey(base))).join('')}</select></label>
-      <label>${escapeHtml(t('dex.receive'))} <input name="receive" inputmode="decimal" autocomplete="off" /></label>
+    const from = quote;
+    const to = base;
+    return `<form class="dex-form dex-quick" data-dex-form="swap" novalidate>
+      <h3>Quick Swap</h3>
+      <div data-dex-risk>${swapRiskHtml(from, to)}</div>
+      <label>${escapeHtml(t('dex.from'))} <select name="from">${list.map((a) => opt(a, assetKey(a) === assetKey(from))).join('')}</select></label>
+      <label>You pay <input name="pay" inputmode="decimal" autocomplete="off" /></label>
+      <label>${escapeHtml(t('dex.to'))} <select name="to">${list.map((a) => opt(a, assetKey(a) === assetKey(to))).join('')}</select></label>
+      <label>You receive <input name="receive" inputmode="decimal" autocomplete="off" /></label>
+      <p class="dex-est" data-dex-quote></p>
+      <dl class="dex-fees" data-dex-fees></dl>
       <label>${escapeHtml(t('dex.slippage'))} (%) <input name="slip" inputmode="decimal" value="1" /></label>
       <p class="dex-muted">${escapeHtml(t('dex.swapNote'))}</p>
-      <button type="submit" class="dex-go">${escapeHtml(t('dex.findRoute'))}</button>
+      <button type="submit" class="dex-go" data-dex-swap ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('dex.findRoute'))}</button>
     </form>${previewHtml()}`;
+  }
+
+  function paintSwapQuote(form: HTMLFormElement): void {
+    const { from, to } = swapSelection(form);
+    const pay = num(form.querySelector('[name="pay"]'));
+    const unit = bookUnitPrice(from, to);
+    const receiveEl = form.querySelector<HTMLInputElement>('[name="receive"]');
+    let receive = num(receiveEl);
+    const payingQuote = assetKey(from) === assetKey(quote) && assetKey(to) === assetKey(base);
+    const payingBase = assetKey(from) === assetKey(base) && assetKey(to) === assetKey(quote);
+    if (pay > 0 && unit != null && unit > 0 && receiveEl && (payingQuote || payingBase) && document.activeElement !== receiveEl) {
+      const out = payingQuote ? pay / unit : pay * unit;
+      if (Number.isFinite(out) && out > 0) {
+        receiveEl.value = fmt(out, 8);
+        receive = out;
+      }
+    }
+    const quoteEl = form.querySelector<HTMLElement>('[data-dex-quote]');
+    if (quoteEl) {
+      quoteEl.textContent = unit != null ? `Book price: ${fmt(unit, 8)} ${code(quote)} / ${code(base)}` : book ? 'Book price: —' : 'Book price: loading';
+    }
+    const notional = xrpNotional(from, pay, to, receive, unit);
+    const fees = calcSwapFees(notional, 1, 'market');
+    const feeText = fees.promo ? 'Free (promo)' : `${fmt(fees.chargedXrp, 8)} XRP`;
+    const total = pay > 0 ? `${fmt(pay)} ${code(from)} + ${NETWORK_FEE_DROPS} drops` : `— + ${NETWORK_FEE_DROPS} drops`;
+    const feesEl = form.querySelector<HTMLElement>('[data-dex-fees]');
+    if (feesEl) {
+      feesEl.innerHTML = `<dt>Network fee</dt><dd>${NETWORK_FEE_DROPS} drops</dd><dt>Swapwick fee</dt><dd>${escapeHtml(feeText)}</dd><dt>Total</dt><dd>${escapeHtml(total)}</dd>`;
+    }
+    const button = form.querySelector<HTMLButtonElement>('[data-dex-swap]');
+    if (button) button.disabled = swapRiskBlocked(form);
+    const sign = body.querySelector<HTMLButtonElement>('[data-dex-sign]');
+    if (sign && preview?.tx.TransactionType === 'Payment') sign.disabled = swapRiskBlocked(form) || !xamanState().configured || !xamanState().account;
+  }
+
+  function refreshSwapRisk(form: HTMLFormElement): void {
+    const { from, to } = swapSelection(form);
+    const host = form.querySelector<HTMLElement>('[data-dex-risk]');
+    if (host) host.innerHTML = swapRiskHtml(from, to);
+    paintSwapQuote(form);
   }
 
   function ammHtml(): string {
@@ -564,6 +672,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     });
     if (tab === 'book') drawDepth();
     if (tab === 'trade') updateEstimate();
+    if (tab === 'swap') {
+      const swapForm = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]');
+      if (swapForm) paintSwapQuote(swapForm);
+    }
   }
 
   function updateEstimate(): void {
@@ -653,6 +765,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const to = assetFromKey(form.querySelector<HTMLSelectElement>('[name="to"]')!.value);
     const receive = num(form.querySelector('[name="receive"]'));
     const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 1)) / 100;
+    if (swapRiskBlocked(form)) {
+      signNote = escapeHtml('Tick “I understand the risk” before swapping this token.');
+      render();
+      return;
+    }
     if (assetKey(from) === assetKey(to) || !(receive > 0)) {
       signNote = escapeHtml(t('dex.badSwap'));
       render();
@@ -666,10 +783,19 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (!quoteRes) throw new Error(t('dex.noRoute'));
       const sendMax = quoteRes.sourceAmount * (1 + slip);
       const tx = buildSwap({ ledger, account: addr, from, to, receive, sendMax, paths: quoteRes.paths });
+      const pay = num(form.querySelector('[name="pay"]'));
+      const unit = bookUnitPrice(from, to);
+      const notional = xrpNotional(from, pay > 0 ? pay : quoteRes.sourceAmount, to, receive, unit);
+      const fees = calcSwapFees(notional, 1, 'market');
+      const feeLine = fees.promo ? 'Swapwick fee: Free (promo)' : `Swapwick fee: ${fmt(fees.chargedXrp, 8)} XRP`;
       setPreview(tx, [
         `${t('dex.receive')}: ${fmt(receive)} ${code(to)}`,
         `${t('dex.estimate')}: ${fmt(quoteRes.sourceAmount)} ${code(from)}`,
         `${t('dex.youPayMax')}: ${fmt(sendMax)} ${code(from)}`,
+        unit != null ? `Book price: ${fmt(unit, 8)} ${code(quote)} / ${code(base)}` : 'Book price: —',
+        `Network fee: ${NETWORK_FEE_DROPS} drops`,
+        feeLine,
+        `Total: ${fmt(pay > 0 ? pay : quoteRes.sourceAmount)} ${code(from)} + ${NETWORK_FEE_DROPS} drops`,
         t('dex.routeNote', { n: quoteRes.paths.length }),
         t('dex.feeNote'),
       ]);
@@ -712,6 +838,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   async function sign(): Promise<void> {
     if (!preview) return;
+    if (preview.tx.TransactionType === 'Payment' && swapRiskBlocked()) return;
     const net = getDexNetwork(ledger)!;
     try {
       const led = await ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' });
@@ -767,7 +894,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       preview = null;
       signNote = '';
       render();
-      if (tab === 'book' || tab === 'trade') void loadBook();
+      if (tab === 'book' || tab === 'trade' || tab === 'swap') void loadBook();
       if (tab === 'account' || tab === 'swap' || tab === 'trade') void refreshAccount();
       if (tab === 'amm') {
         void loadAmm().then(render);
@@ -825,7 +952,23 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   });
 
   root.addEventListener('input', (ev) => {
-    if ((ev.target as HTMLElement).closest('[data-dex-form="trade"]')) updateEstimate();
+    const target = ev.target as HTMLElement;
+    if (target.closest('[data-dex-form="trade"]')) updateEstimate();
+    const swap = target.closest<HTMLFormElement>('[data-dex-form="swap"]');
+    if (swap) paintSwapQuote(swap);
+  });
+
+  root.addEventListener('change', (ev) => {
+    const target = ev.target as HTMLElement;
+    const ack = target.closest<HTMLInputElement>('[data-rwa-ack]');
+    if (ack) {
+      riskAccepted = ack.checked;
+      const form = ack.closest<HTMLFormElement>('[data-dex-form="swap"]');
+      if (form) paintSwapQuote(form);
+      return;
+    }
+    const swap = target.closest<HTMLFormElement>('[data-dex-form="swap"]');
+    if (swap && target.closest('select')) refreshSwapRisk(swap);
   });
 
   root.addEventListener('submit', (ev) => {
@@ -885,6 +1028,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       flags = [];
       preview = null;
       signNote = '';
+      riskAccepted = false;
       amm = null;
       ammErr = '';
       render();

@@ -9,6 +9,20 @@ import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { formatPairLabel } from './sources';
+import { CURATED_XRPL_PAIRS, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+
+/** Liquid XRPL markets. Issuers checked against the account Domain or the publisher's xrp-ledger.toml. */
+const WATCH_ISSUERS = {
+  phnix: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN',
+  solo: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz',
+  core: 'rcoreNywaoz2ZCQ8Lg2EbSLnGuRBmun6D',
+  xpm: 'rXPMxBeefHGxx2K7g5qmmWq3gFsgawkoa',
+} as const;
+
+function xrplPair(base: string, issuer: string): string {
+  const hit = CURATED_XRPL_PAIRS.find((pair) => pair.base === base && pair.baseIssuer === issuer);
+  return hit?.id ?? XRPL_DEFAULT_PAIR.id;
+}
 
 export const WATCH_STORAGE_KEY = 'opencharts:watchlists';
 export const TICKER_INTERVAL_MS = 60_000;
@@ -45,10 +59,11 @@ export function defaultWatchState(): WatchState {
         id: 'moje',
         name: t('watch.myList'),
         items: [
-          { sourceId: 'kraken', pairId: 'XRPUSD' },
-          { sourceId: 'yahoo', pairId: 'XRPN' },
-          { sourceId: 'kraken', pairId: 'BTCUSD' },
-          { sourceId: 'kraken', pairId: 'ETHUSD' },
+          { sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id },
+          { sourceId: 'dex', pairId: xrplPair('PHNIX', WATCH_ISSUERS.phnix) },
+          { sourceId: 'dex', pairId: xrplPair('SOLO', WATCH_ISSUERS.solo) },
+          { sourceId: 'dex', pairId: xrplPair('CORE', WATCH_ISSUERS.core) },
+          { sourceId: 'dex', pairId: xrplPair('XPM', WATCH_ISSUERS.xpm) },
         ],
         sections: [],
       },
