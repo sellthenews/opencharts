@@ -121,6 +121,10 @@ test('limit orders and a killed market offer do not charge a fee', () => {
   assert.equal(shouldChargeFee('market', null, fee), false);
   assert.equal(shouldChargeFee('limit', 'tesSUCCESS', fee), false);
   assert.equal(shouldChargeFee('market', 'tesSUCCESS', null), false);
+  const amm = feeInstruction({ orderType: 'amm', chargedXrp: 1, pay: { currency: 'XRP' }, receive: RLUSD, feeWalletTrustsPay: false, xrpPerPay: 1 });
+  assert.equal(amm?.amount, 1);
+  assert.equal(shouldChargeFee('amm', 'tesSUCCESS', amm), true);
+  assert.equal(shouldChargeFee('amm', 'tecUNFUNDED', amm), false);
 });
 
 test('the pre-sign lines name rate, price impact, both fees, and the total', () => {
