@@ -397,7 +397,7 @@ const GT_PARAMS: Record<string, RegExp> = {
   duration: /^(5m|15m|1h|6h|24h)$/,
 };
 
-const LEDGER_METHODS = new Set(['amm_info', 'account_tx', 'book_offers', 'ledger', 'server_info', 'account_info', 'account_lines', 'account_offers', 'ripple_path_find']);
+const LEDGER_METHODS = new Set(['amm_info', 'account_tx', 'book_offers', 'ledger', 'server_info', 'account_info', 'account_lines', 'account_offers', 'ripple_path_find', 'tx']);
 const LEDGER_UPSTREAM: Record<string, readonly string[]> = {
   xrpl: ['https://xrplcluster.com/', 'https://s2.ripple.com:51234/'],
   xahau: ['https://xahau.network/', 'https://xahau.org/'],

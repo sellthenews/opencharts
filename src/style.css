@@ -7356,3 +7356,43 @@ textarea,
     color: var(--muted);
   }
 }
+
+.connect-wallet {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.connect-wallet-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 4px;
+}
+
+.connect-wallet-menu button,
+#connect-wallet-btn,
+#connect-wallet-out {
+  background: var(--btn);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.connect-wallet-menu button:disabled {
+  opacity: 0.45;
+}
+
+.connect-wallet-addr {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 12px;
+}
