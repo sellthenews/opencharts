@@ -475,6 +475,11 @@ export function initSymbolSearch(opts: {
     }
     if (open) return;
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === '/' && !isTextField(ev.target)) {
+      ev.preventDefault();
+      show('');
+      return;
+    }
     if (ev.key.length !== 1 || !/[A-Za-z]/.test(ev.key)) return;
     if (isTextField(ev.target)) return;
     ev.preventDefault();

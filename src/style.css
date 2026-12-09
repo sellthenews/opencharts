@@ -904,6 +904,47 @@ button.interval.is-active:hover,
   min-width: 0;
 }
 
+.terminal-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.node-status {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.node-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8b909b;
+}
+
+#app[data-live="live"] .node-dot,
+#app[data-live="delayed"] .node-dot,
+#app[data-live="retry"] .node-dot {
+  background: #26a69a;
+}
+
+#app[data-live="connecting"] .node-dot {
+  background: #ffcc66;
+}
+
+#app[data-live="error"] .node-dot {
+  background: #ef5350;
+}
+
+@media (max-width: 900px) {
+  .terminal-badge {
+    display: none;
+  }
+}
+
 .live-status {
   font-size: 11px;
   padding: 3px 8px;
