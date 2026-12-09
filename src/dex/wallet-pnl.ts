@@ -9,7 +9,9 @@
 
 import { ledgerRpc } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, rippleToUnix, type LedgerAmount } from '../sources/dex-networks';
-import { CLASSIC_ADDRESS_RE, decodeXrplCurrency } from '../sources/ledger-tokens';
+import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency } from '../sources/ledger-tokens';
+import { createXrplRpc, iterateAccountTx, type XrplRpc } from './xrpl-nodes';
+import { defaultTxCache, mergeHistory, planHistoryFetch, PNL_CACHE_VERSION, type HistoryCache, type TxCacheStore } from './tx-cache';
 
 /** Public maker resting on the XRP/RLUSD book. Confirmed on the XRPScan API (active AccountRoot, OfferCreate history). Not a personal wallet. */
 export const DEMO_WHALE_WALLET = 'rHW8GSv6qxsdu1cBqnzErLefVfbvSSSB5J';
@@ -502,3 +504,1234 @@ export async function loadWalletTransactions(account: string): Promise<{ txs: un
   await writeCache(account, { at: Date.now(), txs, capped });
   return { txs, capped, cached: false };
 }
+
+/**
+ * On-chain wallet PnL.
+ *
+ * AccountRoot.Balance still includes XRP that is sitting in open offers (the
+ * reserve is a spending limit, not a second balance). A fill moves the filled
+ * amount in the balance lines; the Offer node is only the resting remainder.
+ * Legs are therefore the account's balance changes, with the network fee added
+ * back so the fill price is not the fee. The fee is applied afterwards: added
+ * to the cost of assets bought in that transaction, subtracted from sell
+ * proceeds, or booked as a realized loss when the transaction did not trade.
+ *
+ * Weighted average cost. A token that arrives without anything going out is an
+ * airdrop/transfer (basis 0). A token that leaves without anything coming in
+ * is a transfer, not a sale. USD is RLUSD per XRP from on-ledger prints near
+ * the transaction's ledger; anything farther than {@link NEAR_LEDGERS} is marked
+ * estimated.
+ */
+
+export const RLUSD_ISSUER = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
+export const RLUSD_AMM_ACCOUNT = 'rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3';
+export const NEAR_LEDGERS = 800;
+
+const EPS = 1e-9;
+const FIRST_PAGE_LIMIT = 80;
+const HISTORY_PAGE_LIMIT = 200;
+const FIRST_PAGE_TIMEOUT_MS = 1_800;
+const PAGE_TIMEOUT_MS = 8_000;
+const RLUSD_HEX = '524C555344000000000000000000000000000000';
+
+export interface RlusdSample {
+  ledgerIndex: number;
+  /** RLUSD paid for 1 XRP. */
+  rlusdPerXrp: number;
+  estimated?: boolean;
+}
+
+export interface ParsedWalletTx {
+  hash: string;
+  ledgerIndex: number;
+  time: number;
+  type: string;
+  result: string;
+  paidFee: boolean;
+  feeDrops: number;
+  /** Balance changes for `wallet`, fee excluded. Positive means the wallet received. */
+  legs: Leg[];
+  delivered: { currency: string; issuer: string; value: number } | null;
+}
+
+export interface PnlTrade {
+  hash: string;
+  time: number;
+  ledgerIndex: number;
+  currency: string;
+  issuer: string;
+  side: 'sell';
+  qty: number;
+  proceedsXrp: number;
+  basisXrp: number;
+  pnlXrp: number;
+  pnlUsd: number | null;
+  /** True when the XRP value or the RLUSD rate was not a near on-ledger print. */
+  usdEstimated: boolean;
+  feeXrp: number;
+  /** Sold more than the tracked lots. The extra quantity has zero basis. */
+  missingBasis: boolean;
+}
+
+export interface PnlTokenRow {
+  currency: string;
+  issuer: string;
+  bought: number;
+  sold: number;
+  /** XRP per token. Null when nothing was bought. */
+  avgBuy: number | null;
+  /** XRP per token, net of the sell fee. Null when nothing was sold. */
+  avgSell: number | null;
+  remaining: number;
+  realizedXrp: number;
+  unrealizedXrp: number;
+  realizedUsd: number | null;
+  unrealizedUsd: number | null;
+  roiPct: number | null;
+  flags: Array<'airdrop/transfer'>;
+}
+
+export interface PnlTokenRank {
+  currency: string;
+  issuer: string;
+  pnlXrp: number;
+  pnlUsd: number | null;
+}
+
+export interface PnlReport {
+  address: string;
+  /** True until account_tx has reached the account's first transaction. */
+  partial: boolean;
+  historyComplete: boolean;
+  realizedXrp: number;
+  unrealizedXrp: number;
+  totalPnlXrp: number;
+  realizedUsd: number | null;
+  unrealizedUsd: number | null;
+  totalPnlUsd: number | null;
+  /** True when any USD figure used a rate that was not near that ledger. */
+  usdEstimated: boolean;
+  /** Realized losing closes plus network fees that were not part of a fill, as a positive sum. */
+  totalLossesXrp: number;
+  feesXrp: number;
+  /** Winning closes / closes. A close with pnl >= 0 is a win. Null when nothing closed. */
+  winRate: number | null;
+  /**
+   * Gross profit / gross loss. Null when the wallet has no closes and no orphan
+   * fees. Infinity when there is profit and no loss. JSON turns Infinity into null.
+   */
+  profitFactor: number | null;
+  bestTrade: PnlTrade | null;
+  worstTrade: PnlTrade | null;
+  bestToken: PnlTokenRank | null;
+  worstToken: PnlTokenRank | null;
+  tokens: PnlTokenRow[];
+  transactions: number;
+  closedTrades: number;
+}
+
+export interface PnlProgress {
+  address: string;
+  phase: 'cache' | 'newer' | 'history' | 'prices' | 'done';
+  pages: number;
+  transactions: number;
+  ledgerMin: number | null;
+  ledgerMax: number | null;
+  historyComplete: boolean;
+  cached: boolean;
+}
+
+export interface ComputePnlInput {
+  address: string;
+  txs: readonly ParsedWalletTx[];
+  /** Current XRP paid per 1 token. Key is `assetKey`. */
+  marks?: Record<string, number>;
+  /** Live balances. When set, remaining and unrealized use these quantities. */
+  balances?: Holding[];
+  samples?: readonly RlusdSample[];
+  /** Live RLUSD per XRP. Unrealized USD uses this mark. */
+  currentRlusdPerXrp?: number;
+  currentLedger?: number;
+  nearLedgers?: number;
+  /** Defaults to true so a direct compute is a finished history. */
+  historyComplete?: boolean;
+}
+
+export interface PnlStreamOptions {
+  cache?: TxCacheStore<ParsedWalletTx>;
+  rpc?: XrplRpc;
+  signal?: AbortSignal;
+  marks?: Record<string, number>;
+  /** Same shape the existing panel already builds. */
+  prices?: TokenPrice;
+  balances?: Holding[];
+  samples?: RlusdSample[];
+  currentRlusdPerXrp?: number;
+  currentLedger?: number;
+  nearLedgers?: number;
+  pageLimit?: number;
+  firstPageLimit?: number;
+  /** Fetch books, the RLUSD AMM, and account_lines. Default true. */
+  discover?: boolean;
+  maxRateSamples?: number;
+}
+
+export interface PnlSubscribeOptions extends PnlStreamOptions {
+  onError?: (error: Error) => void;
+  /** Browser default is a module worker. Tests use inline. */
+  mode?: 'worker' | 'inline';
+}
+
+function isXrp(leg: { currency: string; issuer: string }): boolean {
+  return leg.currency === 'XRP' && !leg.issuer;
+}
+
+function isRlusd(leg: { currency: string; issuer: string }): boolean {
+  return leg.currency === 'RLUSD' && leg.issuer === RLUSD_ISSUER;
+}
+
+function collapseLegs(legs: Leg[]): Leg[] {
+  const map = new Map<string, Leg>();
+  for (const leg of legs) {
+    const key = assetKey(leg);
+    const prev = map.get(key);
+    if (prev) prev.delta += leg.delta;
+    else map.set(key, { currency: leg.currency, issuer: leg.issuer, delta: leg.delta });
+  }
+  return [...map.values()].filter((leg) => Math.abs(leg.delta) > 1e-10);
+}
+
+function readDelivered(meta: { delivered_amount?: unknown; DeliveredAmount?: unknown }): { currency: string; issuer: string; value: number } | null {
+  const raw = meta.delivered_amount ?? meta.DeliveredAmount;
+  if (raw == null) return null;
+  const amt = amountValue(raw as LedgerAmount, 'XRP');
+  if (!amt || !(amt.value > 0)) return null;
+  return { currency: decodeXrplCurrency(amt.currency), issuer: amt.issuer ?? '', value: amt.value };
+}
+
+/** Payments credit delivered_amount when the balance line was not in the metadata. */
+export function parseWalletTx(raw: unknown, wallet: string): ParsedWalletTx | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const wrap = raw as Record<string, unknown>;
+  const tx = (wrap.tx_json ?? wrap.tx ?? {}) as Record<string, unknown>;
+  const meta = (wrap.meta ?? wrap.metaData ?? {}) as {
+    TransactionResult?: string;
+    AffectedNodes?: unknown[];
+    delivered_amount?: unknown;
+    DeliveredAmount?: unknown;
+  };
+  const hash = String(wrap.hash ?? tx.hash ?? '');
+  if (!hash) return null;
+  const ledgerRaw = Number(wrap.ledger_index ?? tx.ledger_index ?? tx.inLedger ?? 0);
+  const ledgerIndex = Number.isFinite(ledgerRaw) ? ledgerRaw : 0;
+  const time = typeof tx.date === 'number' ? rippleToUnix(tx.date) : 0;
+  const type = String(tx.TransactionType ?? '');
+  const result = String(meta.TransactionResult ?? (wrap.validated === false ? 'failed' : 'tesSUCCESS'));
+  const feeRaw = typeof tx.Fee === 'string' || typeof tx.Fee === 'number' ? Number(tx.Fee) : 0;
+  const feeDrops = Number.isFinite(feeRaw) ? feeRaw : 0;
+  const signer = String(tx.Account ?? '');
+  const paidFee = signer === wallet;
+  const delivered = readDelivered(meta);
+  let legs: Leg[] = [];
+  if (result === 'tesSUCCESS') {
+    legs = collapseLegs(legsFromMeta(meta, wallet, feeDrops, paidFee));
+    const destination = String(tx.Destination ?? '');
+    const weReceive = destination === wallet;
+    if (delivered && weReceive && !legs.some((leg) => leg.currency === delivered.currency && leg.issuer === delivered.issuer && leg.delta > 0)) {
+      legs = collapseLegs([...legs, { currency: delivered.currency, issuer: delivered.issuer, delta: delivered.value }]);
+    }
+  }
+  return { hash, ledgerIndex, time, type, result, paidFee, feeDrops, legs, delivered };
+}
+
+export function samplesFromTrades(txs: readonly ParsedWalletTx[]): RlusdSample[] {
+  const out: RlusdSample[] = [];
+  for (const tx of txs) {
+    const xrp = tx.legs.find((leg) => isXrp(leg));
+    const rlusd = tx.legs.find((leg) => isRlusd(leg));
+    if (!xrp || !rlusd || Math.abs(xrp.delta) < 1e-8) continue;
+    const rate = Math.abs(rlusd.delta / xrp.delta);
+    if (rate > 0 && Number.isFinite(rate)) out.push({ ledgerIndex: tx.ledgerIndex, rlusdPerXrp: rate });
+  }
+  return out;
+}
+
+export function rlusdRateAt(samples: readonly RlusdSample[], ledgerIndex: number, near = NEAR_LEDGERS): { rlusdPerXrp: number; estimated: boolean } | null {
+  let best: RlusdSample | null = null;
+  let bestDist = Infinity;
+  for (const sample of samples) {
+    if (!(sample.rlusdPerXrp > 0) || !Number.isFinite(sample.rlusdPerXrp)) continue;
+    const dist = Math.abs(sample.ledgerIndex - ledgerIndex);
+    const better = dist < bestDist || (dist === bestDist && Boolean(best?.estimated) && !sample.estimated);
+    if (better) {
+      best = sample;
+      bestDist = dist;
+    }
+  }
+  if (!best) return null;
+  return { rlusdPerXrp: best.rlusdPerXrp, estimated: Boolean(best.estimated) || bestDist > near };
+}
+
+export function sampleLedgers(min: number, max: number, count: number): number[] {
+  if (!(count > 0) || !Number.isFinite(min) || !Number.isFinite(max) || max < min) return [];
+  if (count === 1 || min === max) return [Math.round((min + max) / 2)];
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) out.push(Math.round(min + (i * (max - min)) / (count - 1)));
+  return [...new Set(out)];
+}
+
+interface OfferLike {
+  TakerGets?: LedgerAmount;
+  TakerPays?: LedgerAmount;
+  taker_gets_funded?: LedgerAmount;
+  taker_pays_funded?: LedgerAmount;
+}
+
+function offerSides(offer: OfferLike): { gets: { currency: string; value: number } | null; pays: { currency: string; value: number } | null } {
+  const gets = amountValue(offer.taker_gets_funded ?? offer.TakerGets, 'XRP');
+  const pays = amountValue(offer.taker_pays_funded ?? offer.TakerPays, 'XRP');
+  return {
+    gets: gets ? { currency: decodeXrplCurrency(gets.currency), value: gets.value } : null,
+    pays: pays ? { currency: decodeXrplCurrency(pays.currency), value: pays.value } : null,
+  };
+}
+
+/** Best bid/ask mid, in RLUSD per 1 XRP. `payRlusd` is the book where the taker pays RLUSD (gets XRP). */
+export function rlusdPerXrpFromOffers(payRlusd: readonly OfferLike[], payXrp: readonly OfferLike[]): number | null {
+  let ask: number | null = null;
+  for (const offer of payRlusd) {
+    const { gets, pays } = offerSides(offer);
+    if (!gets || !pays || gets.currency !== 'XRP' || pays.currency !== 'RLUSD' || !(gets.value > 0)) continue;
+    const px = pays.value / gets.value;
+    if (ask == null || px < ask) ask = px;
+  }
+  let bid: number | null = null;
+  for (const offer of payXrp) {
+    const { gets, pays } = offerSides(offer);
+    if (!gets || !pays || gets.currency !== 'RLUSD' || pays.currency !== 'XRP' || !(pays.value > 0)) continue;
+    const px = gets.value / pays.value;
+    if (bid == null || px > bid) bid = px;
+  }
+  if (ask != null && bid != null) return (ask + bid) / 2;
+  return ask ?? bid;
+}
+
+/** Best bid/ask mid, in XRP per 1 token. `payXrp` is the book where the taker pays XRP (gets the token). */
+export function xrpPerTokenFromOffers(payXrp: readonly OfferLike[], payToken: readonly OfferLike[], currency: string): number | null {
+  const code = decodeXrplCurrency(currency);
+  let ask: number | null = null;
+  for (const offer of payXrp) {
+    const { gets, pays } = offerSides(offer);
+    if (!gets || !pays || decodeXrplCurrency(gets.currency) !== code || pays.currency !== 'XRP' || !(gets.value > 0)) continue;
+    const px = pays.value / gets.value;
+    if (ask == null || px < ask) ask = px;
+  }
+  let bid: number | null = null;
+  for (const offer of payToken) {
+    const { gets, pays } = offerSides(offer);
+    if (!gets || !pays || gets.currency !== 'XRP' || decodeXrplCurrency(pays.currency) !== code || !(pays.value > 0)) continue;
+    const px = gets.value / pays.value;
+    if (bid == null || px > bid) bid = px;
+  }
+  if (ask != null && bid != null) return (ask + bid) / 2;
+  return ask ?? bid;
+}
+
+/** Spot RLUSD/XRP from an AMM transaction's final reserves. */
+export function rlusdPerXrpFromAmmTx(raw: unknown, ammAccount = RLUSD_AMM_ACCOUNT): { ledgerIndex: number; rlusdPerXrp: number } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const wrap = raw as Record<string, unknown>;
+  const tx = (wrap.tx_json ?? wrap.tx ?? {}) as Record<string, unknown>;
+  const meta = (wrap.meta ?? wrap.metaData ?? {}) as { AffectedNodes?: unknown[] };
+  const ledgerRaw = Number(wrap.ledger_index ?? tx.ledger_index ?? tx.inLedger);
+  if (!Number.isFinite(ledgerRaw)) return null;
+  let xrp: number | null = null;
+  let rlusd: number | null = null;
+  for (const node of meta.AffectedNodes ?? []) {
+    const wrapNode = node as Record<string, { LedgerEntryType?: string; FinalFields?: Record<string, unknown>; NewFields?: Record<string, unknown>; PreviousFields?: Record<string, unknown> }>;
+    if (wrapNode.DeletedNode) continue;
+    const body = wrapNode.ModifiedNode ?? wrapNode.CreatedNode;
+    if (!body) continue;
+    const final = (body.FinalFields ?? body.NewFields ?? {}) as Record<string, unknown>;
+    const prev = (body.PreviousFields ?? {}) as Record<string, unknown>;
+    if (body.LedgerEntryType === 'AccountRoot' && (final.Account === ammAccount || prev.Account === ammAccount) && typeof final.Balance === 'string') {
+      xrp = Number(final.Balance) / 1_000_000;
+    }
+    if (body.LedgerEntryType !== 'RippleState') continue;
+    const high = (final.HighLimit ?? prev.HighLimit ?? {}) as { issuer?: string; currency?: string };
+    const low = (final.LowLimit ?? prev.LowLimit ?? {}) as { issuer?: string };
+    if (high.issuer !== ammAccount && low.issuer !== ammAccount) continue;
+    const bal = amountValue(final.Balance as LedgerAmount, 'XRP');
+    if (!bal || decodeXrplCurrency(high.currency || bal.currency) !== 'RLUSD') continue;
+    const holding = low.issuer === ammAccount ? bal.value : -bal.value;
+    if (holding > 0) rlusd = holding;
+  }
+  if (xrp == null || rlusd == null || !(xrp > 0)) return null;
+  return { ledgerIndex: ledgerRaw, rlusdPerXrp: rlusd / xrp };
+}
+
+interface TokenBook {
+  currency: string;
+  issuer: string;
+  qty: number;
+  cost: number;
+  bought: number;
+  boughtXrp: number;
+  sold: number;
+  soldXrp: number;
+  airdrop: number;
+  realized: number;
+  estimatedBasis: boolean;
+  flags: Set<'airdrop/transfer'>;
+}
+
+interface CostAdd {
+  token: TokenBook;
+  xrp: number;
+}
+
+interface OrphanFee {
+  xrp: number;
+  ledgerIndex: number;
+  time: number;
+  hash: string;
+}
+
+interface Engine {
+  tokens: Map<string, TokenBook>;
+  trades: PnlTrade[];
+  orphans: OrphanFee[];
+  feesXrp: number;
+}
+
+function blankToken(currency: string, issuer: string): TokenBook {
+  return {
+    currency,
+    issuer,
+    qty: 0,
+    cost: 0,
+    bought: 0,
+    boughtXrp: 0,
+    sold: 0,
+    soldXrp: 0,
+    airdrop: 0,
+    realized: 0,
+    estimatedBasis: false,
+    flags: new Set(),
+  };
+}
+
+function tokenOf(engine: Engine, currency: string, issuer: string): TokenBook {
+  const key = assetKey({ currency, issuer });
+  const found = engine.tokens.get(key);
+  if (found) return found;
+  const created = blankToken(currency, issuer);
+  engine.tokens.set(key, created);
+  return created;
+}
+
+function snap(token: TokenBook): void {
+  if (token.qty <= EPS) {
+    token.qty = 0;
+    token.cost = 0;
+    token.estimatedBasis = false;
+  } else if (Math.abs(token.cost) < EPS) token.cost = 0;
+}
+
+function addPosition(engine: Engine, leg: Leg, costXrp: number, countBuy: boolean, estimated: boolean): CostAdd {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  const qty = Math.abs(leg.delta);
+  token.qty += qty;
+  token.cost += costXrp;
+  if (countBuy) {
+    token.bought += qty;
+    token.boughtXrp += costXrp;
+  }
+  if (estimated) token.estimatedBasis = true;
+  return { token, xrp: costXrp };
+}
+
+function airdrop(engine: Engine, leg: Leg): void {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  const qty = Math.abs(leg.delta);
+  token.qty += qty;
+  token.airdrop += qty;
+  token.flags.add('airdrop/transfer');
+}
+
+function transferOut(engine: Engine, leg: Leg): void {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  const qty = Math.abs(leg.delta);
+  const known = Math.min(qty, token.qty);
+  const avg = token.qty > EPS ? token.cost / token.qty : 0;
+  token.qty -= known;
+  token.cost -= avg * known;
+  snap(token);
+}
+
+function takeBasis(engine: Engine, leg: Leg): { basis: number; estimated: boolean; qty: number } {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  const qty = Math.abs(leg.delta);
+  const known = Math.min(qty, token.qty);
+  const avg = token.qty > EPS ? token.cost / token.qty : 0;
+  const estimated = token.estimatedBasis;
+  token.qty -= known;
+  token.cost -= avg * known;
+  snap(token);
+  return { basis: avg * known, estimated, qty: known };
+}
+
+function sell(engine: Engine, leg: Leg, proceedsXrp: number, estimated: boolean, tx: ParsedWalletTx): PnlTrade {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  const qty = Math.abs(leg.delta);
+  const known = Math.min(qty, token.qty);
+  const avg = token.qty > EPS ? token.cost / token.qty : 0;
+  const basis = avg * known;
+  const basisEstimated = estimated || token.estimatedBasis;
+  const pnl = proceedsXrp - basis;
+  token.realized += pnl;
+  token.qty -= known;
+  token.cost -= basis;
+  token.sold += qty;
+  token.soldXrp += proceedsXrp;
+  snap(token);
+  const trade: PnlTrade = {
+    hash: tx.hash,
+    time: tx.time,
+    ledgerIndex: tx.ledgerIndex,
+    currency: leg.currency,
+    issuer: leg.issuer,
+    side: 'sell',
+    qty,
+    proceedsXrp,
+    basisXrp: basis,
+    pnlXrp: pnl,
+    pnlUsd: null,
+    usdEstimated: basisEstimated,
+    feeXrp: 0,
+    missingBasis: qty - known > EPS,
+  };
+  engine.trades.push(trade);
+  return trade;
+}
+
+function orphan(engine: Engine, feeXrp: number, tx: ParsedWalletTx): void {
+  if (!(feeXrp > 0)) return;
+  engine.feesXrp += feeXrp;
+  engine.orphans.push({ xrp: feeXrp, ledgerIndex: tx.ledgerIndex, time: tx.time, hash: tx.hash });
+}
+
+function payFee(engine: Engine, feeXrp: number, tx: ParsedWalletTx, buys: CostAdd[], trades: PnlTrade[]): void {
+  if (!(feeXrp > 0)) return;
+  if (buys.length) {
+    engine.feesXrp += feeXrp;
+    const base = buys.reduce((sum, buy) => sum + Math.max(0, buy.xrp), 0);
+    for (const buy of buys) {
+      const share = base > EPS ? feeXrp * (Math.max(0, buy.xrp) / base) : feeXrp / buys.length;
+      buy.token.cost += share;
+      buy.token.boughtXrp += share;
+      buy.xrp += share;
+    }
+    return;
+  }
+  if (trades.length) {
+    engine.feesXrp += feeXrp;
+    const base = trades.reduce((sum, trade) => sum + Math.max(0, trade.proceedsXrp), 0);
+    for (const trade of trades) {
+      const share = base > EPS ? feeXrp * (Math.max(0, trade.proceedsXrp) / base) : feeXrp / trades.length;
+      trade.proceedsXrp -= share;
+      trade.pnlXrp -= share;
+      trade.feeXrp += share;
+      const token = tokenOf(engine, trade.currency, trade.issuer);
+      token.realized -= share;
+      token.soldXrp -= share;
+    }
+    return;
+  }
+  orphan(engine, feeXrp, tx);
+}
+
+function legValue(leg: Leg, ledger: number, samples: readonly RlusdSample[], marks: Record<string, number>, near: number): { xrp: number; estimated: boolean } | null {
+  const qty = Math.abs(leg.delta);
+  if (isRlusd(leg)) {
+    const rate = rlusdRateAt(samples, ledger, near);
+    if (!rate) return null;
+    return { xrp: qty / rate.rlusdPerXrp, estimated: rate.estimated };
+  }
+  const px = marks[assetKey(leg)];
+  if (px != null && px > 0 && Number.isFinite(px)) return { xrp: qty * px, estimated: true };
+  return null;
+}
+
+function valueEither(a: Leg, b: Leg, tx: ParsedWalletTx, samples: readonly RlusdSample[], marks: Record<string, number>, near: number): { xrp: number; estimated: boolean } | null {
+  for (const leg of [a, b]) {
+    if (!isRlusd(leg)) continue;
+    const rate = rlusdRateAt(samples, tx.ledgerIndex, near);
+    if (rate) return { xrp: Math.abs(leg.delta) / rate.rlusdPerXrp, estimated: rate.estimated };
+  }
+  for (const leg of [a, b]) {
+    const px = marks[assetKey(leg)];
+    if (px != null && px > 0 && Number.isFinite(px)) return { xrp: Math.abs(leg.delta) * px, estimated: true };
+  }
+  return null;
+}
+
+function splitXrp(
+  engine: Engine,
+  tokens: Leg[],
+  total: number,
+  tx: ParsedWalletTx,
+  samples: readonly RlusdSample[],
+  marks: Record<string, number>,
+  near: number,
+  trades: PnlTrade[],
+  buys: CostAdd[],
+): void {
+  if (!(total > EPS)) {
+    for (const leg of tokens) {
+      if (leg.delta > 0) airdrop(engine, leg);
+      else transferOut(engine, leg);
+    }
+    return;
+  }
+  const priced = tokens.map((leg) => ({ leg, val: legValue(leg, tx.ledgerIndex, samples, marks, near) }));
+  const known = priced.filter((row) => row.val && row.val.xrp > 0);
+  const useWeights = known.length === priced.length;
+  const sum = useWeights ? known.reduce((acc, row) => acc + row.val!.xrp, 0) : 0;
+  for (const row of priced) {
+    const share = useWeights && sum > 0 ? total * (row.val!.xrp / sum) : total / priced.length;
+    const estimated = !useWeights || Boolean(row.val?.estimated) || priced.some((item) => item.val?.estimated);
+    if (row.leg.delta > 0) buys.push(addPosition(engine, row.leg, share, true, estimated));
+    else trades.push(sell(engine, row.leg, share, estimated, tx));
+  }
+}
+
+function mintOne(
+  engine: Engine,
+  received: Leg,
+  spent: Leg[],
+  xrpDelta: number,
+  tx: ParsedWalletTx,
+  samples: readonly RlusdSample[],
+  marks: Record<string, number>,
+  near: number,
+  trades: PnlTrade[],
+  buys: CostAdd[],
+): void {
+  let cost = Math.max(0, -xrpDelta);
+  let estimated = false;
+  for (const leg of spent) {
+    const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
+    if (val) {
+      trades.push(sell(engine, leg, val.xrp, val.estimated, tx));
+      cost += val.xrp;
+      estimated = estimated || val.estimated;
+    } else {
+      const removed = takeBasis(engine, leg);
+      cost += removed.basis;
+      estimated = estimated || removed.estimated;
+    }
+  }
+  cost -= Math.max(0, xrpDelta);
+  if (cost > EPS) buys.push(addPosition(engine, received, cost, true, estimated));
+  else airdrop(engine, received);
+}
+
+function burnOne(
+  engine: Engine,
+  spent: Leg,
+  received: Leg[],
+  xrpDelta: number,
+  tx: ParsedWalletTx,
+  samples: readonly RlusdSample[],
+  marks: Record<string, number>,
+  near: number,
+  trades: PnlTrade[],
+  buys: CostAdd[],
+): void {
+  const netCash = xrpDelta;
+  const priced: { leg: Leg; val: { xrp: number; estimated: boolean } }[] = [];
+  const unpriced: Leg[] = [];
+  for (const leg of received) {
+    const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
+    if (val) priced.push({ leg, val });
+    else unpriced.push(leg);
+  }
+  if (!unpriced.length) {
+    let proceeds = Math.max(0, netCash);
+    let estimated = false;
+    for (const row of priced) {
+      proceeds += row.val.xrp;
+      estimated = estimated || row.val.estimated;
+      buys.push(addPosition(engine, row.leg, row.val.xrp, true, row.val.estimated));
+    }
+    trades.push(sell(engine, spent, Math.max(0, proceeds), estimated, tx));
+    return;
+  }
+  const removed = takeBasis(engine, spent);
+  const basket = Math.max(0, netCash) + priced.reduce((sum, row) => sum + row.val.xrp, 0);
+  const estimated = removed.estimated || priced.some((row) => row.val.estimated);
+  for (const row of priced) buys.push(addPosition(engine, row.leg, row.val.xrp, true, row.val.estimated));
+  const token = tokenOf(engine, spent.currency, spent.issuer);
+  if (basket + EPS >= removed.basis) {
+    const pnl = basket - removed.basis;
+    token.realized += pnl;
+    token.sold += removed.qty;
+    token.soldXrp += basket;
+    const trade: PnlTrade = {
+      hash: tx.hash,
+      time: tx.time,
+      ledgerIndex: tx.ledgerIndex,
+      currency: spent.currency,
+      issuer: spent.issuer,
+      side: 'sell',
+      qty: removed.qty,
+      proceedsXrp: basket,
+      basisXrp: removed.basis,
+      pnlXrp: pnl,
+      pnlUsd: null,
+      usdEstimated: estimated,
+      feeXrp: 0,
+      missingBasis: Math.abs(spent.delta) - removed.qty > EPS,
+    };
+    engine.trades.push(trade);
+    trades.push(trade);
+    for (const leg of unpriced) airdrop(engine, leg);
+    return;
+  }
+  const leftover = removed.basis - basket;
+  const qtySum = unpriced.reduce((sum, leg) => sum + Math.abs(leg.delta), 0);
+  for (const leg of unpriced) {
+    const share = qtySum > EPS ? leftover * (Math.abs(leg.delta) / qtySum) : leftover / unpriced.length;
+    buys.push(addPosition(engine, leg, share, true, estimated));
+  }
+}
+
+function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSample[], marks: Record<string, number>, near: number): void {
+  const legs = collapseLegs(tx.legs);
+  const feeXrp = tx.paidFee && tx.feeDrops > 0 ? tx.feeDrops / 1_000_000 : 0;
+  const xrpDelta = legs.filter((leg) => isXrp(leg)).reduce((sum, leg) => sum + leg.delta, 0);
+  const tokens = legs.filter((leg) => !isXrp(leg));
+  const trades: PnlTrade[] = [];
+  const buys: CostAdd[] = [];
+  if (!tokens.length) {
+    orphan(engine, feeXrp, tx);
+    return;
+  }
+  if (tokens.length === 1 && Math.abs(xrpDelta) <= EPS) {
+    const leg = tokens[0]!;
+    if (leg.delta > 0) airdrop(engine, leg);
+    else transferOut(engine, leg);
+    orphan(engine, feeXrp, tx);
+    return;
+  }
+  if (tokens.length === 1) {
+    const leg = tokens[0]!;
+    const notional = Math.abs(xrpDelta);
+    if (leg.delta > 0) buys.push(addPosition(engine, leg, notional, true, false));
+    else trades.push(sell(engine, leg, notional, false, tx));
+    payFee(engine, feeXrp, tx, buys, trades);
+    return;
+  }
+  if (tokens.length === 2 && Math.abs(xrpDelta) <= EPS) {
+    const pos = tokens.find((leg) => leg.delta > 0);
+    const neg = tokens.find((leg) => leg.delta < 0);
+    if (pos && neg) {
+      const valued = valueEither(pos, neg, tx, samples, marks, near);
+      if (valued) {
+        trades.push(sell(engine, neg, valued.xrp, valued.estimated, tx));
+        buys.push(addPosition(engine, pos, valued.xrp, true, valued.estimated));
+      } else {
+        const moved = takeBasis(engine, neg);
+        buys.push(addPosition(engine, pos, moved.basis, true, moved.estimated));
+      }
+      payFee(engine, feeXrp, tx, buys, trades);
+      return;
+    }
+  }
+  const incoming = tokens.filter((leg) => leg.delta > 0);
+  const outgoing = tokens.filter((leg) => leg.delta < 0);
+  if (!incoming.length || !outgoing.length) {
+    splitXrp(engine, tokens, Math.abs(xrpDelta), tx, samples, marks, near, trades, buys);
+  } else if (xrpDelta > EPS && outgoing.length === 1) {
+    burnOne(engine, outgoing[0]!, incoming, xrpDelta, tx, samples, marks, near, trades, buys);
+  } else if (incoming.length === 1) {
+    mintOne(engine, incoming[0]!, outgoing, xrpDelta, tx, samples, marks, near, trades, buys);
+  } else if (outgoing.length === 1) {
+    burnOne(engine, outgoing[0]!, incoming, xrpDelta, tx, samples, marks, near, trades, buys);
+  } else {
+    for (const leg of outgoing) {
+      const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
+      if (val) trades.push(sell(engine, leg, val.xrp, val.estimated, tx));
+      else transferOut(engine, leg);
+    }
+    for (const leg of incoming) {
+      const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
+      if (val) buys.push(addPosition(engine, leg, val.xrp, true, val.estimated));
+      else airdrop(engine, leg);
+    }
+    if (xrpDelta < -EPS && buys.length) {
+      const share = -xrpDelta / buys.length;
+      for (const buy of buys) {
+        buy.token.cost += share;
+        buy.token.boughtXrp += share;
+        buy.xrp += share;
+      }
+    } else if (xrpDelta > EPS && trades.length) {
+      const share = xrpDelta / trades.length;
+      for (const trade of trades) {
+        trade.proceedsXrp += share;
+        trade.pnlXrp += share;
+        tokenOf(engine, trade.currency, trade.issuer).realized += share;
+        tokenOf(engine, trade.currency, trade.issuer).soldXrp += share;
+      }
+    }
+  }
+  payFee(engine, feeXrp, tx, buys, trades);
+}
+
+function rankTokens(rows: PnlTokenRow[]): { best: PnlTokenRank | null; worst: PnlTokenRank | null } {
+  if (!rows.length) return { best: null, worst: null };
+  const score = (row: PnlTokenRow) => row.realizedXrp + row.unrealizedXrp;
+  const ranked = [...rows].sort((a, b) => score(b) - score(a) || a.currency.localeCompare(b.currency));
+  const toRank = (row: PnlTokenRow): PnlTokenRank => ({
+    currency: row.currency,
+    issuer: row.issuer,
+    pnlXrp: score(row),
+    pnlUsd: row.realizedUsd != null || row.unrealizedUsd != null ? (row.realizedUsd ?? 0) + (row.unrealizedUsd ?? 0) : null,
+  });
+  return { best: toRank(ranked[0]!), worst: toRank(ranked[ranked.length - 1]!) };
+}
+
+export function computePnl(input: ComputePnlInput): PnlReport {
+  const near = input.nearLedgers ?? NEAR_LEDGERS;
+  const ordered = [...input.txs].sort((a, b) => a.ledgerIndex - b.ledgerIndex || a.time - b.time || a.hash.localeCompare(b.hash));
+  const samples = [...samplesFromTrades(ordered), ...(input.samples ?? [])];
+  if (input.currentRlusdPerXrp != null && input.currentRlusdPerXrp > 0 && input.currentLedger != null) {
+    samples.push({ ledgerIndex: input.currentLedger, rlusdPerXrp: input.currentRlusdPerXrp });
+  }
+  const marks = { ...(input.marks ?? {}) };
+  const engine: Engine = { tokens: new Map(), trades: [], orphans: [], feesXrp: 0 };
+  for (const tx of ordered) applyTx(engine, tx, samples, marks, near);
+
+  const liveRate = input.currentRlusdPerXrp && input.currentRlusdPerXrp > 0
+    ? input.currentRlusdPerXrp
+    : input.currentLedger != null
+      ? rlusdRateAt(samples, input.currentLedger, near)?.rlusdPerXrp ?? null
+      : null;
+  if (liveRate && liveRate > 0 && marks[assetKey({ currency: 'RLUSD', issuer: RLUSD_ISSUER })] == null) {
+    marks[assetKey({ currency: 'RLUSD', issuer: RLUSD_ISSUER })] = 1 / liveRate;
+  }
+
+  let usdEstimated = false;
+  let realizedUsdSum = 0;
+  let sawRealizedUsd = false;
+  for (const trade of engine.trades) {
+    const rate = rlusdRateAt(samples, trade.ledgerIndex, near);
+    if (rate) {
+      trade.pnlUsd = trade.pnlXrp * rate.rlusdPerXrp;
+      trade.usdEstimated = trade.usdEstimated || rate.estimated;
+      realizedUsdSum += trade.pnlUsd;
+      sawRealizedUsd = true;
+    } else {
+      trade.pnlUsd = null;
+      trade.usdEstimated = true;
+    }
+    if (trade.usdEstimated) usdEstimated = true;
+  }
+  let orphanUsd = 0;
+  let orphanUsdKnown = true;
+  for (const fee of engine.orphans) {
+    const rate = rlusdRateAt(samples, fee.ledgerIndex, near);
+    if (!rate) {
+      orphanUsdKnown = false;
+      usdEstimated = true;
+      continue;
+    }
+    orphanUsd += fee.xrp * rate.rlusdPerXrp;
+    if (rate.estimated) usdEstimated = true;
+    sawRealizedUsd = true;
+  }
+  const realizedUsd = sawRealizedUsd ? realizedUsdSum - (orphanUsdKnown ? orphanUsd : 0) : null;
+  if (sawRealizedUsd && !orphanUsdKnown) usdEstimated = true;
+
+  const rows: PnlTokenRow[] = [];
+  for (const token of engine.tokens.values()) {
+    const key = assetKey(token);
+    const live = input.balances ? input.balances.find((row) => row.currency === token.currency && row.issuer === token.issuer)?.qty ?? 0 : token.qty;
+    const remaining = Number.isFinite(live) ? live : token.qty;
+    const mark = marks[key];
+    const avg = token.qty > EPS ? token.cost / token.qty : 0;
+    let unrealized = 0;
+    if (mark != null && mark > 0 && Number.isFinite(mark)) {
+      const held = Math.max(0, remaining);
+      const known = Math.min(held, token.qty);
+      const extra = Math.max(0, held - token.qty);
+      unrealized = (mark - avg) * known + mark * extra;
+    }
+    const invested = token.boughtXrp;
+    const pnl = token.realized + unrealized;
+    const tokenTrades = engine.trades.filter((trade) => trade.currency === token.currency && trade.issuer === token.issuer);
+    const priced = tokenTrades.filter((trade) => trade.pnlUsd != null);
+    const realizedTokenUsd = tokenTrades.length && priced.length === tokenTrades.length ? priced.reduce((sum, trade) => sum + (trade.pnlUsd ?? 0), 0) : tokenTrades.length ? null : 0;
+    const unrealizedUsd = liveRate && liveRate > 0 ? unrealized * liveRate : null;
+    const active = token.bought > EPS || token.sold > EPS || token.airdrop > EPS || Math.abs(token.realized) > EPS || Math.abs(remaining) > EPS || Math.abs(unrealized) > EPS;
+    if (!active) continue;
+    rows.push({
+      currency: token.currency,
+      issuer: token.issuer,
+      bought: token.bought,
+      sold: token.sold,
+      avgBuy: token.bought > EPS ? token.boughtXrp / token.bought : null,
+      avgSell: token.sold > EPS ? token.soldXrp / token.sold : null,
+      remaining,
+      realizedXrp: token.realized,
+      unrealizedXrp: unrealized,
+      realizedUsd: realizedTokenUsd,
+      unrealizedUsd,
+      roiPct: invested > EPS ? (pnl / invested) * 100 : null,
+      flags: token.flags.has('airdrop/transfer') ? ['airdrop/transfer'] : [],
+    });
+  }
+  rows.sort((a, b) => Math.abs(b.realizedXrp + b.unrealizedXrp) - Math.abs(a.realizedXrp + a.unrealizedXrp) || a.currency.localeCompare(b.currency));
+
+  const realizedXrp = rows.reduce((sum, row) => sum + row.realizedXrp, 0) - engine.orphans.reduce((sum, fee) => sum + fee.xrp, 0);
+  const unrealizedXrp = rows.reduce((sum, row) => sum + row.unrealizedXrp, 0);
+  const unrealizedUsd = liveRate && liveRate > 0 ? unrealizedXrp * liveRate : null;
+  const grossProfit = engine.trades.reduce((sum, trade) => sum + (trade.pnlXrp > 0 ? trade.pnlXrp : 0), 0);
+  const grossLoss = engine.trades.reduce((sum, trade) => sum + (trade.pnlXrp < 0 ? -trade.pnlXrp : 0), 0) + engine.orphans.reduce((sum, fee) => sum + fee.xrp, 0);
+  const wins = engine.trades.filter((trade) => trade.pnlXrp >= 0).length;
+  const closes = engine.trades.length;
+  let profitFactor: number | null = null;
+  if (grossLoss > EPS) profitFactor = grossProfit / grossLoss;
+  else if (grossProfit > EPS) profitFactor = Number.POSITIVE_INFINITY;
+  else if (closes || engine.orphans.length) profitFactor = 0;
+  const byPnl = [...engine.trades].sort((a, b) => b.pnlXrp - a.pnlXrp || a.hash.localeCompare(b.hash));
+  const ranks = rankTokens(rows);
+  const historyComplete = input.historyComplete !== false;
+  const totalPnlUsd = realizedUsd == null && unrealizedUsd == null ? null : (realizedUsd ?? 0) + (unrealizedUsd ?? 0);
+  return {
+    address: input.address,
+    partial: !historyComplete,
+    historyComplete,
+    realizedXrp,
+    unrealizedXrp,
+    totalPnlXrp: realizedXrp + unrealizedXrp,
+    realizedUsd,
+    unrealizedUsd,
+    totalPnlUsd,
+    usdEstimated,
+    totalLossesXrp: grossLoss,
+    feesXrp: engine.feesXrp,
+    winRate: closes ? wins / closes : null,
+    profitFactor,
+    bestTrade: byPnl[0] ?? null,
+    worstTrade: byPnl.length ? byPnl[byPnl.length - 1]! : null,
+    bestToken: ranks.best,
+    worstToken: ranks.worst,
+    tokens: rows,
+    transactions: input.txs.length,
+    closedTrades: closes,
+  };
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    const err = new Error('aborted');
+    err.name = 'AbortError';
+    throw err;
+  }
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
+}
+
+async function saveHistory(cache: TxCacheStore<ParsedWalletTx>, address: string, entry: HistoryCache<ParsedWalletTx>): Promise<void> {
+  try {
+    await cache.put(address, entry);
+  } catch {
+    /* private mode or quota */
+  }
+}
+
+function progressOf(address: string, phase: PnlProgress['phase'], pages: number, entry: HistoryCache<ParsedWalletTx> | null, cached: boolean): PnlProgress {
+  return {
+    address,
+    phase,
+    pages,
+    transactions: entry?.txs.length ?? 0,
+    ledgerMin: entry?.ledgerMin ?? null,
+    ledgerMax: entry?.ledgerMax ?? null,
+    historyComplete: entry?.historyComplete ?? false,
+    cached,
+  };
+}
+
+function mergedMarks(opts: PnlStreamOptions, extra: Record<string, number>): Record<string, number> {
+  return { ...(opts.prices?.xrpPerToken ?? {}), ...extra, ...(opts.marks ?? {}) };
+}
+
+function reportFor(
+  address: string,
+  entry: HistoryCache<ParsedWalletTx> | null,
+  opts: PnlStreamOptions,
+  extra: { samples: RlusdSample[]; marks: Record<string, number>; balances?: Holding[]; currentRlusdPerXrp?: number; currentLedger?: number },
+): PnlReport {
+  return computePnl({
+    address,
+    txs: entry?.txs ?? [],
+    marks: mergedMarks(opts, extra.marks),
+    balances: opts.balances ?? extra.balances,
+    samples: [...(opts.samples ?? []), ...extra.samples],
+    currentRlusdPerXrp: opts.currentRlusdPerXrp ?? opts.prices?.rlusdPerXrp ?? extra.currentRlusdPerXrp,
+    currentLedger: opts.currentLedger ?? extra.currentLedger,
+    nearLedgers: opts.nearLedgers,
+    historyComplete: entry?.historyComplete ?? false,
+  });
+}
+
+async function rpcQuiet<T>(rpc: XrplRpc, command: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<T | null> {
+  try {
+    throwIfAborted(signal);
+    return await rpc.request<T>(command, params, { timeoutMs: 4_000, signal });
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    return null;
+  }
+}
+
+async function discoverMarket(
+  rpc: XrplRpc,
+  address: string,
+  txs: readonly ParsedWalletTx[],
+  opts: PnlStreamOptions,
+  signal?: AbortSignal,
+): Promise<{ samples: RlusdSample[]; marks: Record<string, number>; balances?: Holding[]; currentRlusdPerXrp?: number; currentLedger?: number }> {
+  const samples: RlusdSample[] = [];
+  const marks: Record<string, number> = {};
+  let balances: Holding[] | undefined;
+  let currentRlusdPerXrp: number | undefined;
+  let currentLedger: number | undefined;
+
+  if (!opts.balances) {
+    const lines: Holding[] = [];
+    let marker: unknown;
+    for (let page = 0; page < 20; page++) {
+      const params: Record<string, unknown> = { account: address, ledger_index: 'validated', limit: 400 };
+      if (marker) params.marker = marker;
+      const res = await rpcQuiet<{ lines?: Array<{ currency: string; account: string; balance: string }>; marker?: unknown }>(rpc, 'account_lines', params, signal);
+      if (!res) break;
+      for (const line of res.lines ?? []) {
+        const qty = Number(line.balance);
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        lines.push({ currency: decodeXrplCurrency(line.currency), issuer: line.account, qty });
+      }
+      if (!res.marker) {
+        balances = lines;
+        break;
+      }
+      marker = res.marker;
+    }
+  }
+
+  const ledger = await rpcQuiet<{ ledger_index?: number; ledger?: { ledger_index?: number } }>(rpc, 'ledger', { ledger_index: 'validated', transactions: false }, signal);
+  const idx = Number(ledger?.ledger_index ?? ledger?.ledger?.ledger_index);
+  if (Number.isFinite(idx) && idx > 0) currentLedger = idx;
+
+  const rlusd = { currency: RLUSD_HEX, issuer: RLUSD_ISSUER };
+  const xrp = { currency: 'XRP' };
+  const [payRlusd, payXrp] = await Promise.all([
+    rpcQuiet<{ offers?: OfferLike[] }>(rpc, 'book_offers', { taker_gets: xrp, taker_pays: rlusd, limit: 20, ledger_index: 'validated' }, signal),
+    rpcQuiet<{ offers?: OfferLike[] }>(rpc, 'book_offers', { taker_gets: rlusd, taker_pays: xrp, limit: 20, ledger_index: 'validated' }, signal),
+  ]);
+  const mid = rlusdPerXrpFromOffers(payRlusd?.offers ?? [], payXrp?.offers ?? []);
+  if (mid && mid > 0) {
+    currentRlusdPerXrp = mid;
+    if (currentLedger != null) samples.push({ ledgerIndex: currentLedger, rlusdPerXrp: mid });
+  }
+
+  const ledgers = txs.map((tx) => tx.ledgerIndex).filter((n) => n > 0);
+  const probes = sampleLedgers(ledgers.length ? Math.min(...ledgers) : (currentLedger ?? 0), ledgers.length ? Math.max(...ledgers) : (currentLedger ?? 0), opts.maxRateSamples ?? 4);
+  for (const target of probes) {
+    throwIfAborted(signal);
+    const forward = await rpcQuiet<{ transactions?: unknown[] }>(rpc, 'account_tx', {
+      account: RLUSD_AMM_ACCOUNT,
+      ledger_index_min: target,
+      ledger_index_max: target + 40,
+      forward: true,
+      limit: 20,
+      binary: false,
+    }, signal);
+    let hit = (forward?.transactions ?? []).map((tx) => rlusdPerXrpFromAmmTx(tx)).find((row) => row && row.rlusdPerXrp > 0) ?? null;
+    if (!hit) {
+      const back = await rpcQuiet<{ transactions?: unknown[] }>(rpc, 'account_tx', {
+        account: RLUSD_AMM_ACCOUNT,
+        ledger_index_min: Math.max(1, target - 40),
+        ledger_index_max: target,
+        forward: false,
+        limit: 20,
+        binary: false,
+      }, signal);
+      hit = (back?.transactions ?? []).map((tx) => rlusdPerXrpFromAmmTx(tx)).find((row) => row && row.rlusdPerXrp > 0) ?? null;
+    }
+    if (hit) samples.push({ ledgerIndex: hit.ledgerIndex, rlusdPerXrp: hit.rlusdPerXrp });
+  }
+
+  const preview = computePnl({
+    address,
+    txs,
+    marks: mergedMarks(opts, marks),
+    balances: opts.balances ?? balances,
+    samples: [...(opts.samples ?? []), ...samples],
+    currentRlusdPerXrp: opts.currentRlusdPerXrp ?? opts.prices?.rlusdPerXrp ?? currentRlusdPerXrp,
+    currentLedger: opts.currentLedger ?? currentLedger,
+    nearLedgers: opts.nearLedgers,
+    historyComplete: true,
+  });
+  const have = mergedMarks(opts, marks);
+  const need = preview.tokens.filter((row) => row.remaining > 0 && !isRlusd(row) && have[assetKey(row)] == null).slice(0, 8);
+  for (const row of need) {
+    throwIfAborted(signal);
+    const spec = { currency: encodeXrplCurrency(row.currency), issuer: row.issuer };
+    const [asks, bids] = await Promise.all([
+      rpcQuiet<{ offers?: OfferLike[] }>(rpc, 'book_offers', { taker_gets: spec, taker_pays: xrp, limit: 20, ledger_index: 'validated' }, signal),
+      rpcQuiet<{ offers?: OfferLike[] }>(rpc, 'book_offers', { taker_gets: xrp, taker_pays: spec, limit: 20, ledger_index: 'validated' }, signal),
+    ]);
+    const px = xrpPerTokenFromOffers(asks?.offers ?? [], bids?.offers ?? [], row.currency);
+    if (px && px > 0) marks[assetKey(row)] = px;
+  }
+  return { samples, marks, balances, currentRlusdPerXrp, currentLedger };
+}
+
+/**
+ * Page account_tx, emit a report after the cached rows and again after every
+ * page (the first cold page uses an 1.8s timeout), then fill USD marks.
+ */
+export async function streamPnl(
+  address: string,
+  handlers: { progress?: (progress: PnlProgress) => void; result?: (result: PnlReport) => void },
+  opts: PnlStreamOptions = {},
+): Promise<void> {
+  if (!(await isClassicAddress(address))) throw new Error('Enter a classic r-address with a valid checksum.');
+  const cache = opts.cache ?? defaultTxCache<ParsedWalletTx>();
+  const ownedRpc = !opts.rpc;
+  const rpc = opts.rpc ?? createXrplRpc();
+  const discover = opts.discover !== false;
+  let entry = await cache.get(address);
+  if (entry && entry.version !== PNL_CACHE_VERSION) entry = null;
+  const hadCache = Boolean(entry && entry.txs.length);
+  const extra = { samples: [] as RlusdSample[], marks: {} as Record<string, number>, balances: undefined as Holding[] | undefined, currentRlusdPerXrp: undefined as number | undefined, currentLedger: undefined as number | undefined };
+  let pages = 0;
+  const emit = () => handlers.result?.(reportFor(address, entry, opts, extra));
+  try {
+    throwIfAborted(opts.signal);
+    if (hadCache && entry) {
+      handlers.progress?.(progressOf(address, 'cache', pages, entry, true));
+      emit();
+    }
+    const plan = planHistoryFetch(entry);
+    const cold = !hadCache;
+    const pull = async (spec: { ledgerMin: number; ledgerMax: number; forward: boolean }, phase: 'newer' | 'history') => {
+      handlers.progress?.(progressOf(address, phase, pages, entry, hadCache));
+      for await (const page of iterateAccountTx(rpc, {
+        account: address,
+        ledgerMin: spec.ledgerMin,
+        ledgerMax: spec.ledgerMax,
+        forward: spec.forward,
+        signal: opts.signal,
+        limit: (index) => (cold && phase === 'history' && index === 0 ? (opts.firstPageLimit ?? FIRST_PAGE_LIMIT) : (opts.pageLimit ?? HISTORY_PAGE_LIMIT)),
+        timeoutMs: (index) => (cold && phase === 'history' && index === 0 ? FIRST_PAGE_TIMEOUT_MS : PAGE_TIMEOUT_MS),
+      })) {
+        const parsed: ParsedWalletTx[] = [];
+        for (const raw of page.transactions) {
+          const tx = parseWalletTx(raw, address);
+          if (tx) parsed.push(tx);
+        }
+        const historyComplete = phase === 'history' && page.done ? true : (entry?.historyComplete ?? false);
+        entry = mergeHistory(entry, address, parsed, { historyComplete, savedAt: Date.now() });
+        pages += 1;
+        handlers.progress?.(progressOf(address, phase, pages, entry, hadCache));
+        emit();
+        if (pages === 1 || pages % 8 === 0 || page.done) await saveHistory(cache, address, entry);
+      }
+    };
+    if (plan.newer) await pull(plan.newer, 'newer');
+    if (plan.older) await pull(plan.older, 'history');
+    if (!entry) entry = mergeHistory(null, address, [], { historyComplete: true, savedAt: Date.now() });
+    if (discover) {
+      handlers.progress?.(progressOf(address, 'prices', pages, entry, hadCache));
+      const found = await discoverMarket(rpc, address, entry.txs, opts, opts.signal);
+      extra.samples = found.samples;
+      extra.marks = found.marks;
+      extra.balances = found.balances;
+      extra.currentRlusdPerXrp = found.currentRlusdPerXrp;
+      extra.currentLedger = found.currentLedger;
+    }
+    emit();
+    await saveHistory(cache, address, entry);
+    handlers.progress?.(progressOf(address, 'done', pages, entry, hadCache));
+  } finally {
+    if (ownedRpc) rpc.close();
+  }
+}
+
+export function subscribe(
+  address: string,
+  progress: (progress: PnlProgress) => void,
+  result: (result: PnlReport) => void,
+  opts: PnlSubscribeOptions = {},
+): { unsubscribe(): void } {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onParentAbort, { once: true });
+  const fail = (err: unknown) => {
+    if (isAbortError(err)) return;
+    opts.onError?.(err instanceof Error ? err : new Error(String(err)));
+  };
+  const useWorker = opts.mode === 'worker' || (opts.mode !== 'inline' && opts.rpc == null && opts.cache == null && typeof Worker !== 'undefined' && typeof document !== 'undefined');
+  if (useWorker) {
+    try {
+      const worker = new Worker(new URL('./pnl-worker.ts', import.meta.url), { type: 'module' });
+      const jobId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      worker.onmessage = (ev: MessageEvent<{ jobId?: string; type?: string; progress?: PnlProgress; report?: PnlReport; message?: string }>) => {
+        const msg = ev.data;
+        if (!msg || msg.jobId !== jobId) return;
+        if (msg.type === 'progress' && msg.progress) progress(msg.progress);
+        if (msg.type === 'result' && msg.report) result(msg.report);
+        if (msg.type === 'error') fail(new Error(msg.message ?? 'PnL worker failed'));
+        if (msg.type === 'done' || msg.type === 'error') worker.terminate();
+      };
+      worker.onerror = () => fail(new Error('PnL worker failed'));
+      worker.postMessage({
+        type: 'start',
+        jobId,
+        address,
+        marks: opts.marks,
+        prices: opts.prices,
+        balances: opts.balances,
+        samples: opts.samples,
+        currentRlusdPerXrp: opts.currentRlusdPerXrp,
+        currentLedger: opts.currentLedger,
+        nearLedgers: opts.nearLedgers,
+        discover: opts.discover,
+      });
+      return {
+        unsubscribe() {
+          worker.postMessage({ type: 'cancel', jobId });
+          worker.terminate();
+          controller.abort();
+        },
+      };
+    } catch (err) {
+      fail(err);
+    }
+  }
+  void streamPnl(address, { progress, result }, { ...opts, signal: controller.signal }).catch(fail);
+  return {
+    unsubscribe() {
+      controller.abort();
+    },
+  };
+}
+
