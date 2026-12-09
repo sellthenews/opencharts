@@ -23,8 +23,8 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 10 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
 | 11 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
 | 12 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
-| 13 | Spec-gap 4 Quick Swap summary lines | todo | Preview has slippage, Swapwick fee, and network drops. Still missing Rate, Price Impact %, fee as % + token + USD (or green `0% Free` on limits), and network fee written as ~0.000012 XRP. |
-| 14 | Spec-gap 5 xApp fee above confirm | todo | 0.20% must sit directly above the confirm button in xApp. |
+| 13 | Spec-gap 4 Quick Swap summary lines | done | Preview shows Rate, Price impact %, fee as percent + token + USD (green 0% Free on limits), and network fee as ~0.000012 XRP. |
+| 14 | Spec-gap 5 xApp fee above confirm | done | The same fee line sits directly above the confirm button inside the xApp. |
 | 15 | Spec-gap 6 Header chrome | todo | Badge `XRPL • Xahau • RWA Terminal`, `/` focuses pair search, XRPL/Xahau node status with a green dot. |
 | 16 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
 | 17 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |

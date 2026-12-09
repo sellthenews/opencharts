@@ -10,6 +10,9 @@ import {
   buildFeePayment,
   executionPrice,
   feeInstruction,
+  feeSummary,
+  networkFeeLabel,
+  priceImpactPct,
   shouldChargeFee,
   swapOffer,
   swapPreviewLines,
@@ -119,23 +122,29 @@ test('limit orders and a killed market offer do not charge a fee', () => {
   assert.equal(shouldChargeFee('market', 'tesSUCCESS', null), false);
 });
 
-test('the pre-sign lines name pair, amount, price, slippage, both fees, and the total', () => {
+test('the pre-sign lines name rate, price impact, both fees, and the total', () => {
   const lines = swapPreviewLines({
     pair: 'XRP/RLUSD',
     amount: '10 XRP',
-    expectedPrice: '0.5 RLUSD',
+    rate: '0.5 RLUSD',
+    priceImpactPct: 0.12,
     slippagePct: 0.5,
-    networkDrops: 12,
-    feeText: '0.2 XRP (XRP, because this swap uses XRP)',
-    total: '10 XRP + 0.2 XRP + 12 drops',
+    networkFee: '~0.000012 XRP',
+    feeLine: '0.20% · 0.02 XRP · ~$0.01',
+    total: '10 XRP + 0.02 XRP + ~0.000012 XRP',
   });
   assert.deepEqual(lines, [
     'Pair: XRP/RLUSD',
     'Amount: 10 XRP',
-    'Expected price: 0.5 RLUSD',
+    'Rate: 0.5 RLUSD',
+    'Price impact: 0.12%',
     'Slippage: 0.5%',
-    'Network fee: 12 drops',
-    'Swapwick fee: 0.2 XRP (XRP, because this swap uses XRP)',
-    'Total: 10 XRP + 0.2 XRP + 12 drops',
+    'Network fee: ~0.000012 XRP',
+    'Swapwick fee: 0.20% · 0.02 XRP · ~$0.01',
+    'Total: 10 XRP + 0.02 XRP + ~0.000012 XRP',
   ]);
+  assert.equal(networkFeeLabel(12), '~0.000012 XRP');
+  assert.equal(priceImpactPct(1, 1.1).toFixed(2), '10.00');
+  assert.equal(feeSummary({ bps: 0, amount: 0, currency: 'XRP', usd: 0 }), '0% Free');
+  assert.equal(feeSummary({ bps: 20, amount: 0.02, currency: 'XRP', usd: 0.01 }), '0.20% · 0.02 XRP · ~$0.01');
 });
