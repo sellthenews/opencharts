@@ -10,7 +10,7 @@ import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-ne
 import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
-import { fetchAccount, fetchHistory, fetchOpenOffers, type AccountSnapshot } from './account';
+import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
 import {
   NATIVE,
   amount as ledgerAmount,
@@ -409,15 +409,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!preview) return signNote ? `<p class="dex-note" role="status">${signNote}</p>` : '';
     const s = xamanState();
     const blocked = preview.tx.TransactionType === 'Payment' && swapRiskBlocked();
+    const reserveNeed = nativeOutXrp(preview.tx) + (preview.tx.TransactionType === 'TrustSet' && account?.exists ? account.reserveInc : 0);
+    const reserveBlocked = Boolean(account?.exists && spendableNative(account.native, account.reserve) + 1e-9 < reserveNeed);
     const signLabel = preview.tx.TransactionType === 'TrustSet'
       ? t('dex.addToken')
       : !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
+      ${account?.exists ? `<p class="dex-note">Base reserve ${fmt(account.reserveBase)} ${escapeHtml(NATIVE[ledger])} + owner reserve ${fmt(account.reserveInc)} × ${account.ownerCount}. Spendable ${fmt(spendableNative(account.native, account.reserve))} ${escapeHtml(NATIVE[ledger])}.</p>` : ''}
       ${preview.warn.map((w) => `<p class="dex-warn">${escapeHtml(w)}</p>`).join('')}
       <details><summary>JSON</summary><pre>${escapeHtml(JSON.stringify(preview.tx, null, 2))}</pre></details>
-      <button type="button" class="dex-sign" data-dex-sign ${s.configured && s.account && !blocked ? '' : 'disabled'}>${escapeHtml(signLabel)}</button>
+      <button type="button" class="dex-sign" data-dex-sign ${s.configured && s.account && !blocked && !reserveBlocked ? '' : 'disabled'}>${escapeHtml(signLabel)}</button>
       ${signNote ? `<p class="dex-note">${signNote}</p>` : ''}
     </div>`;
   }
@@ -922,6 +925,16 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const feeTx = buildFeePayment(ledger, String(tx.Account), FEE_WALLET_ADDRESS, pending.fee);
         tx = Number.isFinite(idx) ? withLastLedger(buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]), idx) : buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]);
         feeLeft = null;
+      }
+      if (account?.exists) {
+        const extra = tx.TransactionType === 'TrustSet' ? account.reserveInc : 0;
+        const need = nativeOutXrp(tx) + extra;
+        const free = spendableNative(account.native, account.reserve);
+        if (free + 1e-9 < need) {
+          signNote = escapeHtml(`Not enough spendable ${NATIVE[ledger]}. Base reserve ${fmt(account.reserveBase)} + ${fmt(account.reserveInc)} × ${account.ownerCount} objects. Spendable ${fmt(free)}. This step needs ${fmt(need)}.`);
+          render();
+          return;
+        }
       }
       signNote = escapeHtml(t('dex.openXaman'));
       render();

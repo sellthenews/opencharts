@@ -20,8 +20,26 @@ export interface AccountSnapshot {
   native: number;
   /** Native locked by the base and owner reserves. */
   reserve: number;
+  reserveBase: number;
+  reserveInc: number;
   ownerCount: number;
   lines: Balance[];
+}
+
+/** XRP that can leave the account without dropping it under the reserve. */
+export function spendableNative(native: number, reserve: number): number {
+  if (!Number.isFinite(native) || !Number.isFinite(reserve)) return 0;
+  return Math.max(0, native - Math.max(0, reserve));
+}
+
+/** Native XRP this transaction sends, including its fee, in XRP not drops. */
+export function nativeOutXrp(tx: { Fee?: unknown; TakerPays?: unknown; Amount?: unknown; SendMax?: unknown; TransactionType?: unknown }): number {
+  let drops = 0;
+  if (typeof tx.Fee === 'string' || typeof tx.Fee === 'number') drops += Number(tx.Fee);
+  if (typeof tx.TakerPays === 'string') drops += Number(tx.TakerPays);
+  if (tx.TransactionType === 'Payment' && typeof tx.Amount === 'string') drops += Number(tx.Amount);
+  if (typeof tx.SendMax === 'string') drops += Number(tx.SendMax);
+  return Number.isFinite(drops) && drops > 0 ? drops / 1_000_000 : 0;
 }
 
 export interface OpenOffer {
@@ -66,7 +84,7 @@ export async function fetchAccount(ledger: LedgerId, account: string): Promise<A
     info = await ledgerRpc(n, 'account_info', { account, ledger_index: 'validated' });
   } catch (err) {
     if (/actNotFound|Account not found/i.test(String(err instanceof Error ? err.message : err))) {
-      return { exists: false, native: 0, reserve: 0, ownerCount: 0, lines: [] };
+      return { exists: false, native: 0, reserve: 0, reserveBase: 0, reserveInc: 0, ownerCount: 0, lines: [] };
     }
     throw err;
   }
@@ -83,6 +101,8 @@ export async function fetchAccount(ledger: LedgerId, account: string): Promise<A
     exists: true,
     native: Number(info.account_data?.Balance ?? 0) / 1_000_000,
     ownerCount,
+    reserveBase: reserves.base,
+    reserveInc: reserves.inc,
     reserve: reserves.base + reserves.inc * ownerCount,
     lines: (linesRes.lines ?? []).map((l) => ({
       currency: l.currency,

@@ -18,6 +18,7 @@ import {
 } from '../src/dex/tx.ts';
 import { depthCurve, estimateFill, levelsFromOffers, spread } from '../src/dex/book.ts';
 import { lookalikeWarning } from '../src/dex/issuers.ts';
+import { nativeOutXrp, spendableNative } from '../src/dex/account.ts';
 
 const ACC = 'rJJKbp9fXL9AR4kZwVzHLNkUCvY7D1kjCa';
 const RLUSD = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
@@ -48,6 +49,9 @@ test('limit buy and market sell offers', () => {
 
 test('cancel, trust line, swap, AMM and expiry', () => {
   assert.deepEqual(buildCancel('xahau', ACC, 7), { TransactionType: 'OfferCancel', Account: ACC, NetworkID: 21337, OfferSequence: 7 });
+  assert.equal(spendableNative(20, 1.6), 18.4);
+  assert.equal(spendableNative(1, 1.2), 0);
+  assert.equal(nativeOutXrp({ TransactionType: 'Payment', Fee: '12', Amount: '2000000' }), 2.000012);
   assert.equal(firstMissingTrustline([{ currency: 'XRP' }, RLUSD], 'xrpl', () => false)?.currency, 'RLUSD');
   assert.equal(firstMissingTrustline([RLUSD], 'xrpl', () => true), null);
   const trust = buildTrustSet('xrpl', ACC, RLUSD, 1e15);
