@@ -18,19 +18,19 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 5 | One-tap TrustSet | todo | Before Xaman submission, right after compliance. If the user has no trust line for the target token, an Add token button signs a TrustSet with `openSignRequest`, then the swap continues. |
 | 6 | XRP reserve warning | todo | Before submission. Show base reserve + owner reserve and spendable XRP before signing. Block the sign when spendable XRP is not enough. |
 | 7 | Swap result screen | todo | Before submission. Success or fail, with a plain-language reason for `tecPATH_PARTIAL`, `tecUNFUNDED_OFFER`, `tecNO_LINE`, `tecINSUF_RESERVE`, `tefPAST_SEQ`, and an explorer link. |
-| 8 | Themes: Terminal + Glass | todo | After the submission items. Glass is the default. Terminal matches `design-target.jpg`. CSS variables on `[data-theme]`, header toggle, `localStorage`, xApp too. Chart area stays solid. |
-| 9 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
-| 10 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
-| 11 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
-| 12 | Spec-gap 4 Quick Swap summary lines | todo | Preview has slippage, Swapwick fee, and network drops. Still missing Rate, Price Impact %, fee as % + token + USD (or green `0% Free` on limits), and network fee written as ~0.000012 XRP. |
-| 13 | Spec-gap 5 xApp fee above confirm | todo | 0.20% must sit directly above the confirm button in xApp. |
-| 14 | Spec-gap 6 Header chrome | todo | Badge `XRPL • Xahau • RWA Terminal`, `/` focuses pair search, XRPL/Xahau node status with a green dot. |
-| 15 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
-| 16 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |
-| 17 | Spec-gap 9 RSI, MACD, four scales | in-progress | Log, percent, indexed-to-100, and invert already exist. RSI and MACD are indicators, not default panes under the price chart. |
-| 18 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px layout spec passed once after the toolbar shrink. Full suite still hits ledger errors. |
-| 19 | Redesign layout (`design-target.jpg`) | todo | Header, left tool rail, center chart, right markets + Quick Swap. After themes. |
-| 20 | Portfolio PnL panel (full mockup) | in-progress | Read-only Watch Wallet, demo whale `rHW8GSv6qxsdu1cBqnzErLefVfbvSSSB5J`, B/S markers, and a basic PnL panel are on main. KPI cards, Best/Worst, sortable asset table, and Locate on Chart are still the redesign. |
+| 8 | Full portfolio PnL | in-progress | **#1 product feature. Must ship before the Xaman review**, immediately after compliance and items 5–7, and before themes or the redesign. Basic Watch Wallet, demo whale `rHW8GSv6qxsdu1cBqnzErLefVfbvSSSB5J`, B/S markers, and a simple panel are already on main. Still required: total PnL realized + unrealized in XRP and USD; per-token table for every token ever held (bought, sold, avg buy, avg sell, remaining, realized, unrealized, ROI %, green/red); sum of losses; win rate; best and worst token and trade. WAC must include AMM swaps, partial fills, multi-hop paths, and fees, with unit tests for those edges. Same panel for a connected Xaman account, a watch address, and the xApp PnL tab. |
+| 9 | Themes: Terminal + Glass | todo | After the PnL panel. Glass is the default. Terminal matches `design-target.jpg`. CSS variables on `[data-theme]`, header toggle, `localStorage`, xApp too. Chart area stays solid. |
+| 10 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
+| 11 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
+| 12 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
+| 13 | Spec-gap 4 Quick Swap summary lines | todo | Preview has slippage, Swapwick fee, and network drops. Still missing Rate, Price Impact %, fee as % + token + USD (or green `0% Free` on limits), and network fee written as ~0.000012 XRP. |
+| 14 | Spec-gap 5 xApp fee above confirm | todo | 0.20% must sit directly above the confirm button in xApp. |
+| 15 | Spec-gap 6 Header chrome | todo | Badge `XRPL • Xahau • RWA Terminal`, `/` focuses pair search, XRPL/Xahau node status with a green dot. |
+| 16 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
+| 17 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |
+| 18 | Spec-gap 9 RSI, MACD, four scales | in-progress | Log, percent, indexed-to-100, and invert already exist. RSI and MACD are indicators, not default panes under the price chart. |
+| 19 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px layout spec passed once after the toolbar shrink. Full suite still hits ledger errors. |
+| 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
 | 21 | RWA tab | todo | Verified-RWA badge and anti-scam banner are on main. The markets RWA tab is not. |
 | 22 | AMM deposit and withdraw | todo | After themes, redesign, and the PnL panel. AMM pools tab. `AMMDeposit` / `AMMWithdraw` via Xaman. Swapwick fee is 10 bps on deposit, batched with the same fee wallet. Add the rate in `fees.ts`. |
 | 23 | Referral share | todo | After the AMM tab. `?ref=r...` stored in `localStorage`. 25% of the Swapwick fee is an extra Payment to the referrer in the same Batch. `REFERRAL_SHARE` in `fees.ts`. Validate the r-address. Never pay the sender. |
@@ -72,11 +72,12 @@ The full Playwright run was still going when this note was written. Several spec
 
 ## Before Xaman submission
 
-Do these immediately after item 4 (compliance), before asking Xaman to review:
+Do these immediately after item 4 (compliance), before asking Xaman to review. The PnL panel is the product feature that must be in that build.
 
 - Item 5: one-tap TrustSet.
 - Item 6: reserve and spendable XRP warning.
 - Item 7: human-readable result screen.
+- Item 8: full portfolio PnL (XRP and USD, per-token table, losses, win rate, best and worst). Themes and the redesign wait until this is merged.
 
 ## After themes, redesign, and PnL
 
