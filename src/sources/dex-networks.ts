@@ -4,6 +4,12 @@
 /** Official public JSON-RPC, listed at https://xrpl.org/docs/tutorials/public-servers */
 export const XRPL_RPC = 'https://xrplcluster.com/';
 export const XRPL_RPC_FALLBACK = 'https://s2.ripple.com:51234/';
+/** Tried in order when a node is busy or unreachable. */
+export const XRPL_RPC_URLS = [
+  'https://xrplcluster.com/',
+  'https://s1.ripple.com:51234/',
+  'https://s2.ripple.com:51234/',
+] as const;
 
 /** Official public JSON-RPC, listed at https://xahau.network/docs/features/public-nodes-rpc/ */
 export const XAHAU_RPC = 'https://xahau.network/';
@@ -26,13 +32,15 @@ export interface DexNetwork {
   /** Official JSON-RPC origin, with trailing slash. */
   rpc?: string;
   rpcFallback?: string;
+  /** Extra public nodes tried after rpc, in order. */
+  rpcs?: readonly string[];
   /** Native currency code as the ledger JSON-RPC expects it. */
   native: string;
   nativeLabel: string;
 }
 
 export const DEX_NETWORKS: readonly DexNetwork[] = [
-  { id: 'xrpl', name: 'XRPL', kind: 'amm', rpc: XRPL_RPC, rpcFallback: XRPL_RPC_FALLBACK, native: 'XRP', nativeLabel: 'XRP' },
+  { id: 'xrpl', name: 'XRPL', kind: 'amm', rpc: XRPL_RPC, rpcFallback: XRPL_RPC_FALLBACK, rpcs: XRPL_RPC_URLS, native: 'XRP', nativeLabel: 'XRP' },
   { id: 'xahau', name: 'Xahau', kind: 'book', rpc: XAHAU_RPC, rpcFallback: XAHAU_RPC_FALLBACK, native: 'XAH', nativeLabel: 'XAH' },
 ] as const;
 

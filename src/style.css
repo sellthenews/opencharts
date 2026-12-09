@@ -2144,7 +2144,7 @@ html[data-theme="light"] #rail-flyout .star-btn.is-on {
 
 #draw-bar {
   position: absolute;
-  top: 118px;
+  top: 8px;
   left: 8px;
   transform: none;
   z-index: 8;
@@ -3484,7 +3484,7 @@ label,
   }
 
   #chart-wrap #ohlc-legend:not([hidden]) ~ #ind-labels .ind-label-stack[data-pane="0"] {
-    margin-top: 40px;
+    top: 58px !important;
   }
 
   #chart-wrap:has(#ohlc-legend:not([hidden])) .compare-legend {

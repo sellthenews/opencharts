@@ -200,7 +200,7 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
     const result = await ledgerRpc<{ amm?: { account?: string } }>(network, 'amm_info', { amm_account: 'rAMM' });
     assert.equal(result.amm?.account, 'rAMM');
     assert.equal(calls.some((u) => u.includes('workers.dev')), false);
-    assert.equal(calls.some((u) => u.includes('ripple.com')), false);
+    assert.equal(calls.some((u) => u.includes('s1.ripple.com')), true);
     assert.ok(clusterHits >= 2);
   } finally {
     setLedgerFetchForTests(null);

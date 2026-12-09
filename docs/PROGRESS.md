@@ -14,20 +14,27 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 1 | Cleanup leftovers (CEX, stocks, Yahoo, Gecko networks, dead sources) | in-progress | Code is on the branch, uncommitted until this checkpoint. Not merged. |
 | 2 | QA (build, unit, e2e, browser 1440 / 390 / `?xapp=1`) | in-progress | `npm run build` and unit tests (111) pass. Full e2e is not green. Browser QA not done. |
 | 3 | Xaman-only wallet | in-progress | Adapters and the picker are removed in the working tree. Not merged. |
-| 4 | Themes: Terminal + Glass | todo | Glass is the default. Terminal matches `design-target.jpg`. CSS variables on `[data-theme]`, header toggle, `localStorage`, xApp too. Chart area stays solid. |
-| 5 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. |
-| 6 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
-| 7 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
-| 8 | Spec-gap 4 Quick Swap summary lines | todo | Preview has slippage, Swapwick fee, and network drops. Still missing Rate, Price Impact %, fee as % + token + USD (or green `0% Free` on limits), and network fee written as ~0.000012 XRP. |
-| 9 | Spec-gap 5 xApp fee above confirm | todo | 0.20% must sit directly above the confirm button in xApp. |
-| 10 | Spec-gap 6 Header chrome | todo | Badge `XRPL • Xahau • RWA Terminal`, `/` focuses pair search, XRPL/Xahau node status with a green dot. |
-| 11 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
-| 12 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |
-| 13 | Spec-gap 9 RSI, MACD, four scales | in-progress | Log, percent, indexed-to-100, and invert already exist. RSI and MACD are indicators, not default panes under the price chart. |
-| 14 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px e2e is not green (chart often errors before layout asserts). |
-| 15 | Redesign layout (`design-target.jpg`) | todo | Header, left tool rail, center chart, right markets + Quick Swap. Do this after cleanup is merged. |
-| 16 | Portfolio PnL panel (full mockup) | in-progress | Read-only Watch Wallet, demo whale `rHW8GSv6qxsdu1cBqnzErLefVfbvSSSB5J`, B/S markers, and a basic PnL panel are on main. KPI cards, Best/Worst, sortable asset table, and Locate on Chart are still the redesign. |
-| 17 | RWA tab | todo | Verified-RWA badge and anti-scam banner are on main. The markets RWA tab is not. |
+| 4 | Xaman xApp compliance | todo | After cleanup merges, before submission. Map every docs.xaman.dev requirement in `docs/XAMAN_XAPP.md` and implement gaps (transparent html/body, `xAppStyle`, no Connect flow inside the xApp, privacy + terms links, fees before sign, no seed entry). |
+| 5 | One-tap TrustSet | todo | Before Xaman submission, right after compliance. If the user has no trust line for the target token, an Add token button signs a TrustSet with `openSignRequest`, then the swap continues. |
+| 6 | XRP reserve warning | todo | Before submission. Show base reserve + owner reserve and spendable XRP before signing. Block the sign when spendable XRP is not enough. |
+| 7 | Swap result screen | todo | Before submission. Success or fail, with a plain-language reason for `tecPATH_PARTIAL`, `tecUNFUNDED_OFFER`, `tecNO_LINE`, `tecINSUF_RESERVE`, `tefPAST_SEQ`, and an explorer link. |
+| 8 | Themes: Terminal + Glass | todo | After the submission items. Glass is the default. Terminal matches `design-target.jpg`. CSS variables on `[data-theme]`, header toggle, `localStorage`, xApp too. Chart area stays solid. |
+| 9 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
+| 10 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
+| 11 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
+| 12 | Spec-gap 4 Quick Swap summary lines | todo | Preview has slippage, Swapwick fee, and network drops. Still missing Rate, Price Impact %, fee as % + token + USD (or green `0% Free` on limits), and network fee written as ~0.000012 XRP. |
+| 13 | Spec-gap 5 xApp fee above confirm | todo | 0.20% must sit directly above the confirm button in xApp. |
+| 14 | Spec-gap 6 Header chrome | todo | Badge `XRPL • Xahau • RWA Terminal`, `/` focuses pair search, XRPL/Xahau node status with a green dot. |
+| 15 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
+| 16 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |
+| 17 | Spec-gap 9 RSI, MACD, four scales | in-progress | Log, percent, indexed-to-100, and invert already exist. RSI and MACD are indicators, not default panes under the price chart. |
+| 18 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px layout spec passed once after the toolbar shrink. Full suite still hits ledger errors. |
+| 19 | Redesign layout (`design-target.jpg`) | todo | Header, left tool rail, center chart, right markets + Quick Swap. After themes. |
+| 20 | Portfolio PnL panel (full mockup) | in-progress | Read-only Watch Wallet, demo whale `rHW8GSv6qxsdu1cBqnzErLefVfbvSSSB5J`, B/S markers, and a basic PnL panel are on main. KPI cards, Best/Worst, sortable asset table, and Locate on Chart are still the redesign. |
+| 21 | RWA tab | todo | Verified-RWA badge and anti-scam banner are on main. The markets RWA tab is not. |
+| 22 | AMM deposit and withdraw | todo | After themes, redesign, and the PnL panel. AMM pools tab. `AMMDeposit` / `AMMWithdraw` via Xaman. Swapwick fee is 10 bps on deposit, batched with the same fee wallet. Add the rate in `fees.ts`. |
+| 23 | Referral share | todo | After the AMM tab. `?ref=r...` stored in `localStorage`. 25% of the Swapwick fee is an extra Payment to the referrer in the same Batch. `REFERRAL_SHARE` in `fees.ts`. Validate the r-address. Never pay the sender. |
+| 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
 
 ## Cleanup detail (item 1)
 
@@ -59,12 +66,23 @@ Done in the working tree:
 
 Passed recently: build, 111 unit tests, and these Playwright specs when the ledger node answered: chart types, intro (chart opens, intro stays hidden), dex mode, dex search, dex network, fib anchor stability, chart interaction snap, chart trend persistence.
 
-Still failing or flaky:
+Fixed in the working tree and retested green on their own: style bar default is the chart corner (`y: 8`), the phone indicator stack is forced below the OHLC pill, and XRPL RPC tries `xrplcluster.com`, then `s1.ripple.com:51234`, then `s2.ripple.com:51234`, with backoff and a visible Retrying state. `s1` and `s2` do not send `Access-Control-Allow-Origin`, so a browser cannot use them when the cluster is busy; they still help when the cluster host itself is unreachable.
 
-- `draw-style.spec.ts`: style bar is about 110px below the chart corner (favorites bar), expected under 10.
-- `ohlc-pill.spec.ts`: phone legend label is not below the pill (`labelBelow` false).
-- `live.spec.ts` and some mobile specs: `#app` stays `data-ready=false` and `data-live=error` when XRPL RPC is rate-limited. Not a layout result yet.
-- Browser pass at 1440, 390, and `?xapp=1` has not been done. No screenshots in the report.
+The full Playwright run was still going when this note was written. Several specs still hit the 45s ready timeout when `xrplcluster.com` returns `tooBusy`. Browser pass at 1440, 390, and `?xapp=1` has not been done. No screenshots in the report.
+
+## Before Xaman submission
+
+Do these immediately after item 4 (compliance), before asking Xaman to review:
+
+- Item 5: one-tap TrustSet.
+- Item 6: reserve and spendable XRP warning.
+- Item 7: human-readable result screen.
+
+## After themes, redesign, and PnL
+
+- Item 22: AMM deposit and withdraw.
+- Item 23: referral Payment inside the fee Batch.
+- Item 24: Cloudflare Web Analytics, blocked on the site token and CSP (see the table).
 
 ## Explicitly out of this cleanup
 

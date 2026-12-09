@@ -609,6 +609,7 @@ export const MESSAGES: Record<string, Record<string, string>> = {
     'status.pngCopied': 'Copied chart image.',
     'status.pngFailed': 'Could not export the chart image.',
     'toolbar.delayed': 'Delayed',
+    'toolbar.retrying': 'Retrying…',
     'toolbar.error': 'Error',
     'toolbar.timezone': 'Time zone',
     'toolbar.tzLocal': 'Local',

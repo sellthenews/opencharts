@@ -40,6 +40,7 @@ import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSourc
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
 import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
+import { onLedgerRetry } from './sources/ledger-rpc';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
@@ -140,6 +141,7 @@ const PREPOST_KEY = 'opencharts:prepost';
 const POLL_MS = 15_000;
 let includePrePost = localStorage.getItem(PREPOST_KEY) === 'on';
 let feedError = false;
+let feedRetrying = false;
 let wsStatus: LiveStatus = 'off';
 
 const DEFAULT_SOURCE = 'dex';
@@ -1459,10 +1461,8 @@ function setChartLoading(mode: LoaderMode): void {
 function setLiveStatus(status: LiveStatus): void {
   wsStatus = status;
   const el = document.querySelector<HTMLElement>('#live-status');
-  let mode: string = status;
-  let label = status === 'live' ? t('toolbar.live') : status === 'connecting' ? t('toolbar.connecting') : t('toolbar.offline');
-  mode = feedError ? 'error' : 'delayed';
-  label = feedError ? t('toolbar.error') : t('toolbar.delayed');
+  const mode = feedRetrying ? 'retry' : feedError ? 'error' : 'delayed';
+  const label = feedRetrying ? t('toolbar.retrying') : feedError ? t('toolbar.error') : t('toolbar.delayed');
   if (el) {
     el.dataset.live = mode;
     el.textContent = label;
@@ -1470,6 +1470,13 @@ function setLiveStatus(status: LiveStatus): void {
   }
   appEl.dataset.live = mode;
 }
+
+onLedgerRetry(() => {
+  feedRetrying = true;
+  feedError = false;
+  setLiveStatus(wsStatus);
+  setStatus(t('toolbar.retrying'));
+});
 
 const live = {
   setChart(_pair: string | null, _interval: string | null) {},
@@ -1516,6 +1523,7 @@ async function loadChart(): Promise<void> {
     applyPriceData(candles, resetView || !(cached?.length || hadData));
     drawings.setContext(src.id, pairId);
     syncLiveChart();
+    feedRetrying = false;
     feedError = false;
     setLiveStatus(wsStatus);
     setStatus('');
@@ -1533,6 +1541,7 @@ async function loadChart(): Promise<void> {
       setReady(false);
     }
     syncLiveChart();
+    feedRetrying = false;
     feedError = true;
     setLiveStatus(wsStatus);
     setStatus(describeLoadError(sourceId, src.name, err), true);
@@ -1576,6 +1585,7 @@ async function refreshOpenCandle(): Promise<void> {
       evaluateAlerts(sourceId, pairId, last.close);
       setCachedCandles(sourceId, pairId, intervalId, merged, cacheVariant());
     }
+    feedRetrying = false;
     feedError = false;
     setLiveStatus(wsStatus);
     if (!statusEl.classList.contains('is-error')) {
@@ -1583,6 +1593,7 @@ async function refreshOpenCandle(): Promise<void> {
     }
   } catch (err) {
     if (seq !== loadSeq) return;
+    feedRetrying = false;
     feedError = true;
     setLiveStatus(wsStatus);
     setStatus(describeLoadError(sourceId, src.name, err), true);
@@ -2301,7 +2312,7 @@ function setCursorMode(mode: CursorModeState): void {
 
 const DRAW_BAR_POS_KEY = 'opencharts:draw-bar-pos';
 let drawBarCollapsed = localStorage.getItem('opencharts:draw-bar-collapsed') === 'on';
-let drawBarPos = { x: 8, y: 118 };
+let drawBarPos = { x: 8, y: 8 };
 try {
   const raw = localStorage.getItem(DRAW_BAR_POS_KEY);
   if (raw) {
