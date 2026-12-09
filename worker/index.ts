@@ -25,6 +25,7 @@ import {
   yahooTtl,
 } from './market';
 import { loadStockCandles, parseStockLiveQuery, stockBaseInterval, stockCacheKey, stockLiveTtl } from './stock-live';
+import { XAHAU_NODES, XRPL_NODES } from '../src/config/ledger-nodes';
 import { applyApiSecurityHeaders, applyPageSecurityHeaders, isFirstPartyHost, isFirstPartyRequest, originAllowed, unwrapSameOriginApi } from './security';
 
 export interface CorsCtx {
@@ -398,10 +399,12 @@ const GT_PARAMS: Record<string, RegExp> = {
 };
 
 const LEDGER_METHODS = new Set(['amm_info', 'account_tx', 'book_offers', 'ledger', 'server_info', 'account_info', 'account_lines', 'account_offers', 'ripple_path_find', 'tx']);
-const LEDGER_UPSTREAM: Record<string, readonly string[]> = {
-  xrpl: ['https://xrplcluster.com/', 'https://s2.ripple.com:51234/'],
-  xahau: ['https://xahau.network/', 'https://xahau.org/'],
-};
+
+function ledgerUpstreams(network: 'xrpl' | 'xahau', method: string): readonly string[] {
+  const nodes = network === 'xahau' ? XAHAU_NODES : XRPL_NODES;
+  const list = method === 'account_tx' ? nodes.filter((node) => node.fullHistory) : nodes;
+  return list.map((node) => node.http);
+}
 
 function parseGtPath(pathname: string): string | null {
   if (!pathname.startsWith('/dex/gt/')) return null;
@@ -547,10 +550,10 @@ async function proxyGecko(pathAndQuery: string, runtime: WorkerRuntime, env?: En
   return { res, hit: false };
 }
 
-async function proxyLedger(network: 'xrpl' | 'xahau', payload: unknown, runtime: WorkerRuntime): Promise<Response> {
+async function proxyLedger(network: 'xrpl' | 'xahau', payload: { method?: string }, runtime: WorkerRuntime): Promise<Response> {
   const doFetch = runtime.fetch ?? fetch;
   let lastError: Error | null = null;
-  for (const base of LEDGER_UPSTREAM[network]!) {
+  for (const base of ledgerUpstreams(network, payload.method ?? '')) {
     try {
       const res = await doFetch(base, {
         method: 'POST',

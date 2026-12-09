@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { SUPPORT_CONFIG, supportAddress } from './support';
-
-/** Same classic address as the support page. Empty when that address is not a classic r-address. */
-export const FEE_WALLET_ADDRESS = supportAddress(SUPPORT_CONFIG);
+/** Classic XRPL address that receives the Swapwick trading fee. */
+export const FEE_WALLET_ADDRESS = 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ';
 
 /** Market swap fee before whale tiers, in basis points. */
 export const MARKET_SWAP_FEE_BPS = 20;

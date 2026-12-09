@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-/** First view of the existing page. Same document, support modal, and i18n as the chart. */
+/** First view of the existing page. Same document and i18n as the chart. */
 
 import { LANGS, flagSvg, getLang, onLangChange, setLang, type LangId } from './i18n';
 

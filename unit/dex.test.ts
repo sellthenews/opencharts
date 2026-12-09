@@ -169,7 +169,7 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
     if (url.includes('workers.dev')) {
       return new Response('usage exceeded', { status: 418 });
     }
-    if (url.includes('ripple.com')) {
+    if (url.includes('ripple.com') || url.includes('honeycluster.io')) {
       return Promise.reject(new TypeError('Failed to fetch'));
     }
     clusterHits += 1;
@@ -202,6 +202,30 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
     assert.equal(calls.some((u) => u.includes('workers.dev')), false);
     assert.equal(calls.some((u) => u.includes('s1.ripple.com')), true);
     assert.ok(clusterHits >= 2);
+    assert.equal(calls.some((u) => u.includes('honeycluster.io')), true);
+  } finally {
+    setLedgerFetchForTests(null);
+  }
+});
+
+test('account_tx skips the recent-history XRPL node', async () => {
+  const calls: string[] = [];
+  setLedgerFetchForTests(async (input) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('s1.ripple.com')) throw new Error('s1 is not full history');
+    if (!url.includes('honeycluster.io')) return Promise.reject(new TypeError('Failed to fetch'));
+    return new Response(JSON.stringify({ result: { status: 'success', transactions: [] } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  try {
+    const network = getDexNetwork('xrpl')!;
+    await ledgerRpc(network, 'account_tx', { account: 'rX' });
+    assert.equal(calls.some((u) => u.includes('s1.ripple.com')), false);
+    assert.equal(calls.some((u) => u.includes('honeycluster.io')), true);
+    assert.equal(calls[0]?.includes('xrplcluster.com'), true);
   } finally {
     setLedgerFetchForTests(null);
   }

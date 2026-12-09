@@ -82,7 +82,9 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
-  await page.locator('#chart-wrap').click({ position: { x: 20, y: 20 } });
+  const chart = await page.locator('#chart-wrap').boundingBox();
+  expect(chart).toBeTruthy();
+  await page.mouse.click(chart!.x + chart!.width * 0.55, chart!.y + chart!.height * 0.62);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(0);
   await page.keyboard.press('Control+y');

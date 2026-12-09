@@ -50,7 +50,6 @@ import { askConfirm } from './confirm-dialog';
 import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
 import { initBackupUi } from './backup';
-import { initSupport } from './support';
 import { initAccounts } from './accounts';
 import { initTemplatesUi } from './templates';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
@@ -620,7 +619,6 @@ function setStatus(text: string, error = false): void {
 }
 
 initBackupUi({ setStatus });
-initSupport();
 initAccounts({
   onStatus: (message, error) => setStatus(message, error),
   onRemoteChange: (keys, first) => applyRemoteChange(keys, first),
@@ -1090,12 +1088,10 @@ function persistIndicators(items: IndicatorInstance[]): void {
 function syncIndicatorContext(): void {
   const scope = `${sourceId}:${pairId}`;
   if (scope === indicatorScope) return;
-  const carried = structuredClone(indicatorItems);
-  const carriedPanes = paneStretches ? [...paneStretches] : paneStretches;
   indicatorScope = scope;
-  indicatorItems = carried;
-  paneStretches = carriedPanes;
-  saveIndicatorSettings(indicatorItems, sourceId, pairId, paneStretches);
+  const stored = loadIndicatorSettings(sourceId, pairId);
+  indicatorItems = stored.items;
+  paneStretches = stored.panes;
   indicators.clearHigherTf();
   indicators.setChartInterval(intervalId);
   indicators.setPaneStretches(paneStretches);
@@ -1424,7 +1420,6 @@ async function loadOlderHistory(announce = false): Promise<number> {
     const shift = merged.filter((c) => c.time < first).length - Math.max(0, prevCount + added.length - merged.length);
     setCachedCandles(sourceId, pairId, intervalId, merged, cacheVariant());
     applyPriceData(merged, false, Math.max(0, shift));
-    setStatus('');
     queueMicrotask(() => maybeLoadOlderHistory());
     return Math.max(0, shift);
   } catch (err) {

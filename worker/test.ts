@@ -414,7 +414,7 @@ test('landing feedback stores a note, hides the honeypot, and limits one IP', as
   );
   assert.equal(short.status, 400);
 
-  const ip = '203.0.113.9';
+  const ip = '203.0.113.40';
   for (let i = 0; i < 5; i++) {
     const ok = await handleRequest(
       authReq('/feedback', {

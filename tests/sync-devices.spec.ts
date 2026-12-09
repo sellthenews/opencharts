@@ -75,7 +75,7 @@ test('undo and redo are on screen on a phone', async ({ browser }) => {
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  const b = await page.locator('#rail-undo').boundingBox();
+  const b = await page.locator('#phone-undo').boundingBox();
   expect(b).toBeTruthy();
   expect(b!.x).toBeGreaterThanOrEqual(0);
   expect(b!.x + b!.width).toBeLessThanOrEqual(390);

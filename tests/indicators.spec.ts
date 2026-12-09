@@ -19,14 +19,14 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
 
   const rsi = page.locator('.ind-label[data-kind="rsi"]');
   await expect(rsi).toBeVisible();
-  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 14');
+  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 14 SMA 14');
   await expect(page.locator('#app')).toHaveAttribute('data-rsi', 'on');
 
   await rsi.locator('[data-ind-act="settings"]').click();
   const period = page.locator('.ind-popover input[data-ind-field="period"]');
   await expect(period).toBeVisible();
   await period.fill('21');
-  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21');
+  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21 SMA 14');
 
   const stored = await page.evaluate(() => {
     const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
@@ -53,8 +53,6 @@ test('indicator math matches reference fixtures', () => {
 });
 
 test('indicators persist after reload, favorites and screenshots', async ({ page }) => {
-  const fs = await import('node:fs');
-  const path = await import('node:path');
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
 
@@ -68,9 +66,6 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   await expect(page.locator('[data-ind-fav="rsi"]')).toHaveCount(2);
   await expect(page.locator('[data-ind-fav="rsi"]').first()).toHaveClass(/is-on/);
   await expect(page.locator('.ind-group h3').filter({ hasText: 'Favorites' })).toBeVisible();
-  fs.mkdirSync('screenshots-test', { recursive: true });
-  await page.screenshot({ path: path.resolve('screenshots-test/wskazniki-okno.png'), fullPage: true });
-
   await page.locator('[data-ind-add="sma"]:not([data-ind-preset])').click();
   await page.locator('[data-ind-add="bb"]:not([data-ind-preset])').click();
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').first().click();
@@ -85,8 +80,7 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
   const rsi = page.locator('.ind-label[data-kind="rsi"]');
   await rsi.locator('[data-ind-act="settings"]').click();
   await page.locator('.ind-popover input[data-ind-field="period"]').fill('21');
-  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21');
-  await page.screenshot({ path: path.resolve('screenshots-test/wskazniki-wykres.png'), fullPage: true });
+  await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 21 SMA 14');
 
   const stored = await page.evaluate(() => {
     const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
@@ -97,7 +91,7 @@ test('indicators persist after reload, favorites and screenshots', async ({ page
 
   await page.reload();
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text')).toHaveText('RSI 21');
+  await expect(page.locator('.ind-label[data-kind="rsi"] .ind-label-text')).toHaveText('RSI 21 SMA 14');
   await expect(page.locator('.ind-label[data-kind="sma"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="macd"]')).toBeVisible();
 

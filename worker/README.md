@@ -12,9 +12,9 @@ an open proxy:
 - DEX / ledgers: only `POST /dex/rpc/xrpl` and `POST /dex/rpc/xahau`, and only
   the read-only methods `amm_info`, `account_tx`, `book_offers`, `ledger`,
   `server_info`, and `account_info`. `submit`, `sign`, and any other method are
-  rejected with 403. Upstream hosts are the official public nodes
-  (`https://xrplcluster.com/`, `https://s2.ripple.com:51234/`,
-  `https://xahau.network/`, `https://xahau.org/`).
+  rejected with 403. Upstream hosts come from `src/config/ledger-nodes.ts`
+  (XRPL: xrplcluster, honeycluster, s2, s1; Xahau: xahau.network).
+  `account_tx` uses only the full-history nodes.
 
 - Stocks: `GET /api/stock-live?symbol=&region=USA|EU|PL&interval=&prepost=0|1`.
   Daily bars use Finnhub when `FINNHUB_API_KEY` is set (`wrangler secret put FINNHUB_API_KEY`;

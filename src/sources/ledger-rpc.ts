@@ -3,6 +3,7 @@
 
 import { getStocksProxyUrl } from '../config';
 import type { Candle } from './types';
+import { ledgerHttpUrls } from '../config/ledger-nodes';
 import {
   DROPS,
   amountValue,
@@ -180,7 +181,8 @@ export function onLedgerRetry(fn: ((attempt: number) => void) | null): void {
   ledgerRetryListener = fn;
 }
 
-function networkRpcUrls(network: DexNetwork): string[] {
+function networkRpcUrls(network: DexNetwork, method?: string): string[] {
+  if (network.nodes?.length) return ledgerHttpUrls(network.id, method);
   if (network.rpcs?.length) return [...network.rpcs];
   return [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
 }
@@ -191,7 +193,7 @@ export async function ledgerRpc<T = Record<string, unknown>>(
   params: Record<string, unknown> = {},
   opts?: { attempts?: number },
 ): Promise<T> {
-  const urls = networkRpcUrls(network);
+  const urls = networkRpcUrls(network, method);
   if (!urls.length) throw new Error(`No official RPC for ${network.name}`);
   const payload = { method, params: [params] };
   let lastErr: Error | null = null;

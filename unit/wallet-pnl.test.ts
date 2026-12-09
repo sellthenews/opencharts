@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SUPPORT_CONFIG } from '../src/config/support.ts';
+import { FEE_WALLET_ADDRESS } from '../src/config/fees.ts';
 import {
   collectAccountTx,
   computeWalletPnl,
@@ -54,7 +54,7 @@ function offer(opts: { hash: string; xrpPrev: string; xrpFinal: string; iouPrev:
 }
 
 test('classic addresses need a valid checksum', async () => {
-  assert.equal(await isClassicAddress(SUPPORT_CONFIG.xrpAddress), true);
+  assert.equal(await isClassicAddress(FEE_WALLET_ADDRESS), true);
   assert.equal(await isClassicAddress('rEo9s1W4u1R5STTB287JxhxffSxDftVkPK'), false);
   assert.equal(await isClassicAddress('not-an-address'), false);
 });
