@@ -21,7 +21,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 8 | Full portfolio PnL | done | The panel uses `subscribe` from the engine on main (`docs/PNL_ENGINE.md`). It shows total PnL in XRP and USD, the per-token table, losses, win rate, and best and worst token and trade, with a progress bar while older history loads. |
 | 9 | Themes: Terminal + Glass | done | Glass is the default. Terminal uses the sharp dark tokens. Both are CSS variables on `[data-theme]`, with a header quick icon and the settings list. The chart area stays solid. |
 | 10 | Spec-gap 1 Share Flex Card | todo | PNG of the PnL result plus the Swapwick logo, share to X. On Best/Worst cards. After themes. |
-| 11 | Spec-gap 2 Order Book limit orders | todo | Book tab and a separate Trade limit form exist. The book tab itself does not place a 0-fee limit. |
+| 11 | Spec-gap 2 Order Book limit orders | done | A book price fills a 0% limit form on the book tab. Placing it signs a limit offer with no Swapwick fee. |
 | 12 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
 | 13 | Spec-gap 4 Quick Swap summary lines | done | Preview shows Rate, Price impact %, fee as percent + token + USD (green 0% Free on limits), and network fee as ~0.000012 XRP. |
 | 14 | Spec-gap 5 xApp fee above confirm | done | The same fee line sits directly above the confirm button inside the xApp. |
@@ -31,7 +31,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 18 | Spec-gap 9 RSI, MACD, four scales | done | A new chart opens with volume, RSI, and MACD panes. Log, percent, indexed-to-100, and invert stay as they were. |
 | 19 | Spec-gap 10 Mobile bottom nav | done | Phones outside the xApp get Chart, Markets, Swap, and PnL on a bottom bar. The page does not scroll sideways at 390px. |
 | 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
-| 21 | RWA tab | todo | Verified-RWA badge and anti-scam banner are on main. The markets RWA tab is not. |
+| 21 | RWA tab | done | The Tokenized Stocks tab lists only verified RLUSD and says more verified RWA are coming. |
 | 22 | AMM deposit and withdraw | todo | After themes, redesign, and the PnL panel. AMM pools tab. `AMMDeposit` / `AMMWithdraw` via Xaman. Swapwick fee is 10 bps on deposit, batched with the same fee wallet. Add the rate in `fees.ts`. |
 | 23 | Referral share | todo | After the AMM tab. `?ref=r...` stored in `localStorage`. 25% of the Swapwick fee is an extra Payment to the referrer in the same Batch. `REFERRAL_SHARE` in `fees.ts`. Validate the r-address. Never pay the sender. |
 | 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
