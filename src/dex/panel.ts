@@ -32,8 +32,10 @@ import {
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
 import { batchSupported, buildBatch } from './xapp';
-import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
-import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, calcSwapFees } from '../config/fees';
+import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
+import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcSwapFees } from '../config/fees';
+import { captureReferral, loadReferral } from './referral';
+import { isClassicAddress } from './wallet-pnl';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
 import { verificationBadge, verifyToken } from './token-verification';
@@ -71,6 +73,7 @@ export interface DexPanelApi {
 }
 
 export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: LedgerId) => void }): DexPanelApi {
+  void captureReferral();
   let ledger: LedgerId = 'xrpl';
   let pair: DexPairRef | null = null;
   let base: Asset = { currency: 'XRP' };
@@ -514,6 +517,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return s.ask ?? s.bid;
   }
 
+  function referralLine(account: string): string | null {
+    const ref = loadReferral();
+    if (!ref || ref === account) return null;
+    return `Referral: ${Math.round(REFERRAL_SHARE * 100)}% of the Swapwick fee goes to ${ref}`;
+  }
+
   function feeUsd(chargedXrp: number, rate: number): number | null {
     if (!(chargedXrp > 0)) return 0;
     if (!(rate > 0)) return null;
@@ -904,7 +913,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           networkFee: netLabel,
           feeLine: banner,
           total: `${payText} + ${banner} + ${netLabel}`,
-        }),
+        }).concat(referralLine(addr) ?? []),
         [],
         { fee, orderType: swapOrder, feeBanner: banner },
       );
@@ -971,8 +980,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       let tx = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
       let feeLeft = pending.fee;
       if (pending.orderType === 'market' && pending.fee && batchSupported(walletSession().kind, ledger)) {
-        const feeTx = buildFeePayment(ledger, String(tx.Account), FEE_WALLET_ADDRESS, pending.fee);
-        tx = Number.isFinite(idx) ? withLastLedger(buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]), idx) : buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]);
+        const sender = String(tx.Account);
+        const stored = loadReferral();
+        const referrer = stored && stored !== sender && (await isClassicAddress(stored)) ? stored : null;
+        const parts = referralPayments(pending.fee, referrer, sender);
+        const inners = [pending.tx, ...parts.map((part) => buildFeePayment(ledger, sender, part.destination, part.fee))];
+        tx = Number.isFinite(idx) ? withLastLedger(buildBatch(sender, ledger, inners), idx) : buildBatch(sender, ledger, inners);
         feeLeft = null;
       }
       if (account?.exists) {

@@ -33,7 +33,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
 | 21 | RWA tab | done | The Tokenized Stocks tab lists only verified RLUSD and says more verified RWA are coming. |
 | 22 | AMM deposit and withdraw | todo | After themes, redesign, and the PnL panel. AMM pools tab. `AMMDeposit` / `AMMWithdraw` via Xaman. Swapwick fee is 10 bps on deposit, batched with the same fee wallet. Add the rate in `fees.ts`. |
-| 23 | Referral share | todo | After the AMM tab. `?ref=r...` stored in `localStorage`. 25% of the Swapwick fee is an extra Payment to the referrer in the same Batch. `REFERRAL_SHARE` in `fees.ts`. Validate the r-address. Never pay the sender. |
+| 23 | Referral share | done | `?ref=r...` is stored after a checksum check. A market Batch pays 25% of the Swapwick fee to that address and the rest to the fee wallet. The sender is never the referrer. `REFERRAL_SHARE` is 0.25. |
 | 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
 
 ## Cleanup detail (item 1)

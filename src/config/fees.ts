@@ -15,6 +15,9 @@ export const WHALE_DISCOUNT = [
 
 export const LIMIT_ORDER_FEE_BPS = 0;
 
+/** Share of a collected Swapwick fee paid to the referrer. The rest stays with the fee wallet. */
+export const REFERRAL_SHARE = 0.25;
+
 /**
  * While true, calcSwapFees still reports the schedule but chargedXrp is 0.
  * The owner turned this off: market swaps pay the schedule from launch.

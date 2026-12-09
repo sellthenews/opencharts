@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { FEE_WALLET_ADDRESS, REFERRAL_SHARE } from '../config/fees';
 import { amount, buildOffer, toDrops, type LedgerId, type OrderInput, type TxJson } from './tx';
 
 /** Market orders widen the book price by this fraction unless the form says otherwise. */
@@ -73,6 +74,28 @@ export function feeInstruction(input: {
     currency: 'XRP',
     note: 'XRP equivalent, because the fee wallet has no trust line for the input asset',
   };
+}
+
+export interface FeeDestination {
+  destination: string;
+  fee: FeeInstruction;
+}
+
+/**
+ * The Swapwick fee stays the same size. A stored referrer who is not the sender
+ * receives REFERRAL_SHARE as a second Payment; the fee wallet receives the rest.
+ * A slice below one drop is not split.
+ */
+export function referralPayments(fee: FeeInstruction, referrer: string | null, sender: string): FeeDestination[] {
+  const house: FeeDestination = { destination: FEE_WALLET_ADDRESS, fee };
+  if (!referrer || referrer === sender || referrer === FEE_WALLET_ADDRESS) return [house];
+  const slice = Math.round(fee.amount * REFERRAL_SHARE * 1_000_000) / 1_000_000;
+  const rest = Math.round((fee.amount - slice) * 1_000_000) / 1_000_000;
+  if (!(slice >= 0.000001) || !(rest >= 0.000001)) return [house];
+  return [
+    { destination: FEE_WALLET_ADDRESS, fee: { ...fee, amount: rest } },
+    { destination: referrer, fee: { ...fee, amount: slice, note: 'Referral share of the Swapwick fee' } },
+  ];
 }
 
 export function buildFeePayment(ledger: LedgerId, account: string, destination: string, fee: FeeInstruction): TxJson {
