@@ -27,7 +27,7 @@ Branch for the open work: `cursor/xrpl-cleanup-qa-7b9b` (not merged). Latest mai
 | 14 | Spec-gap 5 xApp fee above confirm | done | The same fee line sits directly above the confirm button inside the xApp. |
 | 15 | Spec-gap 6 Header chrome | done | Badge `XRPL • Xahau • RWA Terminal`, `/` opens pair search, and the header dot is green while the ledger node is answering. |
 | 16 | Spec-gap 7 AGPL footer and GitHub | done | Footer and settings already link AGPL-3.0 and `github.com/sellthenews/opencharts`. Do not redo. |
-| 17 | Spec-gap 8 Markets tabs | todo | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau, AMM/RWA/XAHAU badges, row click changes the chart. RWA lists only `verifiedRWA` (RLUSD) with empty text `More verified RWA coming`. |
+| 17 | Spec-gap 8 Markets tabs | done | All / XRPL DEX / Tokenized Stocks (RWA) / Xahau. AMM, RWA, and XAHAU badges. A row opens that chart. RWA lists only RLUSD and says More verified RWA coming. |
 | 18 | Spec-gap 9 RSI, MACD, four scales | in-progress | Log, percent, indexed-to-100, and invert already exist. RSI and MACD are indicators, not default panes under the price chart. |
 | 19 | Spec-gap 10 Mobile bottom nav | in-progress | Phone dock and xApp tabs exist. 390px layout spec passed once after the toolbar shrink. Full suite still hits ledger errors. |
 | 20 | Redesign layout (`design-target.jpg`) | todo | After themes. Header, left tool rail, center chart, right markets + Quick Swap. The PnL numbers themselves ship in item 8, before this layout pass. |
