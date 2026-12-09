@@ -11,6 +11,7 @@ import {
   buildOffer,
   buildSwap,
   buildTrustSet,
+  firstMissingTrustline,
   formatValue,
   toDrops,
   withLastLedger,
@@ -47,6 +48,8 @@ test('limit buy and market sell offers', () => {
 
 test('cancel, trust line, swap, AMM and expiry', () => {
   assert.deepEqual(buildCancel('xahau', ACC, 7), { TransactionType: 'OfferCancel', Account: ACC, NetworkID: 21337, OfferSequence: 7 });
+  assert.equal(firstMissingTrustline([{ currency: 'XRP' }, RLUSD], 'xrpl', () => false)?.currency, 'RLUSD');
+  assert.equal(firstMissingTrustline([RLUSD], 'xrpl', () => true), null);
   const trust = buildTrustSet('xrpl', ACC, RLUSD, 1e15);
   assert.deepEqual(trust.LimitAmount, { currency: RLUSD_HEX, issuer: RLUSD.issuer, value: '1000000000000000' });
   assert.equal(buildTrustSet('xrpl', ACC, RLUSD, 0).LimitAmount && (buildTrustSet('xrpl', ACC, RLUSD, 0).LimitAmount as { value: string }).value, '0');
