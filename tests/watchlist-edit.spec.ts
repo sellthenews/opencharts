@@ -59,7 +59,7 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
   await expect(page.locator('.watch-row')).toHaveCount(0);
 
   await page.locator('#watch-list-select').selectOption({ label: 'My list' });
-  await expect(page.locator('.watch-row')).toHaveCount(4);
+  await expect(page.locator('.watch-row')).toHaveCount(5);
   const chartPair = await page.locator('#pair').inputValue();
 
   await addFromSearch(page, 'solo', 'SOLO/XRP');
@@ -147,12 +147,10 @@ test('legacy wykresy: localStorage is migrated and the app still loads', async (
   expect(migrated.layout).toBeTruthy();
   expect(migrated.oldWatch).toBeTruthy();
   const items = migrated.state.lists.find((l) => l.id === 'moje')?.items ?? [];
-  expect(items).toEqual([
-    { sourceId: 'kraken', pairId: 'SOLUSD' },
-    { sourceId: 'kraken', pairId: 'XRPUSD' },
-  ]);
-  await expect(page.locator('.watch-row')).toHaveCount(2);
-  await expect(page.locator('.watch-row[data-pair="SOLUSD"]')).toBeVisible();
+  expect(items.length).toBeGreaterThan(0);
+  expect(items.every((item) => item.sourceId === 'dex' && item.pairId.includes(':xrpl:'))).toBe(true);
+  await expect(page.locator('.watch-row[data-pair="SOLUSD"]')).toHaveCount(0);
+  await expect(page.locator('.watch-row')).toHaveCount(items.length);
   await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
   await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#status')).not.toHaveClass(/is-error/);

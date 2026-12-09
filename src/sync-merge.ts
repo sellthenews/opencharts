@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { sanitizeSyncData } from './state-version';
+
 /** Pure merge rules for account sync (no DOM, unit-tested). */
 
 export const SYNC_META_KEY = 'opencharts:sync-meta';
@@ -181,6 +183,20 @@ export function mergeSync(
     if (t) meta.ts[key] = t;
     if (out !== lv) changedLocal.push(key);
     if (out !== rv) needsPush = true;
+  }
+  const cleaned = sanitizeSyncData(data);
+  for (const key of Object.keys(data)) {
+    if (!(key in cleaned)) {
+      delete data[key];
+      if (!changedLocal.includes(key)) changedLocal.push(key);
+      needsPush = true;
+      continue;
+    }
+    if (cleaned[key] !== data[key]) {
+      data[key] = cleaned[key]!;
+      if (!changedLocal.includes(key)) changedLocal.push(key);
+      needsPush = true;
+    }
   }
   return { data, meta, changedLocal, needsPush };
 }

@@ -36,6 +36,7 @@ Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics
 | 23 | Referral share | done | `?ref=r...` is stored after a checksum check. A market Batch pays 25% of the Swapwick fee to that address and the rest to the fee wallet. The sender is never the referrer. `REFERRAL_SHARE` is 0.25. |
 | 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
 | 25 | SEO title and description | done | Title and description name the XRPL and Xahau DEX, Xaman, and per-token PnL. Canonical is https://swapwick.com/. Social image is the S logo card. `robots.txt` and `sitemap.xml` are in `public/`. |
+| 26 | Live QA: overlap, stocks, settings | done | Header, footer, and the phone bars no longer cover each other. At 430px and under, the watch field, Connect, and Sign in move into More. Saved watchlists, layouts, recents, and synced profiles drop stock, CEX, Yahoo, and Gecko symbols and fall back to XRPL. Settings opens as a full sheet, including under the glass header. |
 
 ## Cleanup detail (item 1)
 

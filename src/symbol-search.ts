@@ -18,6 +18,7 @@ import { DEX_NETWORKS, loadDexNetworkId } from './sources/dex-networks';
 import { exchangeMeta, listingMeta } from './sources/exchange-meta';
 import { lookupDexPair } from './sources/dex';
 import { pairVerificationBadge } from './dex/token-verification';
+import { isKeptMarket } from './state-version';
 
 
 function escapeHtml(value: string): string {
@@ -45,7 +46,9 @@ const RECENT_MAX = 8;
 function readRecent(): SymbolInfo[] {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as SymbolInfo[];
-    return Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === 'string' && typeof r.sourceId === 'string').slice(0, RECENT_MAX) : [];
+    return Array.isArray(raw)
+      ? raw.filter((r) => r && typeof r.id === 'string' && typeof r.sourceId === 'string' && isKeptMarket(r.sourceId, r.id)).slice(0, RECENT_MAX)
+      : [];
   } catch {
     return [];
   }

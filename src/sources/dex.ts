@@ -592,12 +592,6 @@ export async function searchDexSymbols(networkId: string, query: string): Promis
     const lower = q.toLowerCase();
     remote = (lower ? all.filter((p) => matchesQuery(p, lower) || p.label.toLowerCase().includes(lower)) : all).slice(0, 200);
     for (const pair of remote) rememberDexPair(pair);
-  } else if (networkId === 'xrpl') {
-    try {
-      remote = await refsFromGeckoPools('xrpl', q);
-    } catch {
-      remote = [];
-    }
   }
   return mergeDexPairs(pasted, mergeDexPairs(local, remote));
 }

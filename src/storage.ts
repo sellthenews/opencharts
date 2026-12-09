@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { migrateMarketState } from './state-version';
+
 /** New key prefix. Older `wykresy:` (and any `opencandle:`) keys are copied once. */
 export const STORAGE_PREFIX = 'opencharts:';
 
@@ -32,6 +34,7 @@ export function migrateStorage(): void {
   } catch {
     // Storage may be unavailable (privacy mode); the app already tolerates that.
   }
+  migrateMarketState();
 }
 
 migrateStorage();
