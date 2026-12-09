@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Swapwick contributors
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { OFFER_FLAGS } from '../src/dex/tx.ts';
+import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchSupported, buildBatch, detectXapp } from '../src/dex/xapp.ts';
+
+const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
+
+test('xApp mode is the token, the launch query, or the Xaman user agent', () => {
+  assert.equal(detectXapp(closed), false);
+  assert.equal(detectXapp({ ...closed, search: '?xapp=1' }), true);
+  assert.equal(detectXapp({ ...closed, search: '?xAppToken=abc' }), true);
+  assert.equal(detectXapp({ ...closed, userAgent: 'Mozilla/5.0 xumm/xapp' }), true);
+  assert.equal(detectXapp({ ...closed, userAgent: 'xAppBuilder' }), true);
+  assert.equal(detectXapp({ ...closed, webview: true }), true);
+});
+
+test('Xaman on XRPL can batch; other wallets and Xahau cannot', () => {
+  assert.equal(batchSupported('xaman', 'xrpl'), true);
+  assert.equal(batchSupported('crossmark', 'xrpl'), false);
+  assert.equal(batchSupported('gemwallet', 'xrpl'), false);
+  assert.equal(batchSupported('xaman', 'xahau'), false);
+  assert.equal(batchSupported(null, 'xrpl'), false);
+});
+
+test('a batch is all-or-nothing and inner transactions are unsigned with a zero fee', () => {
+  const offer = {
+    TransactionType: 'OfferCreate',
+    Account: 'rSender',
+    Flags: OFFER_FLAGS.immediateOrCancel,
+    LastLedgerSequence: 99,
+    TakerPays: '1000000',
+    TakerGets: { currency: 'USD', issuer: 'rIssuer', value: '1' },
+  };
+  const fee = {
+    TransactionType: 'Payment',
+    Account: 'rSender',
+    Destination: 'rFee',
+    Amount: '200000',
+    LastLedgerSequence: 99,
+  };
+  const batch = buildBatch('rSender', 'xrpl', [offer, fee]);
+  assert.equal(batch.TransactionType, 'Batch');
+  assert.equal(batch.Flags, BATCH_ALL_OR_NOTHING);
+  assert.equal(batch.NetworkID, undefined);
+  const raw = batch.RawTransactions as Array<{ RawTransaction: Record<string, unknown> }>;
+  assert.equal(raw.length, 2);
+  assert.equal(raw[0]!.RawTransaction.Flags, OFFER_FLAGS.immediateOrCancel | INNER_BATCH_TXN);
+  assert.equal(raw[0]!.RawTransaction.Fee, '0');
+  assert.equal(raw[0]!.RawTransaction.SigningPubKey, '');
+  assert.equal(raw[0]!.RawTransaction.LastLedgerSequence, undefined);
+  assert.equal(raw[1]!.RawTransaction.TransactionType, 'Payment');
+  assert.equal(raw[1]!.RawTransaction.Fee, '0');
+  assert.equal(raw[1]!.RawTransaction.Amount, '200000');
+});

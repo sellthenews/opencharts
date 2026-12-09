@@ -29,6 +29,7 @@ import {
 } from './tx';
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
+import { batchSupported, buildBatch } from './xapp';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, calcSwapFees } from '../config/fees';
 import { xahauTokenInfo } from './xahau-pairs';
@@ -899,7 +900,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     try {
       const led = await ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' });
       const idx = Number(led.ledger_index ?? led.ledger?.ledger_index);
-      const tx = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
+      let tx = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
+      let feeLeft = pending.fee;
+      if (pending.orderType === 'market' && pending.fee && batchSupported(walletSession().kind, ledger)) {
+        const feeTx = buildFeePayment(ledger, String(tx.Account), FEE_WALLET_ADDRESS, pending.fee);
+        tx = Number.isFinite(idx) ? withLastLedger(buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]), idx) : buildBatch(String(tx.Account), ledger, [pending.tx, feeTx]);
+        feeLeft = null;
+      }
       signNote = escapeHtml(walletSession().kind === 'xaman' ? t('dex.openXaman') : 'Approve the offer in your wallet');
       render();
       const res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', (url) => {
@@ -913,15 +920,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       const engine = res.engineResult ?? (await confirmedResult(res.txid));
       let note = `${escapeHtml(engine ?? 'submitted')} ${txLink(res.txid)}`;
-      if (shouldChargeFee(pending.orderType, engine, pending.fee) && pending.fee) {
+      if (shouldChargeFee(pending.orderType, engine, feeLeft) && feeLeft) {
         signNote = `${note}<br>Approve the Swapwick fee in your wallet`;
         render();
-        const feeTx = buildFeePayment(ledger, tx.Account as string, FEE_WALLET_ADDRESS, pending.fee);
+        const feeTx = buildFeePayment(ledger, tx.Account as string, FEE_WALLET_ADDRESS, feeLeft);
         const feeReady = Number.isFinite(idx) ? withLastLedger(feeTx, idx) : feeTx;
-        const feeRes = await signWithWallet(ledger, feeReady, `Swapwick fee: ${pending.fee.amount} ${pending.fee.currency}`);
+        const feeRes = await signWithWallet(ledger, feeReady, `Swapwick fee: ${feeLeft.amount} ${feeLeft.currency}`);
         note += feeRes.signed && feeRes.txid
-          ? `<br>Swapwick fee ${escapeHtml(pending.fee.note)} ${txLink(feeRes.txid)}`
+          ? `<br>Swapwick fee ${escapeHtml(feeLeft.note)} ${txLink(feeRes.txid)}`
           : '<br>Offer filled. The Swapwick fee was not signed.';
+      } else if (pending.fee && feeLeft == null && engine === 'tesSUCCESS') {
+        note += '<br>Swapwick fee is in this transaction.';
       } else if (pending.orderType === 'market' && pending.fee && engine && engine !== 'tesSUCCESS') {
         note += '<br>No fill, so no Swapwick fee.';
       }

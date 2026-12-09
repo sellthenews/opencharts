@@ -12,6 +12,7 @@
 
 import { getStocksProxyUrl } from '../config';
 import type { LedgerId, TxJson } from './tx';
+import { xappActive } from './xapp';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SDK_URL = `${import.meta.env?.BASE_URL ?? '/'}vendor/xumm-1.8.1.min.js`;
@@ -30,14 +31,21 @@ export interface SignResult {
 
 interface XummLike {
   on(event: string, fn: (...args: unknown[]) => void): void;
+  off?(event: string, fn: (...args: unknown[]) => void): void;
   authorize(): Promise<unknown>;
   logout(): Promise<void>;
   user: { account: Promise<string | undefined> };
   payload?: {
+    create(body: unknown): Promise<{ uuid?: string } | null>;
+    get(uuid: string): Promise<{ response?: { txid?: string | null } } | null>;
     createAndSubscribe(
       body: unknown,
       cb: (ev: { data: Record<string, unknown> }) => unknown,
     ): Promise<{ created: { next: { always: string }; refs: { qr_png: string } }; resolved: Promise<unknown> }>;
+  };
+  xapp?: {
+    openSignRequest(opts: { uuid: string }): Promise<unknown>;
+    openBrowser(opts: { url: string }): Promise<unknown>;
   };
 }
 
@@ -113,17 +121,33 @@ async function ensureSdk(): Promise<XummLike | null> {
 }
 
 /** Check the key once at start; pick up a session kept from an earlier visit. */
+export function inXapp(): boolean {
+  return xappActive();
+}
+
 export async function initXaman(): Promise<void> {
   const key = await getXamanApiKey();
   state.configured = Boolean(key);
   emit();
-  if (key && localStorage.getItem('opencharts:xaman-used') === '1') {
+  if (key && (inXapp() || localStorage.getItem('opencharts:xaman-used') === '1')) {
     try {
-      await ensureSdk();
+      const ready = await ensureSdk();
+      if (inXapp() && ready) state.account = (await ready.user.account) ?? null;
     } catch {
       /* stays signed out */
     }
+    emit();
   }
+}
+
+/** XRPScan and other external links. Inside an xApp this opens Xaman's browser. */
+export async function openXappBrowser(url: string): Promise<void> {
+  const ready = sdk ?? (await ensureSdk());
+  if (inXapp() && ready?.xapp) {
+    await ready.xapp.openBrowser({ url });
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 export async function connectXaman(): Promise<void> {
@@ -149,9 +173,39 @@ export async function disconnectXaman(): Promise<void> {
 }
 
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
+async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string): Promise<SignResult> {
+  if (!s.payload?.create || !s.xapp) throw new Error('Xaman xApp signing is not available');
+  const created = await s.payload.create({
+    txjson: tx,
+    options: { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' },
+    custom_meta: { instruction: instruction.slice(0, 280) },
+  });
+  const uuid = created?.uuid;
+  if (!uuid) throw new Error('Xaman did not create a sign request');
+  const outcome = new Promise<'SIGNED' | 'DECLINED'>((resolve) => {
+    const onPayload = (...args: unknown[]) => {
+      const data = (args[0] ?? {}) as { reason?: string; uuid?: string };
+      if (data.uuid && data.uuid !== uuid) return;
+      if (data.reason === 'SIGNED' || data.reason === 'DECLINED') {
+        s.off?.('payload', onPayload);
+        resolve(data.reason);
+      }
+    };
+    s.on('payload', onPayload);
+  });
+  await s.xapp.openSignRequest({ uuid });
+  const reason = await outcome;
+  if (reason !== 'SIGNED') return { signed: false };
+  const fetched = await s.payload.get?.(uuid);
+  const txid = fetched?.response?.txid ?? undefined;
+  return { signed: true, txid: txid || undefined };
+}
+
+/** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
 export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
   const s = await ensureSdk();
   if (!s?.payload) throw new Error('Xaman is not connected');
+  if (inXapp()) return signViaXapp(s, ledger, tx, instruction);
   const sub = await s.payload.createAndSubscribe(
     {
       txjson: tx,
