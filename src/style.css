@@ -7154,6 +7154,19 @@ textarea,
   font: inherit;
 }
 
+.wallet-progress {
+  height: 4px;
+  margin: 8px 10px 0;
+  background: var(--border);
+}
+
+#wallet-pnl-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+}
+
 .wallet-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -535,13 +535,14 @@
         <section id="wallet-pnl" class="wallet-pnl is-collapsed" aria-label="Portfolio and on-chain PnL">
           <button type="button" id="wallet-pnl-toggle" aria-expanded="false" aria-controls="wallet-pnl-body">Portfolio &amp; On-Chain PnL</button>
           <div id="wallet-pnl-body" hidden>
+            <div class="wallet-progress" aria-hidden="true"><span id="wallet-pnl-bar"></span></div>
             <div id="wallet-kpis" class="wallet-kpis"></div>
             <div class="wallet-moves">
-              <div><h3>Best moves</h3><ol id="wallet-best"></ol></div>
-              <div><h3>Worst moves</h3><ol id="wallet-worst"></ol></div>
+              <div><h3>Best</h3><ol id="wallet-best"></ol></div>
+              <div><h3>Worst</h3><ol id="wallet-worst"></ol></div>
             </div>
             <table class="wallet-table">
-              <thead><tr><th>Asset</th><th>Qty</th><th>Avg entry</th><th>Price</th><th>PnL</th></tr></thead>
+              <thead><tr><th>Asset</th><th>Bought</th><th>Sold</th><th>Avg buy</th><th>Avg sell</th><th>Left</th><th>Realized</th><th>Unrealized</th><th>ROI</th></tr></thead>
               <tbody id="wallet-assets"></tbody>
             </table>
             <p id="wallet-pnl-note" class="wallet-note"></p>
