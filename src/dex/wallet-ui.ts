@@ -3,23 +3,20 @@
 
 import { LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
-import { fetchAccount } from './account';
-import { fetchOrderBook, spread } from './book';
 import { escapeHtml } from '../html';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import {
   DEMO_WHALE_WALLET,
-  assetKey,
-  computeWalletPnl,
   fillsFromTransactions,
   isClassicAddress,
   loadWalletTransactions,
   pairTrades,
+  subscribe,
   type AssetRef,
   type ChartMark,
-  type TokenPrice,
+  type PnlReport,
+  type PnlTokenRow,
   type TradeFill,
-  type WalletPnl,
 } from './wallet-pnl';
 
 const ADDR_KEY = 'opencharts:watch-wallet';
@@ -52,8 +49,8 @@ export function initWatchWallet(opts: {
 
   let showMarks = localStorage.getItem(MARKS_KEY) !== 'off';
   let fills: TradeFill[] = [];
-  let report: WalletPnl | null = null;
-  let prices: TokenPrice = { xrpPerToken: {}, rlusdPerXrp: 0 };
+  let engine: PnlReport | null = null;
+  let subscription: { unsubscribe(): void } | null = null;
   let markers: ISeriesMarkersPluginApi<Time> | null = null;
   let markerSeries: ISeriesApi<SeriesType> | null = null;
   let priceLine: IPriceLine | null = null;
@@ -141,40 +138,39 @@ export function initWatchWallet(opts: {
     const table = document.querySelector('#wallet-assets');
     const status = document.querySelector('#wallet-pnl-note');
     if (status) status.textContent = note;
-    if (!report || !kpis || !best || !worst || !table) {
+    if (!engine || !kpis || !best || !worst || !table) {
       if (kpis) kpis.innerHTML = '';
+      if (best) best.innerHTML = '';
+      if (worst) worst.innerHTML = '';
+      if (table) table.innerHTML = '';
       return;
     }
-    const kpi = (label: string, value: string, tone = '') =>
-      `<div class="wallet-kpi ${tone}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+    const report = engine;
+    const kpi = (label: string, value: string, toneName = '') =>
+      `<div class="wallet-kpi ${toneName}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+    const usd = report.totalPnlUsd == null ? '—' : `${signed(report.totalPnlUsd)} USD${report.usdEstimated ? ' est.' : ''}`;
     kpis.innerHTML = [
-      kpi('Total value', `${fmt(report.totalValueXrp)} XRP`),
-      kpi('Realized PnL', `${signed(report.realizedXrp)} XRP`, tone(report.realizedXrp)),
-      kpi('Unrealized PnL', `${signed(report.unrealizedXrp)} XRP`, tone(report.unrealizedXrp)),
+      kpi('Total PnL', `${signed(report.totalPnlXrp)} XRP`, tone(report.totalPnlXrp)),
+      kpi('Total PnL USD', usd, tone(report.totalPnlUsd ?? 0)),
+      kpi('Realized', `${signed(report.realizedXrp)} XRP`, tone(report.realizedXrp)),
+      kpi('Unrealized', `${signed(report.unrealizedXrp)} XRP`, tone(report.unrealizedXrp)),
+      kpi('Losses', `${fmt(report.totalLossesXrp)} XRP`, report.totalLossesXrp > 0 ? 'is-down' : ''),
       kpi('Win rate', report.winRate == null ? '—' : `${(report.winRate * 100).toFixed(0)}%`),
     ].join('');
-    best.innerHTML = listMoves(report.best);
-    worst.innerHTML = listMoves(report.worst);
-    table.innerHTML = report.assets.length
-      ? report.assets
-          .map(
-            (row) => `<tr>
-              <td data-label="Asset">${escapeHtml(row.currency)}<br><span class="wallet-muted">${escapeHtml(row.issuer ? short(row.issuer) : 'XRP')}</span></td>
-              <td data-label="Qty">${fmt(row.qty)}</td>
-              <td data-label="Avg entry">${fmt(row.avgEntryXrp)} XRP<br><span class="wallet-muted">${fmt(row.avgEntryRlusd)} RLUSD</span></td>
-              <td data-label="Price">${row.priceXrp > 0 ? `${fmt(row.priceXrp)} XRP` : '—'}</td>
-              <td data-label="PnL" class="${tone(row.pnlXrp)}">${signed(row.pnlXrp)} XRP${row.pnlPct == null ? '' : `<br><span class="wallet-muted">${signed(row.pnlPct)}%</span>`}</td>
-            </tr>`,
-          )
-          .join('')
-      : '<tr><td class="wallet-muted">No priced fills in the loaded history.</td></tr>';
+    best.innerHTML = rankLines(report.bestToken, report.bestTrade);
+    worst.innerHTML = rankLines(report.worstToken, report.worstTrade);
+    table.innerHTML = report.tokens.length
+      ? report.tokens.map((row) => tokenRow(row)).join('')
+      : '<tr><td class="wallet-muted">No tokens in the loaded history yet.</td></tr>';
   }
 
   async function load(address: string): Promise<void> {
     const addr = address.trim();
     walletPanel.hidden = false;
     if (!(await isClassicAddress(addr))) {
-      report = null;
+      subscription?.unsubscribe();
+      subscription = null;
+      engine = null;
       fills = [];
       render('Enter a classic r-address with a valid checksum.');
       syncChart();
@@ -187,44 +183,47 @@ export function initWatchWallet(opts: {
       /* ignore */
     }
     const ticket = ++seq;
-    render('Loading account history…');
+    subscription?.unsubscribe();
+    engine = null;
+    const bar = document.querySelector<HTMLElement>('#wallet-pnl-bar');
+    if (bar) bar.style.width = '8%';
+    render('Loading the first page of history…');
+    subscription = subscribe(
+      addr,
+      (progress) => {
+        if (ticket !== seq) return;
+        const width = progress.historyComplete ? '100%' : `${Math.min(92, 12 + progress.pages * 10)}%`;
+        if (bar) bar.style.width = width;
+        if (!engine) render(`Reading ${progress.phase}… ${progress.transactions} transactions`);
+      },
+      (next) => {
+        if (ticket !== seq) return;
+        engine = next;
+        const tail = next.partial ? ' Older history is still loading.' : '';
+        const est = next.usdEstimated ? ' Some USD figures are estimated from the on-ledger XRP/RLUSD rate.' : '';
+        render(`${next.transactions} transactions.${tail}${est} Read-only.`);
+        opts.onLayout?.();
+      },
+      {
+        onError(err) {
+          if (ticket !== seq) return;
+          engine = null;
+          render(err.message);
+        },
+      },
+    );
+    void loadMarks(addr, ticket);
+  }
+
+  async function loadMarks(addr: string, ticket: number): Promise<void> {
     try {
-      const [history, account] = await Promise.all([loadWalletTransactions(addr), fetchAccount('xrpl', addr)]);
+      const history = await loadWalletTransactions(addr);
       if (ticket !== seq) return;
       fills = fillsFromTransactions(history.txs, addr);
-      const keys = new Map<string, AssetRef>();
-      for (const fill of fills) keys.set(assetKey(fill.asset), fill.asset);
-      const next: TokenPrice = { xrpPerToken: {}, rlusdPerXrp: 0 };
-      const rlusd = await xrpPer('RLUSD', 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
-      if (rlusd && rlusd > 0) {
-        next.xrpPerToken['RLUSD.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De'] = rlusd;
-        next.rlusdPerXrp = 1 / rlusd;
-      }
-      let priced = 0;
-      for (const asset of keys.values()) {
-        if (priced >= 8) break;
-        if (asset.currency === 'RLUSD' && asset.issuer === 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De') continue;
-        const px = await xrpPer(asset.currency, asset.issuer);
-        if (px && px > 0) next.xrpPerToken[assetKey(asset)] = px;
-        priced += 1;
-      }
-      if (ticket !== seq) return;
-      prices = next;
-      const holdings = account.lines.map((line) => ({
-        currency: decodeXrplCurrency(line.currency),
-        issuer: line.issuer ?? '',
-        qty: line.value,
-      }));
-      report = computeWalletPnl(fills, prices, { xrpBalance: account.native, holdings });
-      const cap = history.capped ? ` Oldest fills are outside the ${2000}-transaction cap.` : '';
-      render(`${fills.length} fills from ${history.txs.length} transactions${history.cached ? ' (cached)' : ''}.${cap} Read-only.`);
       syncChart();
-      opts.onLayout?.();
-    } catch (err) {
+    } catch {
       if (ticket !== seq) return;
-      report = null;
       fills = [];
-      render(err instanceof Error ? err.message : String(err));
       syncChart();
     }
   }
@@ -286,17 +285,6 @@ function markerOf(mark: ChartMark, time: number): SeriesMarker<Time> {
   };
 }
 
-async function xrpPer(currency: string, issuer: string): Promise<number | null> {
-  try {
-    const book = await fetchOrderBook('xrpl', { currency, issuer }, { currency: 'XRP' }, 20);
-    const mid = spread(book);
-    const price = mid.bid != null && mid.ask != null ? (mid.bid + mid.ask) / 2 : mid.bid ?? mid.ask;
-    return price != null && price > 0 ? price : null;
-  } catch {
-    return null;
-  }
-}
-
 function fmt(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const abs = Math.abs(n);
@@ -319,9 +307,31 @@ function short(addr: string): string {
   return addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;
 }
 
-function listMoves(moves: WalletPnl['best']): string {
-  if (!moves.length) return '<li class="wallet-muted">None</li>';
-  return moves
-    .map((move) => `<li class="${tone(move.pnlXrp)}">${escapeHtml(move.label)} <strong>${escapeHtml(signed(move.pnlXrp))} XRP</strong></li>`)
-    .join('');
+function tokenName(row: PnlTokenRow): string {
+  const code = /^[0-9A-Fa-f]{40}$/.test(row.currency) ? decodeXrplCurrency(row.currency) : row.currency;
+  const flag = row.flags.includes('airdrop/transfer') ? ' · airdrop/transfer' : '';
+  return `${code}${flag}`;
+}
+
+function tokenRow(row: PnlTokenRow): string {
+  const pnl = row.realizedXrp + row.unrealizedXrp;
+  const roi = row.roiPct == null ? '—' : `${signed(row.roiPct)}%`;
+  return `<tr>
+    <td>${escapeHtml(tokenName(row))}<br><span class="wallet-muted">${escapeHtml(short(row.issuer))}</span></td>
+    <td>${fmt(row.bought)}</td>
+    <td>${fmt(row.sold)}</td>
+    <td>${row.avgBuy == null ? '—' : `${fmt(row.avgBuy)} XRP`}</td>
+    <td>${row.avgSell == null ? '—' : `${fmt(row.avgSell)} XRP`}</td>
+    <td>${fmt(row.remaining)}</td>
+    <td class="${tone(row.realizedXrp)}">${signed(row.realizedXrp)}</td>
+    <td class="${tone(row.unrealizedXrp)}">${signed(row.unrealizedXrp)}</td>
+    <td class="${tone(pnl)}">${escapeHtml(roi)}</td>
+  </tr>`;
+}
+
+function rankLines(token: PnlReport['bestToken'], trade: PnlReport['bestTrade']): string {
+  const bits: string[] = [];
+  if (token) bits.push(`<li class="${tone(token.pnlXrp)}">${escapeHtml(token.currency)} <strong>${escapeHtml(signed(token.pnlXrp))} XRP</strong></li>`);
+  if (trade) bits.push(`<li class="${tone(trade.pnlXrp)}">Trade ${escapeHtml(signed(trade.pnlXrp))} XRP</li>`);
+  return bits.length ? bits.join('') : '<li class="wallet-muted">None yet</li>';
 }
