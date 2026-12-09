@@ -15,6 +15,9 @@ export const WHALE_DISCOUNT = [
 
 export const LIMIT_ORDER_FEE_BPS = 0;
 
+/** Flat Swapwick fee on an AMM deposit. Not part of the whale schedule. */
+export const AMM_DEPOSIT_FEE_BPS = 10;
+
 /** Share of a collected Swapwick fee paid to the referrer. The rest stays with the fee wallet. */
 export const REFERRAL_SHARE = 0.25;
 
@@ -38,6 +41,15 @@ export interface SwapFeeQuote {
   /** What would be charged now. Zero while PROMO_FREE_MODE is on. */
   chargedXrp: number;
   promo: boolean;
+}
+
+/** 10 bps of the XRP notional. Zero when the notional is not a positive number, or while promo mode is on. */
+export function calcAmmDepositFee(notionalXrp: number): { bps: number; chargedXrp: number } {
+  const notional = Number.isFinite(notionalXrp) && notionalXrp > 0 ? notionalXrp : 0;
+  return {
+    bps: AMM_DEPOSIT_FEE_BPS,
+    chargedXrp: PROMO_FREE_MODE ? 0 : (notional * AMM_DEPOSIT_FEE_BPS) / 10_000,
+  };
 }
 
 export function calcSwapFees(amount: number, price: number, orderType: FeeOrderType): SwapFeeQuote {

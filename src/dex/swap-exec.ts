@@ -43,7 +43,7 @@ function isNative(asset: FeeAsset): boolean {
  * Amounts below one drop are not charged.
  */
 export function feeInstruction(input: {
-  orderType: SwapOrderType;
+  orderType: SwapOrderType | 'amm';
   chargedXrp: number;
   pay: FeeAsset;
   receive: FeeAsset;
@@ -51,7 +51,7 @@ export function feeInstruction(input: {
   /** XRP value of 1 unit of the asset the user pays. Ignored when a leg is XRP. */
   xrpPerPay: number | null;
 }): FeeInstruction | null {
-  if (input.orderType !== 'market') return null;
+  if (input.orderType === 'limit') return null;
   if (!(input.chargedXrp >= 0.000001)) return null;
   if (isNative(input.pay) || isNative(input.receive)) {
     return { kind: 'xrp', amount: input.chargedXrp, currency: 'XRP', note: 'XRP, because this swap uses XRP' };
@@ -112,8 +112,8 @@ export function buildFeePayment(ledger: LedgerId, account: string, destination: 
 }
 
 /** A market fee is collected only after the offer validates as tesSUCCESS. */
-export function shouldChargeFee(orderType: SwapOrderType | 'other', engineResult: string | null, fee: FeeInstruction | null): boolean {
-  return orderType === 'market' && engineResult === 'tesSUCCESS' && fee != null && fee.amount > 0;
+export function shouldChargeFee(orderType: SwapOrderType | 'amm' | 'other', engineResult: string | null, fee: FeeInstruction | null): boolean {
+  return (orderType === 'market' || orderType === 'amm') && engineResult === 'tesSUCCESS' && fee != null && fee.amount > 0;
 }
 
 export function swapOffer(input: OrderInput): TxJson {

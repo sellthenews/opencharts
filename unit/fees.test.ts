@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FEE_WALLET_ADDRESS, LIMIT_ORDER_FEE_BPS, MARKET_SWAP_FEE_BPS, PROMO_FREE_MODE, REFERRAL_SHARE, calcSwapFees } from '../src/config/fees.ts';
+import { AMM_DEPOSIT_FEE_BPS, FEE_WALLET_ADDRESS, LIMIT_ORDER_FEE_BPS, MARKET_SWAP_FEE_BPS, PROMO_FREE_MODE, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../src/config/fees.ts';
 
 test('the fee wallet is the configured classic address', () => {
   assert.equal(FEE_WALLET_ADDRESS, 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ');
@@ -29,6 +29,14 @@ test('market swaps charge 20 bps, and whales step down to 15 and 10', () => {
   assert.equal(whale.bps, 10);
   assert.equal(whale.swapwickXrp, 100);
   assert.equal(whale.chargedXrp, 100);
+});
+
+test('an AMM deposit is a flat 10 bps and ignores whale tiers', () => {
+  assert.equal(AMM_DEPOSIT_FEE_BPS, 10);
+  assert.equal(calcAmmDepositFee(1000).chargedXrp, 1);
+  assert.equal(calcAmmDepositFee(100_000).bps, 10);
+  assert.equal(calcAmmDepositFee(100_000).chargedXrp, 100);
+  assert.equal(calcAmmDepositFee(0).chargedXrp, 0);
 });
 
 test('limit orders are free on the schedule', () => {
