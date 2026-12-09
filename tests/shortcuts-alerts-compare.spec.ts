@@ -81,14 +81,14 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await page.locator('#ind-btn').click();
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
   const chart = await page.locator('#chart-wrap').boundingBox();
   expect(chart).toBeTruthy();
   await page.mouse.click(chart!.x + chart!.width * 0.55, chart!.y + chart!.height * 0.62);
   await page.keyboard.press('Control+z');
-  await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(0);
+  await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(1);
   await page.keyboard.press('Control+y');
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(2);
 });
 
 test('alerts: add, edit, delete, note, and screenshot', async ({ page }) => {

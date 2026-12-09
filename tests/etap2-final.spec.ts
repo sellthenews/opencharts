@@ -23,7 +23,7 @@ test('stage 2 screenshot: XRP/USD 1D Kraken, RSI, Fib, watchlist', async ({ page
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#app')).toHaveAttribute('data-rsi', 'on');
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
   await page.waitForTimeout(400);
 
   const box = await page.locator('#chart-wrap').boundingBox();

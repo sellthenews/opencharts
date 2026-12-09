@@ -188,11 +188,11 @@ function fromLegacy(raw: unknown): IndicatorInstance[] {
   add('ichimoku', s.ichimoku.on);
   add('adx', s.adx.on, { period: s.adx.period });
   add('macd', s.macd.on, { fast: s.macd.fast, slow: s.macd.slow, signal: s.macd.signal });
-  return items.length ? items : [createInstance('volume')];
+  return items.length ? items : defaultItems();
 }
 
 function defaultItems(): IndicatorInstance[] {
-  return [createInstance('volume')];
+  return [createInstance('volume'), createInstance('rsi'), createInstance('macd')];
 }
 
 export function loadIndicatorSettings(sourceId?: string, pairId?: string): StoredIndicators {
