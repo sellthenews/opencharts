@@ -23,6 +23,32 @@ test('xApp is transparent, hides Connect, and shows policies', async ({ page }) 
   expect(wide).toBeTruthy();
 });
 
+test('xAppToken alone is the xApp, with no other login and a close command', async ({ page }) => {
+  await page.addInitScript(() => {
+    const view = window as Window & { ReactNativeWebView?: { postMessage: (message: string) => void }; __xappMsgs?: string[] };
+    view.__xappMsgs = [];
+    view.ReactNativeWebView = {
+      postMessage(message: string) {
+        view.__xappMsgs?.push(message);
+      },
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/?xAppToken=00000000-1337-4000-9000-000000000000');
+  await expect(page.locator('html')).toHaveClass(/xapp/);
+  await expect(page.locator('#connect-wallet-btn')).toBeHidden();
+  await expect(page.locator('#header-account')).toBeHidden();
+  await expect(page.locator('#account-modal')).toBeHidden();
+  await expect(page.locator('#fav-bar')).toBeHidden();
+  await expect(page.locator('#settings-chart-look')).toHaveCount(0);
+  await page.locator('#xapp-close').click();
+  const messages = await page.evaluate(() => (window as Window & { __xappMsgs?: string[] }).__xappMsgs ?? []);
+  expect(messages.some((raw) => raw.includes('"command":"close"'))).toBeTruthy();
+  await page.locator('#settings-btn').click();
+  await expect(page.locator('#settings-menu')).toBeVisible();
+  await expect(page.locator('#settings-account')).toBeHidden();
+});
+
 test('xApp stays inside the screen at 360px', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const page = await ctx.newPage();

@@ -6,6 +6,7 @@ import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, Ser
 import { escapeHtml } from '../html';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import { drawFlexCard, flexCaption, xIntentUrl, type FlexCard } from './share-card';
+import { openXappBrowser } from './xaman';
 import {
   DEMO_WHALE_WALLET,
   fillsFromTransactions,
@@ -267,7 +268,7 @@ export function initWatchWallet(opts: {
     logo.onload = () => finishShare(canvas, card, logo);
     logo.onerror = () => finishShare(canvas, card, null);
     logo.src = './icons/logo-32.png';
-    window.open(xIntentUrl(caption), '_blank', 'noopener');
+    void openXappBrowser(xIntentUrl(caption));
   });
   toggle.addEventListener('click', () => {
     const open = body.hidden;

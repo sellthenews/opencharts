@@ -194,26 +194,24 @@ function sanitize(raw: unknown): ChartLookPatch {
   return patch;
 }
 
-export function loadChartLook(): ChartLookPatch {
-  const store = bucket();
-  if (!store) return {};
+/** Colors always follow the active theme. A saved look is deleted, not applied. */
+function loadChartLook(): ChartLookPatch {
   try {
-    const raw = store.getItem(CHART_LOOK_KEY);
-    if (!raw) return {};
-    return sanitize(JSON.parse(raw) as unknown);
+    bucket()?.removeItem(CHART_LOOK_KEY);
   } catch {
-    return {};
+    /* ignore */
   }
+  return {};
 }
 
 export function saveChartLook(patch: ChartLookPatch): ChartLookPatch {
-  const next = { ...loadChartLook(), ...sanitize(patch) };
+  sanitize(patch);
   try {
-    bucket()?.setItem(CHART_LOOK_KEY, JSON.stringify(next));
+    bucket()?.removeItem(CHART_LOOK_KEY);
   } catch {
-    /* ignore quota */
+    /* ignore */
   }
-  return next;
+  return {};
 }
 
 export function resetChartLook(): void {

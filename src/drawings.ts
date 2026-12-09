@@ -4,6 +4,7 @@
 import { t } from './i18n';
 
 import './storage';
+import { scopedStorageKey } from './dex/account-scope';
 import { PriceScaleMode } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, Logical, SeriesType, Time } from 'lightweight-charts';
 import {
@@ -130,7 +131,7 @@ function visibleFibLevels(opts: FibOptions): FibOptions['levels'] {
 }
 
 function storageKey(sourceId: string, pairId: string): string {
-  return `opencharts:drawings:${sourceId}:${pairId}`;
+  return scopedStorageKey(`opencharts:drawings:${sourceId}:${pairId}`);
 }
 
 function newId(): string {

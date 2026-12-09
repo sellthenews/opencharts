@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Swapwick contributors
 
 import '../storage';
+import { scopedStorageKey } from '../dex/account-scope';
 import {
   CATALOG_BY_KIND,
   DEFAULT_INDICATORS,
@@ -10,7 +11,7 @@ import {
 import type { IndicatorInstance, IndicatorKind, IndicatorParams, IndicatorSettings, IndicatorStyle } from './types';
 
 export function indicatorStorageKey(sourceId: string, pairId: string): string {
-  return `${INDICATOR_STORAGE_KEY}:${sourceId}:${pairId}`;
+  return scopedStorageKey(`${INDICATOR_STORAGE_KEY}:${sourceId}:${pairId}`);
 }
 
 const FAVORITES_KEY = 'opencharts:indicator-favorites';
@@ -117,7 +118,7 @@ function parseStored(raw: string): StoredIndicators | null {
 
 export function loadIndicatorFavorites(): IndicatorKind[] {
   try {
-    const raw = localStorage.getItem(FAVORITES_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(FAVORITES_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -128,7 +129,7 @@ export function loadIndicatorFavorites(): IndicatorKind[] {
 }
 
 export function saveIndicatorFavorites(kinds: IndicatorKind[]): void {
-  localStorage.setItem(FAVORITES_KEY, JSON.stringify(kinds));
+  localStorage.setItem(scopedStorageKey(FAVORITES_KEY), JSON.stringify(kinds));
 }
 
 export function toggleIndicatorFavorite(kind: IndicatorKind): IndicatorKind[] {
@@ -204,7 +205,7 @@ export function loadIndicatorSettings(sourceId?: string, pairId?: string): Store
         if (parsed) return parsed;
       }
     }
-    const raw = localStorage.getItem(INDICATOR_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(INDICATOR_STORAGE_KEY));
     if (!raw) return { items: defaultItems() };
     return parseStored(raw) ?? { items: defaultItems() };
   } catch {
@@ -220,5 +221,5 @@ export function saveIndicatorSettings(
 ): void {
   const payload = JSON.stringify({ v: 2, items, panes });
   if (sourceId && pairId) localStorage.setItem(indicatorStorageKey(sourceId, pairId), payload);
-  else localStorage.setItem(INDICATOR_STORAGE_KEY, payload);
+  else localStorage.setItem(scopedStorageKey(INDICATOR_STORAGE_KEY), payload);
 }

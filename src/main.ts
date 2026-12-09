@@ -84,6 +84,8 @@ import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
 import { initXappChrome, xappActive, xappTheme } from './dex/xapp';
+import { accountScope, scopedStorageKey, setAccountScope } from './dex/account-scope';
+import { onXamanChange } from './dex/xaman';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -640,7 +642,7 @@ initLandingAsk();
 
 /** Newer data arrived from the account (another device). */
 function applyRemoteChange(keys: string[], first: boolean): void {
-  const hot = (k: string): boolean => k === 'opencharts:watchlists' || k.startsWith('opencharts:drawings:');
+  const hot = (k: string): boolean => k === 'opencharts:watchlists' || k.startsWith('opencharts:drawings:') || k.includes(':drawings:');
   if (first && keys.some((k) => !hot(k))) {
     let last = 0;
     try {
@@ -655,7 +657,7 @@ function applyRemoteChange(keys: string[], first: boolean): void {
     }
   }
   if (keys.includes('opencharts:watchlists')) watchlist?.reloadFromStorage();
-  if (keys.includes(`opencharts:drawings:${sourceId}:${pairId}`)) {
+  if (keys.includes(scopedStorageKey(`opencharts:drawings:${sourceId}:${pairId}`))) {
     drawings.setContext(sourceId, pairId);
     resetHistory();
   }
@@ -2795,6 +2797,13 @@ function initChartChrome(): void {
 
 initChartChrome();
 initXappChrome();
+onXamanChange((next) => {
+  if (!xappActive() || !next.account || accountScope() === next.account) return;
+  setAccountScope(next.account);
+  drawings.setContext(sourceId, pairId);
+  indicatorScope = '';
+  syncIndicatorContext();
+});
 initWalletMenu();
 initWatchWallet({
   getSeries: () => series,

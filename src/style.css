@@ -6743,6 +6743,14 @@ html[dir="rtl"] #intro-lang-menu {
   }
 }
 
+/* Phones, the installed app, and the xApp: no floating favorites bar. Desktop keeps it. */
+@media (max-width: 900px) {
+  #fav-bar,
+  #phone-favs {
+    display: none !important;
+  }
+}
+
 /* Narrow phones only. Desktop keeps the floating favorites bar and the side tool rail. */
 .phone-dock {
   display: none;
@@ -7512,6 +7520,12 @@ html.xapp #sign-gate,
 html.xapp #phone-dock,
 html.xapp .site-foot,
 html.xapp .connect-wallet,
+html.xapp #connect-wallet-btn,
+html.xapp #connect-wallet-out,
+html.xapp #header-account,
+html.xapp #account-modal,
+html.xapp #settings-account,
+html.xapp .account-oauth,
 html.xapp #xaman-btn,
 html.xapp #tool-rail,
 html.xapp #tools-toggle {
@@ -7541,11 +7555,18 @@ html.xapp #xapp-legal p {
   flex: 1 1 12rem;
 }
 
-html.xapp #xapp-legal a {
+html.xapp #xapp-legal a,
+html.xapp #xapp-close {
   min-height: 40px;
   display: inline-flex;
   align-items: center;
   color: var(--accent);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  padding: 0 4px;
+  cursor: pointer;
 }
 
 html.xapp #workspace {

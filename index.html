@@ -403,7 +403,6 @@
                 </button>
               </div>
             </div>
-            <button type="button" role="menuitem" id="settings-chart-look" data-i18n="chart.lookTitle">Chart appearance</button>
             <label class="field field-tz settings-row" id="tz-field">
               <span data-i18n="toolbar.timezone">Time zone</span>
               <select id="tz-select" aria-label="Time zone" data-i18n-aria="toolbar.timezone">
@@ -719,7 +718,6 @@
     <input type="file" id="import-file" accept="application/json,.json" hidden />
     <div id="chart-menu" hidden role="menu" aria-label="Chart menu" data-i18n-aria="menu.chartMenu">
       <button type="button" role="menuitem" data-chart-menu="reset" data-i18n="menu.reset">Reset chart</button>
-      <button type="button" role="menuitem" data-chart-menu="chart-look" data-i18n="chart.lookTitle">Chart appearance</button>
       <button type="button" role="menuitem" data-chart-menu="copy-price" data-i18n="menu.copyPrice">Copy price</button>
       <button type="button" role="menuitem" data-chart-menu="add-alert" data-i18n="menu.addAlert">Add alert</button>
       <button type="button" role="menuitem" data-chart-menu="watchlist" data-i18n="menu.addWatchGeneric">Add symbol to watchlist</button>
@@ -793,133 +791,6 @@
           <span class="fib-foot-spacer"></span>
           <button type="button" id="fib-cancel" data-i18n="fib.cancel">Cancel</button>
           <button type="button" id="fib-ok" data-i18n="fib.ok">OK</button>
-        </div>
-      </div>
-    </div>
-    <div id="chart-look" hidden>
-      <div class="fib-modal-backdrop" data-chart-look-dismiss></div>
-      <div class="fib-modal-box chart-look-box" role="dialog" aria-modal="true" aria-labelledby="chart-look-title" tabindex="-1">
-        <div class="ind-modal-head">
-          <h2 id="chart-look-title" data-i18n="chart.lookTitle">Chart appearance</h2>
-          <button type="button" id="chart-look-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
-        </div>
-        <div class="chart-look-body">
-          <section class="look-section">
-            <h3 data-i18n="chart.background">Background</h3>
-            <label class="look-row">
-              <span data-i18n="chart.style">Style</span>
-              <select id="look-bg-mode">
-                <option value="solid" data-i18n="chart.bgSolid">Solid</option>
-                <option value="gradient" data-i18n="chart.bgGradient">Gradient</option>
-              </select>
-            </label>
-            <label class="look-row" data-for-bg="solid">
-              <span data-i18n="chart.color">Color</span>
-              <input type="color" id="look-bg" value="#0e1116" />
-            </label>
-            <label class="look-row" data-for-bg="gradient" hidden>
-              <span data-i18n="chart.bgTop">Top</span>
-              <input type="color" id="look-bg-top" value="#0e1116" />
-            </label>
-            <label class="look-row" data-for-bg="gradient" hidden>
-              <span data-i18n="chart.bgBottom">Bottom</span>
-              <input type="color" id="look-bg-bottom" value="#0e1116" />
-            </label>
-          </section>
-          <section class="look-section">
-            <h3 data-i18n="chart.grid">Grid lines</h3>
-            <div class="look-line">
-              <label class="look-check"><input type="checkbox" id="look-vert-on" checked /> <span data-i18n="chart.vertLines">Vertical</span></label>
-              <input type="color" id="look-vert-color" value="#2a2e39" aria-label="Vertical" data-i18n-aria="chart.vertLines" />
-              <select id="look-vert-style" aria-label="Vertical" data-i18n-aria="chart.vertLines">
-                <option value="0" data-i18n="draw.solid">Solid</option>
-                <option value="1" data-i18n="draw.dotted">Dotted</option>
-                <option value="2" data-i18n="draw.dashed">Dashed</option>
-              </select>
-              <label class="look-opacity"><span data-i18n="chart.opacity">Opacity</span><input type="range" id="look-vert-opacity" min="0" max="100" value="4" /><span data-opacity-for="look-vert-opacity">4%</span></label>
-            </div>
-            <div class="look-line">
-              <label class="look-check"><input type="checkbox" id="look-horz-on" checked /> <span data-i18n="chart.horzLines">Horizontal</span></label>
-              <input type="color" id="look-horz-color" value="#2a2e39" aria-label="Horizontal" data-i18n-aria="chart.horzLines" />
-              <select id="look-horz-style" aria-label="Horizontal" data-i18n-aria="chart.horzLines">
-                <option value="0" data-i18n="draw.solid">Solid</option>
-                <option value="1" data-i18n="draw.dotted">Dotted</option>
-                <option value="2" data-i18n="draw.dashed">Dashed</option>
-              </select>
-              <label class="look-opacity"><span data-i18n="chart.opacity">Opacity</span><input type="range" id="look-horz-opacity" min="0" max="100" value="4" /><span data-opacity-for="look-horz-opacity">4%</span></label>
-            </div>
-          </section>
-          <section class="look-section">
-            <h3 data-i18n="chart.crosshair">Crosshair</h3>
-            <div class="look-line">
-              <input type="color" id="look-cross-color" value="#d1d4dc" aria-label="Crosshair" data-i18n-aria="chart.crosshair" />
-              <select id="look-cross-style" aria-label="Crosshair" data-i18n-aria="chart.crosshair">
-                <option value="0" data-i18n="draw.solid">Solid</option>
-                <option value="1" data-i18n="draw.dotted">Dotted</option>
-                <option value="2" data-i18n="draw.dashed" selected>Dashed</option>
-              </select>
-              <label class="look-opacity"><span data-i18n="chart.width">Width</span>
-                <select id="look-cross-width" aria-label="Width" data-i18n-aria="chart.width">
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                </select>
-              </label>
-              <label class="look-opacity"><span data-i18n="chart.opacity">Opacity</span><input type="range" id="look-cross-opacity" min="0" max="100" value="35" /><span data-opacity-for="look-cross-opacity">35%</span></label>
-            </div>
-          </section>
-          <section class="look-section">
-            <h3 data-i18n="chart.scales">Scales</h3>
-            <label class="look-row">
-              <span data-i18n="chart.scaleText">Text</span>
-              <input type="color" id="look-scale-text" value="#b2b5be" />
-            </label>
-            <label class="look-row">
-              <input type="checkbox" id="look-scale-lines" />
-              <span data-i18n="chart.scaleLines">Lines</span>
-              <input type="color" id="look-scale-line" value="#2a2e39" />
-            </label>
-            <label class="look-row">
-              <span data-i18n="chart.paneLines">Pane lines</span>
-              <input type="color" id="look-pane-line" value="#2a2e39" />
-            </label>
-          </section>
-          <section class="look-section">
-            <h3 data-i18n="chart.candles">Candles</h3>
-            <label class="look-row">
-              <span data-i18n="chart.body">Body</span>
-              <span class="look-pair"><span data-i18n="chart.up">Up</span><input type="color" id="look-body-up" value="#26a69a" /></span>
-              <span class="look-pair"><span data-i18n="chart.down">Down</span><input type="color" id="look-body-down" value="#ef5350" /></span>
-            </label>
-            <label class="look-row">
-              <input type="checkbox" id="look-border-on" />
-              <span data-i18n="chart.borders">Borders</span>
-            </label>
-            <label class="look-row" data-when="borderOn" hidden>
-              <span data-i18n="chart.up">Up</span>
-              <input type="color" id="look-border-up" value="#26a69a" />
-              <span data-i18n="chart.down">Down</span>
-              <input type="color" id="look-border-down" value="#ef5350" />
-            </label>
-            <label class="look-row">
-              <input type="checkbox" id="look-wick-on" checked />
-              <span data-i18n="chart.wicks">Wicks</span>
-            </label>
-            <label class="look-row" data-when="wickOn">
-              <span data-i18n="chart.up">Up</span>
-              <input type="color" id="look-wick-up" value="#26a69a" />
-              <span data-i18n="chart.down">Down</span>
-              <input type="color" id="look-wick-down" value="#ef5350" />
-            </label>
-            <label class="look-row">
-              <span data-i18n="chart.priceLine">Price line</span>
-              <input type="color" id="look-price-line" value="#787b86" />
-            </label>
-          </section>
-        </div>
-        <div class="chart-look-foot">
-          <button type="button" id="chart-look-reset" data-i18n="chart.reset">Reset to theme</button>
         </div>
       </div>
     </div>
@@ -1000,6 +871,7 @@
       <a href="./privacy.html">Privacy</a>
       <a href="./terms.html">Terms</a>
       <a href="https://github.com/sellthenews/opencharts/issues">Support</a>
+      <button type="button" id="xapp-close">Close</button>
     </nav>
     <nav id="xapp-tabs" aria-label="Sections">
       <button type="button" data-xapp-tab="chart" aria-selected="true">Chart</button>

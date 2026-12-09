@@ -4,6 +4,7 @@
 import { fetchMemberCount, isSignedIn, onAuthChange, resolveAuthGate, signInWithPassword } from './accounts';
 import { applyIntro, enterChart, onIntroChange, setEnterGuard, showHome } from './intro';
 import { t } from './i18n';
+import { xappActive } from './dex/xapp';
 
 let accountsOn = false;
 
@@ -55,7 +56,7 @@ async function paintMembers(): Promise<void> {
 export function initChartGate(): void {
   setEnterGuard(() => {
     if (!locked()) return true;
-    if (location.hash !== '#app') history.pushState(null, '', urlForApp());
+    if (!xappActive() && location.hash !== '#app') history.pushState(null, '', urlForApp());
     applyIntro(false);
     document.querySelector<HTMLElement>('#sign-gate-back')?.focus();
     return false;

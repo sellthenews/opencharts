@@ -14,7 +14,7 @@ Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics
 | 1 | Cleanup leftovers (CEX, stocks, Yahoo, Gecko networks, dead sources, donation UI) | done | Donation UI removed. Fee wallet is only `FEE_WALLET_ADDRESS` in `src/config/fees.ts`. Node list is `src/config/ledger-nodes.ts`. Merged with this cleanup. |
 | 2 | QA (build, unit, e2e for touched features) | done | Build, unit tests, and the touched Playwright specs pass. `test.fixme`: three Fib settings-dialog specs and the 15-indicator patch timing spec. Fibonacci math was not changed. |
 | 3 | Xaman-only wallet | done | Connect opens Xaman. Crossmark, GemWallet, and WalletConnect are gone. Merged with this cleanup. |
-| 4 | Xaman xApp compliance | done | Merged in `#32`. Transparent first paint, `xAppStyle`, in-xApp Privacy / Terms / Support, Connect hidden. Checklist is in `docs/XAMAN_XAPP.md`. |
+| 4 | Xaman xApp compliance | done | `xAppToken` signs the account in, hides every other login, and Close sends the xApp close command. External links use `openBrowser`. Checklist is in `docs/XAMAN_XAPP.md`. Chart colors follow the theme. Phones do not show the favorites drawing bar. |
 | 5 | One-tap TrustSet | done | Merged in `#33`. Add token signs a TrustSet, then the swap preview continues. |
 | 6 | XRP reserve warning | done | The preview shows base reserve, owner reserve, and spendable XRP. Signing is blocked when spendable XRP is below the step. |
 | 7 | Swap result screen | done | After signing, the panel states the result in plain language, including `tecPATH_PARTIAL`, `tecUNFUNDED_OFFER`, `tecNO_LINE`, `tecINSUF_RESERVE`, and `tefPAST_SEQ`, plus an explorer link. |

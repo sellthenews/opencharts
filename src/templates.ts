@@ -4,6 +4,7 @@
 import { onLangChange, t } from './i18n';
 
 import './storage';
+import { scopedStorageKey } from './dex/account-scope';
 import type { DrawStyle } from './drawings-types';
 import type { FibOptions } from './fib-settings';
 import { builtInFibOptions, loadFibDefaults, loadFibExtDefaults, looksLikeFibExtLevelSet, sanitizeFibOptions, saveFibDefaults, saveFibExtDefaults } from './fib-settings';
@@ -42,7 +43,7 @@ export function sanitizeLineStyle(raw: unknown): DrawStyle {
 
 export function loadLineDefaults(): DrawStyle {
   try {
-    const raw = localStorage.getItem(LINE_DEFAULTS_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(LINE_DEFAULTS_KEY));
     if (!raw) return {};
     return sanitizeLineStyle(JSON.parse(raw));
   } catch {
@@ -51,7 +52,7 @@ export function loadLineDefaults(): DrawStyle {
 }
 
 export function saveLineDefaults(style: DrawStyle): void {
-  localStorage.setItem(LINE_DEFAULTS_KEY, JSON.stringify(sanitizeLineStyle(style)));
+  localStorage.setItem(scopedStorageKey(LINE_DEFAULTS_KEY), JSON.stringify(sanitizeLineStyle(style)));
 }
 
 function cloneIndicators(items: IndicatorInstance[]): IndicatorInstance[] {
@@ -90,7 +91,7 @@ function normalizeTemplate(raw: unknown): ChartTemplate | null {
 
 export function loadTemplates(): ChartTemplate[] {
   try {
-    const raw = localStorage.getItem(TEMPLATES_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(TEMPLATES_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as { v?: number; items?: unknown } | unknown;
     const list = Array.isArray(parsed)
@@ -105,7 +106,7 @@ export function loadTemplates(): ChartTemplate[] {
 }
 
 export function saveTemplates(items: ChartTemplate[]): void {
-  localStorage.setItem(TEMPLATES_KEY, JSON.stringify({ v: 1, items }));
+  localStorage.setItem(scopedStorageKey(TEMPLATES_KEY), JSON.stringify({ v: 1, items }));
 }
 
 export function snapshotTemplate(name: string, indicators: IndicatorInstance[], panes: number[] | undefined, line: DrawStyle): ChartTemplate {

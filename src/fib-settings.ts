@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 OpenCharts contributors
 
+import { scopedStorageKey } from './dex/account-scope';
+
 export const FIB_DEFAULTS_KEY = 'opencharts:fib-defaults';
 export const FIBEXT_DEFAULTS_KEY = 'opencharts:fibext-defaults';
 
@@ -299,7 +301,7 @@ export function sanitizeFibOptions(raw: unknown, fallback: FibOptions = builtInF
 
 export function loadFibDefaults(): FibOptions {
   try {
-    const raw = localStorage.getItem(FIB_DEFAULTS_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(FIB_DEFAULTS_KEY));
     if (!raw) return builtInFibOptions();
     const opts = sanitizeFibOptions(JSON.parse(raw), builtInFibOptions());
     if (looksLikeFibExtLevelSet(opts)) {
@@ -321,7 +323,7 @@ export function loadFibDefaults(): FibOptions {
 export function saveFibDefaults(opts: FibOptions): void {
   try {
     const clean = looksLikeFibExtLevelSet(opts) ? builtInFibOptions() : sanitizeFibOptions(opts);
-    localStorage.setItem(FIB_DEFAULTS_KEY, JSON.stringify(clean));
+    localStorage.setItem(scopedStorageKey(FIB_DEFAULTS_KEY), JSON.stringify(clean));
   } catch {
     /* quota */
   }
@@ -515,7 +517,7 @@ export function looksLikeFibExtLevelSet(opts: FibOptions): boolean {
 
 function persistRetracementDefaults(opts: FibOptions): void {
   try {
-    localStorage.setItem(FIB_DEFAULTS_KEY, JSON.stringify(opts));
+    localStorage.setItem(scopedStorageKey(FIB_DEFAULTS_KEY), JSON.stringify(opts));
   } catch {
     /* quota */
   }
@@ -579,7 +581,7 @@ export function applyFibPreset(current: FibOptions, kind: FibToolKind, preset: F
 
 export function loadFibExtDefaults(): FibOptions {
   try {
-    const raw = localStorage.getItem(FIBEXT_DEFAULTS_KEY);
+    const raw = localStorage.getItem(scopedStorageKey(FIBEXT_DEFAULTS_KEY));
     if (!raw) return builtInFibExtOptions();
     return sanitizeFibOptions(JSON.parse(raw), builtInFibExtOptions());
   } catch {
@@ -589,7 +591,7 @@ export function loadFibExtDefaults(): FibOptions {
 
 export function saveFibExtDefaults(opts: FibOptions): void {
   try {
-    localStorage.setItem(FIBEXT_DEFAULTS_KEY, JSON.stringify(sanitizeFibOptions(opts, builtInFibExtOptions())));
+    localStorage.setItem(scopedStorageKey(FIBEXT_DEFAULTS_KEY), JSON.stringify(sanitizeFibOptions(opts, builtInFibExtOptions())));
   } catch {
     /* quota */
   }
