@@ -89,6 +89,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let preview: { tx: TxJson; summary: string[]; warn: string[]; fee: FeeInstruction | null; orderType: SwapOrderType | 'other'; feeBanner: string | null } | null = null;
   let signNote = '';
   let resumeSwap: HTMLFormElement | null = null;
+  let bookPick: { price: number; side: 'buy' | 'sell' } | null = null;
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
   let ammErr = '';
   let pairSeq = 0;
@@ -340,6 +341,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       ${bids.map((l) => row(l, 'bid')).join('')}
       ${empty}
     </div>
+    <form class="dex-trade" data-dex-form="book-limit">
+      <p class="dex-muted">${bookPick ? `${bookPick.side === 'buy' ? escapeHtml(t('dex.buy')) : escapeHtml(t('dex.sell'))} 0% limit @ ${fmt(bookPick.price, 8)} ${escapeHtml(code(quote))}` : 'Pick a price in the book.'}</p>
+      <label>Size <input name="size" inputmode="decimal" placeholder="${escapeHtml(code(base))}" /></label>
+      <button type="submit" class="dex-go" ${bookPick ? '' : 'disabled'}>Place 0% limit</button>
+    </form>
     <canvas id="dex-depth" class="dex-depth" width="320" height="140" aria-label="${escapeHtml(t('dex.depth'))}"></canvas>`;
   }
 
@@ -741,6 +747,34 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     body.querySelector('.dex-preview')?.scrollIntoView({ block: 'nearest' });
   }
 
+  function previewBookLimit(form: HTMLFormElement): void {
+    const addr = requireAccount();
+    if (!addr || !bookPick) {
+      signNote = escapeHtml('Pick a price in the book.');
+      render();
+      return;
+    }
+    const size = num(form.querySelector('[name="size"]'));
+    try {
+      const tx = buildOffer({ ledger, account: addr, side: bookPick.side, base, quote, size, price: bookPick.price, type: 'limit' });
+      const verb = bookPick.side === 'buy' ? t('dex.buy') : t('dex.sell');
+      setPreview(
+        tx,
+        [
+          `${verb} ${fmt(size)} ${code(base)} limit`,
+          `${t('dex.price')}: ${fmt(bookPick.price, 8)} ${code(quote)}`,
+          'Swapwick fee: 0% Free',
+          networkFeeLabel(NETWORK_FEE_DROPS),
+        ],
+        [],
+        { fee: null, orderType: 'limit', feeBanner: '0% Free' },
+      );
+    } catch (err) {
+      signNote = escapeHtml(err instanceof Error ? err.message : String(err));
+      render();
+    }
+  }
+
   function previewTrade(form: HTMLFormElement): void {
     const addr = requireAccount();
     if (!addr) return;
@@ -1059,13 +1093,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       return;
     }
     const lvl = el.closest<HTMLElement>('.dex-lvl[data-price]');
-    if (lvl) {
-      tab = 'trade';
+    if (lvl?.dataset.price) {
+      bookPick = { price: Number(lvl.dataset.price), side: lvl.classList.contains('ask') ? 'buy' : 'sell' };
       orderType = 'limit';
-      side = lvl.classList.contains('ask') ? 'buy' : 'sell';
+      side = bookPick.side;
       render();
-      const input = body.querySelector<HTMLInputElement>('[name="price"]');
-      if (input) input.value = fmt(Number(lvl.dataset.price), 8);
       return;
     }
     if (el.closest('[data-dex-sign]')) {
@@ -1118,6 +1150,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const form = ev.target as HTMLFormElement;
     const kind = form.dataset.dexForm;
     if (kind === 'trade') previewTrade(form);
+    else if (kind === 'book-limit') previewBookLimit(form);
     else if (kind === 'swap') void previewSwap(form);
     else if (kind === 'amm-deposit') previewDeposit(form);
     else if (kind === 'amm-withdraw') previewWithdraw(form);
