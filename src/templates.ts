@@ -4,7 +4,7 @@
 import { onLangChange, t } from './i18n';
 
 import './storage';
-import { scopedStorageKey } from './dex/account-scope';
+import { queueXappStateSave, scopedStorageKey } from './dex/account-scope';
 import type { DrawStyle } from './drawings-types';
 import type { FibOptions } from './fib-settings';
 import { builtInFibOptions, loadFibDefaults, loadFibExtDefaults, looksLikeFibExtLevelSet, sanitizeFibOptions, saveFibDefaults, saveFibExtDefaults } from './fib-settings';
@@ -53,6 +53,7 @@ export function loadLineDefaults(): DrawStyle {
 
 export function saveLineDefaults(style: DrawStyle): void {
   localStorage.setItem(scopedStorageKey(LINE_DEFAULTS_KEY), JSON.stringify(sanitizeLineStyle(style)));
+  queueXappStateSave();
 }
 
 function cloneIndicators(items: IndicatorInstance[]): IndicatorInstance[] {
@@ -107,6 +108,7 @@ export function loadTemplates(): ChartTemplate[] {
 
 export function saveTemplates(items: ChartTemplate[]): void {
   localStorage.setItem(scopedStorageKey(TEMPLATES_KEY), JSON.stringify({ v: 1, items }));
+  queueXappStateSave();
 }
 
 export function snapshotTemplate(name: string, indicators: IndicatorInstance[], panes: number[] | undefined, line: DrawStyle): ChartTemplate {

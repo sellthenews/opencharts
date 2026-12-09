@@ -216,7 +216,7 @@ export const MESSAGES: Record<string, Record<string, string>> = {
     'sym.noResults': 'No matches',
     'sym.loading': 'Loading symbols…',
     'dex.mode': 'Swap',
-    'dex.modeTitle': 'DEX trading is not connected yet',
+    'dex.modeTitle': 'Swap',
     'dex.exitMode': 'Charts',
     'dex.addLine': 'Add trust line for {code}',
     'dex.addToken': 'Add token',

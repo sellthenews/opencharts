@@ -127,7 +127,6 @@ export function invertCandles<T extends { open: number; high: number; low: numbe
 const RLUSD_ISSUER = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
 const RLUSD_HEX = '524C555344000000000000000000000000000000';
 const RLUSD_AMM = 'rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3';
-const BITSTAMP = 'rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B';
 const GATEHUB = 'rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq';
 const EVR_ISSUER = 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8';
 const CLV_ISSUER = 'rK8rYUs6gFH4QJ9JS814EF9112gKuYZZT';
@@ -222,7 +221,6 @@ export const SOLANA_DEFAULT_PAIR: DexPairRef = {
 
 export const CURATED_XRPL_PAIRS: DexPairRef[] = [
   XRPL_DEFAULT_PAIR,
-  gtPair('xrpl', `USD.${BITSTAMP}_XRP`, 'XRP/USD (Bitstamp)', 'XRP', 'USD', { invert: true, quoteIssuer: BITSTAMP }),
   gtPair('xrpl', `USD.${GATEHUB}_XRP`, 'XRP/USD (GateHub)', 'XRP', 'USD', { invert: true, quoteIssuer: GATEHUB }),
   gtPair('xrpl', '534F4C4F00000000000000000000000000000000.rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz_XRP', 'SOLO/XRP', 'SOLO', 'XRP', {
     baseIssuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz',

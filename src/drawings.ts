@@ -4,7 +4,7 @@
 import { t } from './i18n';
 
 import './storage';
-import { scopedStorageKey } from './dex/account-scope';
+import { queueXappStateSave, scopedStorageKey } from './dex/account-scope';
 import { PriceScaleMode } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, Logical, SeriesType, Time } from 'lightweight-charts';
 import {
@@ -247,6 +247,7 @@ function save(sourceId: string, pairId: string, drawings: Drawing[]): 'ok' | 'ca
   if (payload.length > DRAWINGS_BYTE_CAP) return 'cap';
   try {
     localStorage.setItem(storageKey(sourceId, pairId), payload);
+    queueXappStateSave();
     return 'ok';
   } catch {
     return 'quota';

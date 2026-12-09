@@ -6,7 +6,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Privacy Policy – Swapwick</title>
-    <meta name="description" content="Privacy policy for Swapwick: optional accounts, what we store, and how to request deletion." />
+    <meta name="description" content="Privacy policy for Swapwick: no account, ledger data, Xaman, and the swap fee." />
     <meta name="theme-color" content="#0e1116" />
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
@@ -68,60 +68,26 @@
     <main>
       <nav class="privacy-brand"><a href="./"><img class="brand-mark" src="./favicon.svg" width="24" height="24" alt="" />Swapwick</a></nav>
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: 25 November 2026</p>
+      <p class="updated">Last updated: 9 December 2026</p>
+      <p>Operator: OPERATOR (the site owner fills this name in).</p>
       <p>
-        Swapwick is a free, open-source charting site at
+        Swapwick is an open-source XRPL and Xahau terminal at
         <a href="https://swapwick.com/">https://swapwick.com/</a>.
-        The source code is published under the GNU Affero General Public License v3.0 or later
-        (<a href="https://github.com/sellthenews/opencharts">github.com/sellthenews/opencharts</a>).
+        There is no Swapwick account. Drawings and chart settings stay in this browser, or in the Xaman user store when the xApp is open, under your r-address.
       </p>
-
-      <h2>Accounts are optional</h2>
-      <p>
-        You can use Swapwick without an account. In that case your charts, drawings and settings stay
-        in your browser and are not sent to our servers for storage.
-      </p>
-      <p>
-        If you choose to create an account, you can sign in with GitHub, Google, or an email address and password.
-      </p>
-
-      <h2>What we store</h2>
-      <p>
-        Account and sync data is stored on Cloudflare, in a D1 database and a KV namespace used by the
-        Swapwick Worker (<code>opencharts-proxy</code>). For an account we store only:
-      </p>
+      <h2>Fees</h2>
+      <p>A market swap pays the Swapwick fee: 0.20% (20 bps), 0.15% from 10,000 XRP, and 0.10% from 100,000 XRP. Limit orders are 0. An AMM deposit pays 0.10% (10 bps). A stored referrer receives 25% of that fee; the rest goes to the fee wallet <code>rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ</code>. You can decline the signature.</p>
+      <h2>What the page talks to</h2>
       <ul>
-        <li>email address,</li>
-        <li>display name,</li>
-        <li>the sign-in provider id (GitHub user id and/or Google account id),</li>
-        <li>for email-and-password accounts, a password hash (PBKDF2 with SHA-256, 600,000 iterations, and a unique salt; older hashes are raised to that count on the next successful sign-in) — the password itself is not stored,</li>
-        <li>your drawings and settings, if you use account sync.</li>
+        <li>XRPL and Xahau public ledger nodes (order books, AMM, account history).</li>
+        <li>xrplmeta, for token icons and issuer metadata.</li>
+        <li>A Cloudflare Worker, for ledger proxy, feedback, and the Xaman public API key.</li>
+        <li>Xaman, to exchange the one-time token, sign transactions, and optionally store drawings.</li>
+        <li>Wallet address lookups on the public ledger when you paste or watch an r-address.</li>
+        <li>Referral addresses from <code>?ref=</code>, stored in this browser.</li>
       </ul>
-      <p>
-        After you sign in, the Worker sets an HttpOnly session cookie named <code>opencharts_session</code>.
-        On swapwick.com it is Secure and SameSite=Lax. When the API is still on another host it is
-        Secure, SameSite=None and Partitioned. The session lasts 30 days. The session token is not
-        given to page scripts when the API is on swapwick.com. A short-lived record is also stored
-        during GitHub or Google sign-in and expires after about 10 minutes.
-      </p>
-
       <h2>What we do not do</h2>
-      <p>Swapwick does not show ads, does not sell your data, and does not use third-party analytics.</p>
-
-      <h2>Market data</h2>
-      <p>
-        The site requests public market data. When a direct request is blocked, a Cloudflare Worker may
-        request it from public sources, including Yahoo Finance, CoinGecko (on-chain pool data, with
-        attribution), GeckoTerminal, and public XRPL and Xahau ledger nodes. The proxy does not forward your cookies or account headers to those sources.
-        Requests through the Worker are rate-limited by client IP.
-      </p>
-
-      <h2>Deleting an account</h2>
-      <p>
-        There is no in-app account deletion yet. To ask us to delete your account and any synced drawings
-        or settings, open an issue at
-        <a href="https://github.com/sellthenews/opencharts/issues">https://github.com/sellthenews/opencharts/issues</a>.
-      </p>
+      <p>Swapwick does not ask for a seed or secret key, does not show ads, and does not sell data.</p>
 
       <h2>Contact</h2>
       <p>
@@ -132,59 +98,15 @@
       <hr />
 
       <h1 lang="pl">Polityka prywatności</h1>
-      <p class="updated" lang="pl">Ostatnia aktualizacja: 25 listopada 2026</p>
+      <p class="updated" lang="pl">Ostatnia aktualizacja: 9 grudnia 2026</p>
+      <p lang="pl">Operator: OPERATOR.</p>
       <p lang="pl">
-        Swapwick to darmowa, otwarta strona z wykresami pod adresem
-        <a href="https://swapwick.com/">https://swapwick.com/</a>.
-        Kod źródłowy jest publikowany na licencji GNU Affero General Public License v3.0 lub nowszej
-        (<a href="https://github.com/sellthenews/opencharts">github.com/sellthenews/opencharts</a>).
-      </p>
-
-      <h2 lang="pl">Konto jest dobrowolne</h2>
-      <p lang="pl">
-        Swapwick możesz używać bez konta. Wtedy wykresy, rysunki i ustawienia zostają w Twojej
-        przeglądarce i nie są zapisywane na naszych serwerach.
+        Swapwick nie ma konta. Rysunki i ustawienia zostają w przeglądarce albo w magazynie Xaman pod adresem r.
+        Swap rynkowy: 0,20% (0,15% od 10&nbsp;000 XRP, 0,10% od 100&nbsp;000 XRP). Wpłata do AMM: 0,10%. Polecający dostaje 25% tej opłaty.
       </p>
       <p lang="pl">
-        Jeśli założysz konto, możesz zalogować się przez GitHub, Google albo adres e-mail i hasło.
-      </p>
-
-      <h2 lang="pl">Co zapisujemy</h2>
-      <p lang="pl">
-        Dane konta i synchronizacji trzymamy w Cloudflare, w bazie D1 i w przestrzeni KV Workera
-        Swapwick (<code>opencharts-proxy</code>). Dla konta zapisujemy wyłącznie:
-      </p>
-      <ul lang="pl">
-        <li>adres e-mail,</li>
-        <li>wyświetlaną nazwę,</li>
-        <li>identyfikator dostawcy logowania (identyfikator użytkownika GitHub i/lub konta Google),</li>
-        <li>dla kont z e-mailem i hasłem: skrót hasła (PBKDF2 z SHA-256, 600&nbsp;000 iteracji i unikalną solą; starsze skróty są podnoszone przy następnym udanym logowaniu) — samego hasła nie zapisujemy,</li>
-        <li>Twoje rysunki i ustawienia, jeśli korzystasz z synchronizacji konta.</li>
-      </ul>
-      <p lang="pl">
-        Po zalogowaniu Worker ustawia ciasteczko sesji HttpOnly o nazwie <code>opencharts_session</code>.
-        Na swapwick.com jest to Secure i SameSite=Lax. Gdy API jest jeszcze na innym hoście, ciasteczko
-        jest Secure, SameSite=None i Partitioned. Sesja trwa 30 dni. Token sesji nie trafia do skryptów
-        strony, gdy API działa na swapwick.com. Przy logowaniu przez GitHub albo Google zapisywany jest
-        też krótkotrwały stan, który wygasa po około 10 minutach.
-      </p>
-
-      <h2 lang="pl">Czego nie robimy</h2>
-      <p lang="pl">Swapwick nie wyświetla reklam, nie sprzedaje Twoich danych i nie korzysta z analityki stron trzecich.</p>
-
-      <h2 lang="pl">Dane rynkowe</h2>
-      <p lang="pl">
-        Strona pobiera publiczne dane rynkowe. Gdy bezpośrednie zapytanie jest zablokowane, Worker Cloudflare
-        może pobrać je z publicznych źródeł, w tym z Yahoo Finance, CoinGecko (dane puli on-chain, z atrybucją), GeckoTerminal oraz publicznych węzłów
-        rejestrów XRPL i Xahau. Pośrednik nie przesyła do tych źródeł Twoich ciasteczek ani nagłówków konta.
-        Zapytania przez Workera są ograniczane według adresu IP klienta.
-      </p>
-
-      <h2 lang="pl">Usunięcie konta</h2>
-      <p lang="pl">
-        W aplikacji nie ma jeszcze opcji usunięcia konta. Żeby poprosić o usunięcie konta oraz
-        zsynchronizowanych rysunków i ustawień, otwórz zgłoszenie na
-        <a href="https://github.com/sellthenews/opencharts/issues">https://github.com/sellthenews/opencharts/issues</a>.
+        Strona rozmawia z publicznymi węzłami XRPL i Xahau, z xrplmeta, z Workerem Cloudflare i z Xaman.
+        Nie prosi o seed ani klucz tajny.
       </p>
 
       <h2 lang="pl">Kontakt</h2>

@@ -396,6 +396,14 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
     throw new Error('Unexpected ledger pair kind');
   }
   candles = sortDedup(candles);
+  if (opts?.before === undefined && (pair.networkId === 'xrpl' || pair.networkId === 'xahau')) {
+    try {
+      const live = await fetchBookMid(network, { ...pair, kind: 'book' }, 'validated', 1);
+      if (live.mid != null && live.mid > 0) appendLastPrice(candles, Math.floor(Date.now() / 1000 / bucketSeconds(interval)) * bucketSeconds(interval), live.mid);
+    } catch {
+      /* keep the AMM or earlier book sample */
+    }
+  }
   if (opts?.before !== undefined) candles = candles.filter((c) => c.time < opts.before!);
   if (opts?.limit && candles.length > opts.limit) candles = candles.slice(-opts.limit);
   return candles;
@@ -491,17 +499,31 @@ export const dex: DataSource = {
     if (!pair) throw new Error('No DEX pair selected');
     const network = getDexNetwork(pair.networkId) ?? currentDexNetwork();
     if (pair.networkId === 'xrpl' || pair.networkId === 'xahau') {
-      if (pair.kind === 'amm' && pair.account) {
+      const bookPair = pair.kind === 'gt' ? { ...pair, kind: 'book' as const } : pair;
+      let last: number | null = null;
+      if (bookPair.kind === 'amm' && bookPair.account) {
         const snap = parseAmmInfo(
-          await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: pair.account, ledger_index: 'validated' }),
+          await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: bookPair.account, ledger_index: 'validated' }),
           network.native,
         );
-        if (!snap) throw new Error('AMM: no price');
-        return { last: snap.price, change24hPct: null };
+        if (snap && Number.isFinite(snap.price)) last = snap.price;
       }
-      const quote = await fetchBookMid(network, pair, 'validated');
-      if (quote.mid == null) throw new Error('Order book: no quotes');
-      return { last: quote.mid, change24hPct: null };
+      try {
+        const quote = await fetchBookMid(network, { ...bookPair, kind: 'book' }, 'validated', 1);
+        if (quote.mid != null && quote.mid > 0) last = quote.mid;
+      } catch {
+        /* AMM spot remains when the book is empty */
+      }
+      if (last == null) throw new Error('No live XRPL price');
+      let change24hPct: number | null = null;
+      try {
+        const led = await fetchValidatedLedger(network);
+        const old = await fetchBookMid(network, { ...bookPair, kind: 'book' }, Math.max(1, led.index - 21_600), 1);
+        if (old.mid != null && old.mid > 0) change24hPct = ((last - old.mid) / old.mid) * 100;
+      } catch {
+        change24hPct = null;
+      }
+      return { last, change24hPct };
     }
     if (pair.address) {
       try {

@@ -377,11 +377,11 @@ test('parseDexPairId understands dotted XRPL GeckoTerminal ids and invert', () =
 
 test('curated XRPL list includes the required tokens and Xahau has EVR plus CLV', () => {
   const labels = CURATED_XRPL_PAIRS.map((p) => p.label).join(' | ');
-  for (const needle of ['XRP/RLUSD', 'XRP/USD (Bitstamp)', 'XRP/USD (GateHub)', 'SOLO/XRP', 'CORE/XRP', 'XPM/XRP', 'PHNIX/XRP', 'RNTB/XRP', 'ARMY/XRP', 'FUZZY/XRP', 'Opulence/XRP', 'XAH (IOU)/XRP', 'CSC/XRP']) {
+  for (const needle of ['XRP/RLUSD', 'XRP/USD (GateHub)', 'SOLO/XRP', 'CORE/XRP', 'XPM/XRP', 'PHNIX/XRP', 'RNTB/XRP', 'ARMY/XRP', 'FUZZY/XRP', 'Opulence/XRP', 'XAH (IOU)/XRP', 'CSC/XRP']) {
     assert.ok(labels.includes(needle), `missing ${needle} in ${labels}`);
   }
   const xrpl = defaultPairsForNetwork('xrpl');
-  assert.ok(xrpl.length >= 13);
+  assert.ok(xrpl.length >= 12);
   assert.equal(xrpl[0]?.id, 'amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
   const xahau = curatedPairsFor('xahau').map((p) => p.label);
   assert.ok(xahau.some((l) => l.includes('EVR')));

@@ -147,19 +147,15 @@ function looksLikeCryptoPair(sourceId: string, pairId: string, label: string): b
 function cryptoIconUrls(ticker: string): string[] {
   const slug = cryptoSlug(ticker);
   if (!slug || slug === '?') return [];
-  return [
-    `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/${slug}.svg`,
-    `https://assets.coincap.io/assets/icons/${slug}@2x.png`,
-  ];
+  void slug;
+  return [];
 }
 
 function stockIconUrls(ticker: string): string[] {
   const sym = ticker.toUpperCase().replace(/\./g, '-');
   if (!sym || sym === '?') return [];
-  return [
-    `https://assets.parqet.com/logos/symbol/${encodeURIComponent(sym)}`,
-    `https://images.financialmodelingprep.com/symbol/${encodeURIComponent(sym)}.png`,
-  ];
+  void sym;
+  return [];
 }
 
 function probeImage(url: string): Promise<boolean> {

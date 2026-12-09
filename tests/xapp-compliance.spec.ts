@@ -12,12 +12,16 @@ test('xApp is transparent, hides Connect, and shows policies', async ({ page }) 
 
   await expect(page.locator('#connect-wallet-btn')).toBeHidden();
   await expect(page.locator('#xapp-legal')).toBeVisible();
-  await expect(page.locator('#xapp-legal')).toContainText('not Xaman');
-  await expect(page.locator('#xapp-legal a[href="./terms.html"]')).toBeVisible();
-  await expect(page.locator('#xapp-legal a[href="./privacy.html"]')).toBeVisible();
+  await expect(page.locator('#xapp-legal')).toContainText('Independent of XRPL Labs');
+  await expect(page.locator('#xapp-legal a[href="./terms.html"]')).toHaveCount(0);
+  await page.locator('#settings-btn').click();
+  await expect(page.locator('#settings-privacy')).toBeVisible();
+  await expect(page.locator('#settings-terms')).toBeVisible();
 
   await page.locator('[data-xapp-tab="swap"]').click();
   await expect(page.locator('#xaman-btn')).toBeHidden();
+  await expect(page.locator('#dex-panel')).toBeVisible();
+  await expect(page.locator('[data-dex-fees]')).toBeVisible();
 
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   expect(wide).toBeTruthy();
