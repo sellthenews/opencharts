@@ -134,9 +134,9 @@ test('the pre-sign lines name rate, price impact, both fees, and the total', () 
     rate: '0.5 RLUSD',
     priceImpactPct: 0.12,
     slippagePct: 0.5,
-    networkFee: '~0.000012 XRP',
-    feeLine: '0.20% · 0.02 XRP · ~$0.01',
-    total: '10 XRP + 0.02 XRP + ~0.000012 XRP',
+    networkFee: '12 drops (0.000012 XRP)',
+    feeLine: '0.20% (0.02 XRP, about 0.01 USD)',
+    total: '10 XRP + 0.02 XRP + 12 drops (0.000012 XRP)',
   });
   assert.deepEqual(lines, [
     'Pair: XRP/RLUSD',
@@ -144,14 +144,15 @@ test('the pre-sign lines name rate, price impact, both fees, and the total', () 
     'Rate: 0.5 RLUSD',
     'Price impact: 0.12%',
     'Slippage: 0.5%',
-    'Network fee: ~0.000012 XRP',
-    'Swapwick fee: 0.20% · 0.02 XRP · ~$0.01',
-    'Total: 10 XRP + 0.02 XRP + ~0.000012 XRP',
+    'Network fee: 12 drops (0.000012 XRP)',
+    'Swapwick fee: 0.20% (0.02 XRP, about 0.01 USD)',
+    'Total: 10 XRP + 0.02 XRP + 12 drops (0.000012 XRP)',
   ]);
-  assert.equal(networkFeeLabel(12), '~0.000012 XRP');
+  assert.equal(networkFeeLabel(12), '12 drops (0.000012 XRP)');
   assert.equal(priceImpactPct(1, 1.1).toFixed(2), '10.00');
   assert.equal(feeSummary({ bps: 0, amount: 0, currency: 'XRP', usd: 0 }), '0% Free');
-  assert.equal(feeSummary({ bps: 20, amount: 0.02, currency: 'XRP', usd: 0.01 }), '0.20% · 0.02 XRP · ~$0.01');
+  assert.equal(feeSummary({ bps: 20, amount: 0.02, currency: 'XRP', usd: 0.01 }), '0.20% (0.02 XRP, about 0.01 USD)');
+  assert.equal(feeSummary({ bps: 20, amount: 0.002, currency: 'XRP', usd: null }), '0.20% (0.002 XRP)');
 });
 
 test('a referrer receives 25 percent and the sender never pays themselves', () => {

@@ -25,8 +25,8 @@ test('xAppStyle maps onto a readable Swapwick theme', () => {
   assert.equal(xappTheme(''), null);
 });
 
-test('Xaman on XRPL can batch; Xahau cannot', () => {
-  assert.equal(batchSupported('xaman', 'xrpl'), true);
+test('Xaman signing does not use Batch, because the app rejects it with error 711', () => {
+  assert.equal(batchSupported('xaman', 'xrpl'), false);
   assert.equal(batchSupported('xaman', 'xahau'), false);
   assert.equal(batchSupported(null, 'xrpl'), false);
 });
