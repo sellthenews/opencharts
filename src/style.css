@@ -7470,6 +7470,150 @@ textarea,
 .acct-gain.down,
 .hold-side.down { color: #ef4444; }
 
+.acct-unpriced {
+  margin: 2px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.ord-switch {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.ord-switch button {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #1f2937;
+  border-radius: 999px;
+  background: #121826;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ord-switch button.is-on {
+  background: #115e59;
+  color: #2dd4bf;
+  border-color: #14b8a6;
+}
+
+.ord-groups { container-type: inline-size; min-width: 0; }
+
+.ord-card,
+.ord-sheet,
+.ord-acc {
+  margin: 8px 0;
+  padding: 10px;
+  background: #121826;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.ord-head,
+.ord-acc-sum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ord-head div,
+.ord-acc-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.ord-head p,
+.ord-acc-copy span {
+  margin: 2px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ord-acc-sum {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ord-chev { color: #2dd4bf; font-size: 14px; }
+
+.ord-lines { margin-top: 8px; }
+
+.ord-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #1f2937;
+}
+
+.ord-line strong { overflow-wrap: anywhere; }
+
+.ord-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.ord-side { font-size: 12px; font-weight: 800; }
+.ord-side.is-sell { color: #ef5350; }
+.ord-side.is-buy { color: #26a69a; }
+.ord-dist.is-up { color: #26a69a; }
+.ord-dist.is-down { color: #ef5350; }
+
+.ord-table { min-width: 0; }
+
+.ord-tr {
+  display: grid;
+  grid-template-columns: minmax(3.4rem, auto) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(3.2rem, auto) auto;
+  gap: 2px 4px;
+  align-items: center;
+  padding: 5px 0;
+  border-top: 1px solid #1f2937;
+  font-size: 11px;
+}
+
+.ord-tr span { min-width: 0; overflow-wrap: anywhere; }
+
+.ord-th {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  border-top: 0;
+}
+
+@container (max-width: 520px) {
+  .ord-tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "side amount cancel"
+      "price total dist";
+  }
+
+  .ord-tr > :nth-child(1) { grid-area: side; }
+  .ord-tr > :nth-child(2) { grid-area: amount; }
+  .ord-tr > :nth-child(3) { grid-area: price; }
+  .ord-tr > :nth-child(4) { grid-area: total; }
+  .ord-tr > :nth-child(5) { grid-area: dist; justify-self: end; }
+  .ord-tr > :nth-child(6) { grid-area: cancel; justify-self: end; }
+}
+
 .hold-card p { margin: 4px 0; }
 .hold-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
 .hold-card { align-items: center; }

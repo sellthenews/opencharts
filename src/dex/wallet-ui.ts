@@ -40,6 +40,17 @@ export function onPnlReport(fn: (report: PnlReport | null) => void): () => void 
   return () => pnlWatchers.delete(fn);
 }
 
+let pnlStart: ((address: string) => void) | null = null;
+let pnlQueued = '';
+
+/** Start a full-history PnL report for this address. Does not wait for another panel to open. */
+export function ensureWalletPnl(address: string): void {
+  const addr = address.trim();
+  if (!addr) return;
+  if (pnlStart) pnlStart(addr);
+  else pnlQueued = addr;
+}
+
 function publishPnl(report: PnlReport | null): void {
   latestReport = report;
   for (const fn of pnlWatchers) fn(report);
@@ -87,6 +98,7 @@ export function initWatchWallet(opts: {
   let fills: TradeFill[] = [];
   let engine: PnlReport | null = null;
   let subscription: { unsubscribe(): void } | null = null;
+  let inFlightAddr = '';
   let markers: ISeriesMarkersPluginApi<Time> | null = null;
   let markerSeries: ISeriesApi<SeriesType> | null = null;
   let priceLine: IPriceLine | null = null;
@@ -233,10 +245,16 @@ export function initWatchWallet(opts: {
     status.append(retry);
   }
 
-  async function load(address: string): Promise<void> {
+  async function load(address: string, reveal = true): Promise<void> {
     const addr = address.trim();
-    showPanel();
+    if (addr && addr === inFlightAddr) {
+      if (reveal) showPanel();
+      return;
+    }
+    inFlightAddr = addr;
+    if (reveal) showPanel();
     if (!(await isClassicAddress(addr))) {
+      inFlightAddr = '';
       subscription?.unsubscribe();
       subscription = null;
       engine = null;
@@ -273,6 +291,7 @@ export function initWatchWallet(opts: {
         mode: 'inline',
         onError(err) {
           if (ticket !== seq) return;
+          inFlightAddr = '';
           engine = null;
           renderError(err.message, addr);
         },
@@ -343,6 +362,14 @@ export function initWatchWallet(opts: {
   });
   paintMarksButton();
   syncWalletChart = syncChart;
+  pnlStart = (addr) => {
+    void load(addr, false);
+  };
+  if (pnlQueued) {
+    const queued = pnlQueued;
+    pnlQueued = '';
+    void load(queued, false);
+  }
 }
 
 let syncWalletChart = (): void => {};
