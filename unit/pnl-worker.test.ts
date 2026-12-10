@@ -3,12 +3,11 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FEE_WALLET_ADDRESS } from '../src/config/fees.ts';
 import { handlePnlWorkerMessage, installPnlWorker } from '../src/dex/pnl-worker.ts';
 import { memoryTxCache } from '../src/dex/tx-cache.ts';
 import type { XrplRpc } from '../src/dex/xrpl-nodes.ts';
 
-const ADDR = FEE_WALLET_ADDRESS;
+const ADDR = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
 
 test('the worker posts progress, a result, and done', async () => {
   const messages: Array<{ type?: string; report?: { historyComplete?: boolean; transactions?: number } }> = [];

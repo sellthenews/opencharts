@@ -15,7 +15,7 @@ First chart paint uses a local candle cache and a short ledger sample on phones.
 
 | # | Item | Status | Notes |
 | --- | --- | --- | --- |
-| 1 | Cleanup leftovers (CEX, stocks, Yahoo, Gecko networks, dead sources, donation UI) | done | Donation UI removed. Fee wallet is only `FEE_WALLET_ADDRESS` in `src/config/fees.ts`. Node list is `src/config/ledger-nodes.ts`. Merged with this cleanup. |
+| 1 | Cleanup leftovers (CEX, stocks, Yahoo, Gecko networks, dead sources, donation UI) | done | Donation UI removed. Node list is `src/config/ledger-nodes.ts`. Merged with this cleanup. |
 | 2 | QA (build, unit, e2e for touched features) | done | Build, unit tests, and the touched Playwright specs pass. `test.fixme`: three Fib settings-dialog specs and the 15-indicator patch timing spec. Fibonacci math was not changed. |
 | 3 | Xaman-only wallet | done | Connect opens Xaman. Crossmark, GemWallet, and WalletConnect are gone. Merged with this cleanup. |
 | 4 | Xaman xApp compliance | done | `xAppToken` signs the account in, hides every other login, and Close sends the xApp close command. External links use `openBrowser`. Checklist is in `docs/XAMAN_XAPP.md`. Chart colors follow the theme. Phones do not show the favorites drawing bar. |
@@ -25,7 +25,7 @@ First chart paint uses a local candle cache and a short ledger sample on phones.
 | 8 | Full portfolio PnL | done | The panel uses `subscribe` from the engine on main (`docs/PNL_ENGINE.md`). It shows total PnL in XRP and USD, the per-token table, losses, win rate, and best and worst token and trade, with a progress bar while older history loads. |
 | 9 | Themes: Terminal + Glass | done | Glass is the default. Terminal uses the sharp dark tokens. Both are CSS variables on `[data-theme]`, with a header quick icon and the settings list. The chart area stays solid. |
 | 10 | Spec-gap 1 Share Flex Card | done | Best and Worst each draw a PNG with the Swapwick logo and open an X intent with the same numbers. |
-| 11 | Spec-gap 2 Order Book limit orders | done | A book price fills a 0% limit form on the book tab. Placing it signs a limit offer with no Swapwick fee. |
+| 11 | Spec-gap 2 Order Book limit orders | done | A book price fills a limit form on the book tab. Placing it signs one limit offer. |
 | 12 | Spec-gap 3 Anti-scam confirm | done | Already on main from the RWA work. Swap stays disabled until “I understand the risk” when the ticker looks like a known stock and the issuer is not the verified RWA. Do not redo. |
 | 13 | Spec-gap 4 Quick Swap summary lines | done | Preview shows Rate, Price impact %, fee as percent + token + USD (green 0% Free on limits), and network fee as ~0.000012 XRP. |
 | 14 | Spec-gap 5 xApp fee above confirm | done | The same fee line sits directly above the confirm button inside the xApp. |
@@ -36,8 +36,8 @@ First chart paint uses a local candle cache and a short ledger sample on phones.
 | 19 | Spec-gap 10 Mobile bottom nav | done | Phones outside the xApp get Chart, Markets, Swap, and PnL on a bottom bar. The page does not scroll sideways at 390px. |
 | 20 | Redesign layout (`design-target.jpg`) | done | Desktop is the header, the left drawing rail, the center chart with PnL under it, and a right column that keeps markets above the DEX (including Quick Swap). Phones still give the sheet to the swap. |
 | 21 | RWA tab | done | The Tokenized Stocks tab lists only verified RLUSD and says more verified RWA are coming. |
-| 22 | AMM deposit and withdraw | done | The AMM tab already deposits and withdraws through Xaman. A deposit now adds a 10 bps Swapwick fee in the same Batch, using `AMM_DEPOSIT_FEE_BPS`. Withdraw stays free. |
-| 23 | Referral share | done | `?ref=r...` is stored after a checksum check. A market Batch pays 25% of the Swapwick fee to that address and the rest to the fee wallet. The sender is never the referrer. `REFERRAL_SHARE` is 0.25. |
+| 22 | AMM deposit and withdraw | done | The AMM tab deposits and withdraws through Xaman. Each is one signature. |
+| 23 | Referral share | removed | The referrer payment was removed. |
 | 24 | Cloudflare Web Analytics | blocked | Cookieless beacon. **Blocker for Mateusz:** there is no site token in the repo or the environment. The snippet is `https://static.cloudflareinsights.com/beacon.min.js` with `data-cf-beacon` token. CSP must allow `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`. Paste the token here (or a build env) and this can be wired. Do not invent a token. |
 | 25 | SEO title and description | done | Title and description name the XRPL and Xahau DEX, Xaman, and per-token PnL. Canonical is https://swapwick.com/. Social image is the S logo card. `robots.txt` and `sitemap.xml` are in `public/`. |
 | 26 | Live QA: overlap, stocks, settings | done | Header, footer, and the phone bars no longer cover each other. At 430px and under, the watch field, Connect, and Sign in move into More. Saved watchlists, layouts, recents, and synced profiles drop stock, CEX, Yahoo, and Gecko symbols and fall back to XRPL. Settings opens as a full sheet, including under the glass header. |
@@ -66,7 +66,7 @@ Done in the working tree:
 - Connect is one button and calls Xaman. No wallet menu.
 - Crossmark, GemWallet, and WalletConnect code and the `WALLETCONNECT_ENABLED` flag are gone.
 - Docs no longer tell the operator to add WalletConnect or list those wallets as Swapwick options.
-- XRPL market swaps still batch the offer and the fee. Xahau still uses a second signature after `tesSUCCESS`, because Batch is XRPL-only. That path is still used. Do not delete it.
+- A trade is one signature. Swapwick does not add its own charge.
 
 ## QA notes (item 2)
 
@@ -88,12 +88,12 @@ Do these immediately after item 4 (compliance), before asking Xaman to review. T
 ## After themes, redesign, and PnL
 
 - Item 22: AMM deposit and withdraw.
-- Item 23: referral Payment inside the fee Batch.
+- Item 23: removed.
 - Item 24: Cloudflare Web Analytics, blocked on the site token and CSP (see the table).
 
 ## Explicitly out of this cleanup
 
-Do not change Fibonacci math, fee bps, `PROMO_FREE_MODE` (false), whale tiers (15 / 10 bps), or the XRPL Batch wrapper except to fix a bug. `FEE_WALLET_ADDRESS` in `src/config/fees.ts` is `rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ`. It is not shown as a donation address.
+Do not change Fibonacci math. Swapwick does not add its own charge.
 
 ## Added during cleanup
 
@@ -111,4 +111,4 @@ Agent `bc-c986233c` owns the PnL engine. This agent cannot message that run dire
 
 ## PnL split
 
-Agent `bc-c986233c` builds the PnL engine in parallel and merges it to main. It owns `src/dex/wallet-pnl.ts`, `src/dex/pnl-worker.ts`, `src/dex/tx-cache.ts`, `src/dex/xrpl-nodes.ts`, and their tests, and writes `docs/PNL_ENGINE.md`. This agent does not edit those files or the PnL math. Item 8 here is only the UI panel, and only after pulling main so the engine API is present. `unit/wallet-pnl.test.ts` had one import swap (`FEE_WALLET_ADDRESS`) because the donation module was deleted. Do not edit that file again.
+Agent `bc-c986233c` builds the PnL engine in parallel and merges it to main. It owns `src/dex/wallet-pnl.ts`, `src/dex/pnl-worker.ts`, `src/dex/tx-cache.ts`, `src/dex/xrpl-nodes.ts`, and their tests, and writes `docs/PNL_ENGINE.md`. This agent does not edit those files or the PnL math. Item 8 here is only the UI panel, and only after pulling main so the engine API is present. Do not edit the PnL engine files from this note.

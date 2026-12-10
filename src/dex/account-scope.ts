@@ -45,19 +45,47 @@ type UserStore = {
 
 let remote: UserStore | null = null;
 let saveTimer = 0;
+let mirroring = false;
+let hooked = false;
+
+/** Caches are large and not the user's drawings or settings. */
+function persistable(key: string): boolean {
+  if (!key.startsWith('opencharts:')) return false;
+  if (isWatchedAddressKey(key)) return false;
+  if (/candle|icon-cache|token-snapshot|amm-rank|xrpl-tokens|gt-cache|visits/.test(key)) return false;
+  return true;
+}
+
+function installMirror(): void {
+  if (hooked || typeof localStorage === 'undefined') return;
+  hooked = true;
+  const orig = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key: string, value: string): void {
+    orig.call(this, key, value);
+    if (this === localStorage && !mirroring && persistable(key)) queueXappStateSave();
+  };
+}
 
 /** Pull the xApp user store into localStorage. Local keys remain the fallback. */
 export async function hydrateXappState(address: string, store: UserStore): Promise<void> {
   setAccountScope(address);
   remote = store;
+  installMirror();
   try {
     const data = await store.get('swapwickstate');
     if (!data || typeof data !== 'object') return;
-    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      if (!key.startsWith('opencharts:') || typeof value !== 'string' || isWatchedAddressKey(key)) continue;
-      localStorage.setItem(scopedStorageKey(key), value);
+    mirroring = true;
+    try {
+      for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+        if (!persistable(key) || typeof value !== 'string') continue;
+        localStorage.setItem(scopedStorageKey(key), value);
+        if (!key.includes(':drawings:')) localStorage.setItem(key, value);
+      }
+    } finally {
+      mirroring = false;
     }
   } catch {
+    mirroring = false;
     /* localStorage fallback */
   }
 }
@@ -71,11 +99,16 @@ export function queueXappStateSave(): void {
     const prefix = `opencharts:${account}:`;
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key?.startsWith(prefix)) continue;
-      const logical = `opencharts:${key.slice(prefix.length)}`;
-      if (isWatchedAddressKey(key) || isWatchedAddressKey(logical)) continue;
+      if (!key || !persistable(key)) continue;
+      if (key.startsWith(prefix)) {
+        const logical = `opencharts:${key.slice(prefix.length)}`;
+        if (!persistable(logical)) continue;
+        const value = localStorage.getItem(key);
+        if (value != null) blob[logical] = value;
+        continue;
+      }
       const value = localStorage.getItem(key);
-      if (value != null) blob[logical] = value;
+      if (value != null) blob[key] = value;
     }
     void remote.set('swapwickstate', blob).catch(() => undefined);
   }, 500);

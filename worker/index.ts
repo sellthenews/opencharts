@@ -1127,6 +1127,13 @@ export async function handleRequest(request: Request, runtime: WorkerRuntime = {
   const res = await dispatch(unwrapSameOriginApi(request), runtime, env);
   const headers = new Headers(res.headers);
   applyApiSecurityHeaders(headers);
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.delete('Access-Control-Allow-Credentials');
+    headers.delete('X-Frame-Options');
+    const policy = headers.get('Content-Security-Policy') ?? '';
+    headers.set('Content-Security-Policy', policy.replace("frame-ancestors 'none'", 'frame-ancestors *'));
+  }
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 

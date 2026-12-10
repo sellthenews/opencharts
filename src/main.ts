@@ -83,7 +83,7 @@ import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
 import { initXappChrome, xappActive } from './dex/xapp';
 import { accountScope, setAccountScope } from './dex/account-scope';
-import { onXamanChange } from './dex/xaman';
+import { onXamanChange, onXappLedger } from './dex/xaman';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -2009,6 +2009,12 @@ document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
   setDock(btn.dataset.dock);
 });
 
+  onXappLedger((id) => {
+    if (lookupDexPair(pairId)?.networkId === id) return;
+    saveDexNetworkId(id);
+    const ref = defaultPairFor(id);
+    if (ref) applySelection('dex', ref.id, true);
+  });
   void loadChart();
   if (dexPanelEl) {
   dexPanel = initDexPanel(dexPanelEl, {

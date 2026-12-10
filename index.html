@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search);
+          var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
+          if (!xapp) return;
+          document.documentElement.classList.add('xapp');
+          document.documentElement.style.background = 'transparent';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html.xapp, html.xapp body { background: transparent !important; }
+    </style>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>Swapwick — XRPL &amp; Xahau DEX Terminal</title>
@@ -345,7 +359,7 @@
             <a id="settings-source" class="more-source" href="https://github.com/sellthenews/opencharts" target="_blank" rel="noopener noreferrer" data-i18n="toolbar.sourceCode">Source code (GitHub)</a>
             <button type="button" role="menuitem" id="settings-privacy">Privacy</button>
             <button type="button" role="menuitem" id="settings-terms">Terms</button>
-            <a class="more-source" href="https://github.com/sellthenews/opencharts/issues" target="_blank" rel="noopener noreferrer">Support</a>
+            <a id="settings-support" class="more-source" href="https://github.com/sellthenews/opencharts/issues" target="_blank" rel="noopener noreferrer">Support</a>
           </div>
         </div>
         <button type="button" id="more-btn" aria-expanded="false" aria-haspopup="dialog" aria-controls="more-pop" title="More" aria-label="More" data-i18n-title="toolbar.more" data-i18n-aria="toolbar.more">
@@ -739,7 +753,7 @@
       <iframe id="legal-overlay-frame" title="Policy"></iframe>
     </div>
     <nav id="xapp-legal" aria-label="Policies">
-      <p>Independent of XRPL Labs and Xaman.</p>
+      <p>Swapwick is an independent app, not affiliated with XRPL Labs or Xaman. <button type="button" id="xapp-support">Support</button> <button type="button" id="xapp-privacy">Privacy</button> <button type="button" id="xapp-terms">Terms</button></p>
       <button type="button" id="xapp-close">Close</button>
     </nav>
     <nav id="xapp-tabs" aria-label="Sections">

@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signOutcomeFromPayloadEvent, xamanTypeRejected } from '../src/dex/xaman.ts';
+import { accountFromXamanOtt, signOutcomeFromPayloadEvent, xamanTypeRejected } from '../src/dex/xaman.ts';
 import { detectXapp, xappTheme } from '../src/dex/xapp.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
@@ -29,6 +29,12 @@ test('Xaman error 711 is the missing transaction-type permission', () => {
   assert.equal(xamanTypeRejected(new Error('Error code 711, see XUMM Dev Console, reference: 98db0698-28ba-4b4c-becd-d2df05c95620')), true);
   assert.equal(xamanTypeRejected(new Error('Kod błędu 711, patrz konsola deweloperska XUMM, odniesienie: 98db0698-28ba-4b4c-becd-d2df05c95620')), true);
   assert.equal(xamanTypeRejected(new Error('Xaman did not return an address')), false);
+});
+
+test('an xApp OTT is a login only with full account access', () => {
+  assert.equal(accountFromXamanOtt({ account: 'rTest', accountaccess: 'FULL' }), 'rTest');
+  assert.equal(accountFromXamanOtt({ account: 'rTest', accountaccess: 'READONLY' }), null);
+  assert.equal(accountFromXamanOtt({ account: 'rTest' }), null);
 });
 
 test('a signed payload stays open until the websocket reports the engine result', () => {

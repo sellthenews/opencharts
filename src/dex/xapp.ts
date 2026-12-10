@@ -3,7 +3,7 @@
 
 /**
  * Xaman xApp detection. The running xApp session itself lives in xaman.ts,
- * on the vendored Xumm SDK. Trades are never wrapped in an XRPL Batch.
+ * on the vendored Xumm SDK.
  */
 
 export interface XappGate {
@@ -70,6 +70,18 @@ export function initXappChrome(): void {
   root.dataset.dock = 'market';
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
+  });
+  document.querySelector('#xapp-privacy')?.addEventListener('click', () => {
+    openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
+  });
+  document.querySelector('#xapp-terms')?.addEventListener('click', () => {
+    openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
+  });
+  const support = 'https://x.com/swapwick';
+  const supportLink = document.querySelector<HTMLAnchorElement>('#settings-support');
+  if (supportLink) supportLink.href = support;
+  document.querySelector('#xapp-support')?.addEventListener('click', () => {
+    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(support));
   });
   document.addEventListener(
     'click',

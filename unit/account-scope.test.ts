@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accountScope, scopedStorageKey, setAccountScope } from '../src/dex/account-scope.ts';
 
-const ADDR = 'rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ';
+const ADDR = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
 
 test('outside an xApp account, storage keys stay global', () => {
   setAccountScope(null);
