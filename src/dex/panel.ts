@@ -9,7 +9,7 @@ import { escapeHtml } from '../html';
 import { ledgerRpc, parseAmmInfo, tradesFromAccountTx } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
 import { lookupDexPair } from '../sources/dex';
-import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
+import { CLASSIC_ADDRESS_RE, DEFAULT_PAIRS, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
 import { snapshotOrderBook } from './market-snapshot';
 import { priceDecimals } from '../ohlc-legend';
@@ -1622,17 +1622,57 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     preview = { tx, summary, warn, orderType, trust };
     signNote = '';
     render();
-    if (tx.TransactionType === 'TrustSet') revealPreview();
-    else {
-      const scroller = document.querySelector<HTMLElement>('#dex-panel');
-      if (scroller && document.documentElement.classList.contains('xapp')) scroller.scrollTop = 0;
+    if (tx.TransactionType === 'TrustSet') {
+      revealPreview();
+      return;
     }
+    if (!document.documentElement.classList.contains('xapp')) return;
+    const scroller = document.querySelector<HTMLElement>('#dex-panel');
+    if (orderType === 'limit' || orderType === 'market') {
+      const pin = signGen;
+      const nudge = (): void => {
+        if (pin !== signGen || !preview) return;
+        revealTradePreview();
+      };
+      requestAnimationFrame(nudge);
+      window.setTimeout(nudge, 80);
+      window.setTimeout(nudge, 320);
+      return;
+    }
+    if (scroller) scroller.scrollTop = 0;
   }
 
   /** The trust-line preview sits under the form. Keep it on screen after the tap. */
   function revealPreview(): void {
     const el = body.querySelector<HTMLElement>('.dex-preview');
     el?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+
+  /** After Review in the xApp, keep the preview and its confirm button above the bottom nav. */
+  function revealTradePreview(): void {
+    const previewEl = body.querySelector<HTMLElement>('.dex-preview');
+    if (!previewEl) return;
+    const button = previewEl.querySelector<HTMLElement>('[data-dex-sign], [data-trust-sign]');
+    const navTop = document.querySelector('#xapp-tabs')?.getBoundingClientRect().top ?? window.innerHeight;
+    const limit = navTop - 8;
+    const boxTop = previewEl.getBoundingClientRect().top;
+    const boxBottom = (button ?? previewEl).getBoundingClientRect().bottom;
+    let delta = boxBottom > limit ? boxBottom - limit : 0;
+    const scroller = scrollableAncestor(previewEl);
+    if (!scroller || Math.abs(delta) < 2) return;
+    const scrollerTop = scroller.getBoundingClientRect().top + 8;
+    if (boxTop - delta < scrollerTop && boxBottom - boxTop <= limit - scrollerTop) delta = boxTop - scrollerTop;
+    scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' });
+  }
+
+  function scrollableAncestor(start: HTMLElement): HTMLElement | null {
+    let node: HTMLElement | null = start.parentElement;
+    while (node) {
+      const style = getComputedStyle(node);
+      if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 2) return node;
+      node = node.parentElement;
+    }
+    return null;
   }
 
   function previewBookLimit(form: HTMLFormElement): void {
@@ -2015,6 +2055,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   /* ---------------- events ---------------- */
 
+  function openHeldInTrade(key: string): void {
+    const asset = assetFromKey(key);
+    const quote = NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP';
+    const raw = asset.issuer
+      ? `gt:${ledger}:${asset.currency}.${asset.issuer}_${quote}`
+      : DEFAULT_PAIRS[ledger]?.id;
+    const id = raw ? (lookupDexPair(raw)?.id ?? raw) : '';
+    document.querySelector<HTMLButtonElement>('[data-xapp-panel="trade"]')?.click();
+    if (id) document.dispatchEvent(new CustomEvent('opencharts:open-pair', { detail: id }));
+  }
+
   root.addEventListener('click', (ev) => {
     const el = ev.target as HTMLElement;
     const go = el.closest<HTMLButtonElement>('[data-sign-main]');
@@ -2070,6 +2121,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const id = `gt:${ledger}:${asset.currency}.${asset.issuer}_${NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP'}`;
         document.dispatchEvent(new CustomEvent('opencharts:open-pair', { detail: lookupDexPair(id)?.id ?? id }));
       }
+      return;
+    }
+    const held = el.closest<HTMLElement>('.hold-card');
+    if (held && xappActive()) {
+      const key = held.querySelector<HTMLElement>('[data-hold-chart]')?.dataset.holdChart;
+      if (key) openHeldInTrade(key);
       return;
     }
     const acct = el.closest<HTMLElement>('[data-acct]');
