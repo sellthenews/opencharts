@@ -154,9 +154,8 @@ export async function fetchHistory(ledger: LedgerId, account: string, limit = 40
     let summary = '';
     if (type === 'OfferCreate') summary = `${fmtAmount(tx.TakerGets as LedgerAmount, n.native)} → ${fmtAmount(tx.TakerPays as LedgerAmount, n.native)}`;
     else if (type === 'Payment') {
-      // Never trust Amount on partial payments: the delivered amount is what arrived.
-      const delivered = item.meta?.delivered_amount ?? (tx.Amount as LedgerAmount);
-      summary = `${tx.Destination === account ? '←' : '→'} ${fmtAmount(delivered, n.native)}`;
+      const delivered = item.meta?.delivered_amount;
+      summary = delivered ? `${tx.Destination === account ? '←' : '→'} ${fmtAmount(delivered, n.native)}` : '';
     } else if (type === 'TrustSet') {
       const lim = tx.LimitAmount as { currency?: string; value?: string } | undefined;
       summary = lim ? `${decodeXrplCurrency(lim.currency ?? '')} ${lim.value}` : '';

@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search);
+          var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
+          if (!xapp) return;
+          document.documentElement.classList.add('xapp');
+          document.documentElement.style.background = 'transparent';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html.xapp, html.xapp body { background: transparent !important; }
+    </style>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>Swapwick — XRPL &amp; Xahau DEX Terminal</title>
@@ -739,7 +753,7 @@
       <iframe id="legal-overlay-frame" title="Policy"></iframe>
     </div>
     <nav id="xapp-legal" aria-label="Policies">
-      <p>Independent of XRPL Labs and Xaman.</p>
+      <p>Not affiliated with XRPL Labs / Xaman. <button type="button" id="xapp-support">Support</button> <button type="button" id="xapp-privacy">Privacy</button> <button type="button" id="xapp-terms">Terms</button></p>
       <button type="button" id="xapp-close">Close</button>
     </nav>
     <nav id="xapp-tabs" aria-label="Sections">

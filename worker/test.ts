@@ -1363,6 +1363,9 @@ test('swapwick.com outside /api can be shielded, and /api is the Worker', async 
   const api = await handleRequest(new Request('https://swapwick.com/api/auth/me'));
   assert.equal(api.status, 503);
   assert.match(api.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
+  assert.equal(api.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(api.headers.get('X-Frame-Options'), null);
+  assert.match(api.headers.get('Content-Security-Policy') ?? '', /frame-ancestors \*/);
 });
 
 const META_TOKENS = {

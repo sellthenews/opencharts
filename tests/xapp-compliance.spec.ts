@@ -12,7 +12,10 @@ test('xApp is transparent, hides Connect, and shows policies', async ({ page }) 
 
   await expect(page.locator('#connect-wallet-btn')).toBeHidden();
   await expect(page.locator('#xapp-legal')).toBeVisible();
-  await expect(page.locator('#xapp-legal')).toContainText('Independent of XRPL Labs');
+  await expect(page.locator('#xapp-legal')).toContainText('Not affiliated with XRPL Labs / Xaman');
+  await expect(page.locator('#xapp-support')).toBeVisible();
+  await expect(page.locator('#xapp-privacy')).toBeVisible();
+  await expect(page.locator('#xapp-terms')).toBeVisible();
   await expect(page.locator('#xapp-legal a[href="./terms.html"]')).toHaveCount(0);
   await page.locator('#settings-btn').click();
   await expect(page.locator('#settings-privacy')).toBeVisible();

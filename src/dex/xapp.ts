@@ -71,6 +71,15 @@ export function initXappChrome(): void {
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
   });
+  document.querySelector('#xapp-privacy')?.addEventListener('click', () => {
+    openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
+  });
+  document.querySelector('#xapp-terms')?.addEventListener('click', () => {
+    openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
+  });
+  document.querySelector('#xapp-support')?.addEventListener('click', () => {
+    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser('https://github.com/sellthenews/opencharts/issues'));
+  });
   document.addEventListener(
     'click',
     (ev) => {

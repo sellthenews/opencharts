@@ -60,7 +60,14 @@ interface XummLike {
   off?(event: string, fn: (...args: unknown[]) => void): void;
   authorize(): Promise<unknown>;
   logout(): Promise<void>;
-  user: { account: Promise<string | undefined> };
+  user: {
+    account: Promise<string | undefined>;
+    networkType?: Promise<string | undefined>;
+    networkId?: Promise<number | string | undefined>;
+  };
+  environment?: {
+    ott?: Promise<XamanOtt | null>;
+  };
   payload?: {
     create(body: unknown, returnErrors?: boolean): Promise<{ uuid?: string } | null>;
     get(uuid: string): Promise<{ response?: { txid?: string | null } } | null>;
@@ -140,6 +147,11 @@ async function ensureSdk(): Promise<XummLike | null> {
   };
   sdk.on('success', () => void refresh());
   sdk.on('retrieved', () => void refresh());
+  sdk.on('networkswitch', (...args: unknown[]) => {
+    const data = (args[0] ?? {}) as Record<string, unknown>;
+    const ledger = ledgerFromXamanNetwork(data.networkType ?? data.network ?? data.nodetype, data.networkId ?? data.networkid);
+    if (ledger) publishXappLedger(ledger);
+  });
   sdk.on('logout', () => {
     state.account = null;
     emit();
@@ -156,6 +168,45 @@ export function xappOtt(): string | null {
   if (typeof location === 'undefined') return null;
   const token = new URLSearchParams(location.search).get('xAppToken')?.trim() ?? '';
   return token || null;
+}
+
+export interface XamanOtt {
+  account?: string;
+  accountaccess?: string;
+  nodetype?: string;
+  networkid?: number;
+  account_info?: { account?: string };
+}
+
+/** The OTT account is a login only when Xaman granted full access. */
+export function accountFromXamanOtt(ott: XamanOtt | null | undefined): string | null {
+  if (!ott || String(ott.accountaccess ?? '').toUpperCase() !== 'FULL') return null;
+  const account = ott.account || ott.account_info?.account || '';
+  return account || null;
+}
+
+/** The xApp OTT names the ledger. Xahau wins over a generic test network. */
+export function ledgerFromXamanNetwork(nodetype: unknown, networkId: unknown): 'xrpl' | 'xahau' | null {
+  const id = Number(networkId);
+  if (id === 21337) return 'xahau';
+  const name = String(nodetype ?? '').toUpperCase();
+  if (name.includes('XAHAU')) return 'xahau';
+  if (name.includes('MAINNET') || name.includes('XRPL') || name.includes('TESTNET') || name.includes('DEVNET')) return 'xrpl';
+  return null;
+}
+
+let xappLedger: 'xrpl' | 'xahau' | null = null;
+const ledgerListeners = new Set<(ledger: 'xrpl' | 'xahau') => void>();
+
+export function onXappLedger(fn: (ledger: 'xrpl' | 'xahau') => void): () => void {
+  ledgerListeners.add(fn);
+  if (xappLedger) fn(xappLedger);
+  return () => ledgerListeners.delete(fn);
+}
+
+function publishXappLedger(ledger: 'xrpl' | 'xahau'): void {
+  xappLedger = ledger;
+  for (const fn of ledgerListeners) fn(ledger);
 }
 
 export async function initXaman(): Promise<void> {
@@ -177,7 +228,12 @@ export async function initXaman(): Promise<void> {
     try {
       const ready = await ensureSdk();
       if (inside && ready) {
-        state.account = (await ready.user.account) ?? null;
+        const ott = await ready.environment?.ott?.catch(() => null) ?? null;
+        state.account = accountFromXamanOtt(ott);
+        const networkType = (await ready.user.networkType) ?? ott?.nodetype;
+        const networkId = (await ready.user.networkId) ?? ott?.networkid;
+        const ledger = ledgerFromXamanNetwork(networkType, networkId);
+        if (ledger) publishXappLedger(ledger);
         const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore;
         if (state.account && store) {
           const { hydrateXappState } = await import('./account-scope');

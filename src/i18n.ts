@@ -77,7 +77,16 @@ export function detectLang(langs: readonly string[] | string | undefined = typeo
   return 'en';
 }
 
+/** Xaman reviews the xApp in English. The browser keeps the saved language. */
+export function xappForcesEnglish(): boolean {
+  if (typeof location === 'undefined') return false;
+  const params = new URLSearchParams(location.search);
+  if (params.get('xapp') === '1' || params.has('xAppToken')) return true;
+  return typeof navigator !== 'undefined' && /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
+}
+
 export function loadLang(): LangId {
+  if (xappForcesEnglish()) return 'en';
   try {
     const raw = localStorage.getItem(LANG_KEY);
     if (isLangId(raw)) return raw;
@@ -226,7 +235,8 @@ export function onLangChange(cb: () => void): () => void {
 }
 
 export function setLang(id: LangId, persist = true): void {
-  const next = isLangId(id) ? id : 'en';
+  const next = xappForcesEnglish() ? 'en' : isLangId(id) ? id : 'en';
+  if (xappForcesEnglish()) persist = false;
   current = next;
   if (persist) {
     try {
