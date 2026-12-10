@@ -47,7 +47,7 @@ import { verificationBadge, verifyToken } from './token-verification';
 
 type Tab = 'book' | 'trade' | 'swap' | 'amm' | 'account';
 const DEX_TAB_KEY = 'opencharts:dex-tab';
-type AcctTab = 'tokens' | 'pnl' | 'pools' | 'nft' | 'orders' | 'history';
+type AcctTab = 'tokens' | 'pnl' | 'pools' | 'orders' | 'history';
 
 
 function fmt(n: number | null | undefined, digits = 6): string {
@@ -817,7 +817,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     { id: 'tokens', key: 'acct.tokens', icon: '<circle cx="8" cy="8" r="5"/>' },
     { id: 'pnl', key: 'acct.pnl', icon: '<path d="M2 12l4-4 3 3 5-6"/>' },
     { id: 'pools', key: 'acct.pools', icon: '<path d="M3 11c2-4 8-4 10 0M3 8c2-4 8-4 10 0"/>' },
-    { id: 'nft', key: 'acct.nft', icon: '<rect x="3" y="3" width="10" height="10" rx="2"/>' },
     { id: 'orders', key: 'acct.orders', icon: '<path d="M3 4h10M3 8h10M3 12h6"/>' },
     { id: 'history', key: 'acct.history', icon: '<circle cx="8" cy="8" r="5"/><path d="M8 5v3l2 2"/>' },
   ];
@@ -1162,8 +1161,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       section = lp
         ? `<p>${escapeHtml(decodeXrplCurrency(lp.currency))} <strong>${fmt(lp.value)}</strong> <span class="dex-muted">${escapeHtml(short(lp.issuer ?? ''))}</span></p>`
         : `<p class="dex-muted">${escapeHtml(t('acct.noPools'))}</p>`;
-    } else if (acctTab === 'nft') {
-      section = `<p class="dex-muted">${escapeHtml(t('acct.noNft'))}</p>`;
     } else if (acctTab === 'orders') {
       section = `<div data-dex-offers>${ordersSection()}</div>`;
     } else {
@@ -1963,7 +1960,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const which = (ev as CustomEvent<string>).detail;
     tab = 'account';
     rememberDexTab(tab);
-    if (which === 'tokens' || which === 'pnl' || which === 'pools' || which === 'nft' || which === 'orders' || which === 'history') acctTab = which;
+    if (which === 'tokens' || which === 'pnl' || which === 'pools' || which === 'orders' || which === 'history') acctTab = which;
     render();
     void refreshAccount();
   });
