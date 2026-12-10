@@ -1231,7 +1231,8 @@ function placeTradePanel(): void {
     tradeHome = document.createComment('dex-home');
     panel.parentElement?.insertBefore(tradeHome, panel);
   }
-  if (TRADE_MQ.matches) {
+  const inXapp = document.documentElement.classList.contains('xapp');
+  if (!inXapp && TRADE_MQ.matches) {
     if (panel.parentElement !== body) body.append(panel);
   } else if (tradeHome.parentNode && panel.parentElement !== tradeHome.parentNode) {
     tradeHome.parentNode.insertBefore(panel, tradeHome.nextSibling);

@@ -8394,6 +8394,8 @@ html.xapp[data-xapp-tab="activity"] #app #dex-panel {
   border: 0 !important;
   border-radius: 0 !important;
   flex: none;
+  padding-bottom: var(--xapp-bottom);
+  box-sizing: border-box;
 }
 
 html.xapp[data-xapp-tab="trade"] #app #sidebar > :not(#dex-panel),

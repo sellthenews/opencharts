@@ -97,16 +97,21 @@ function matchLang(raw: string): LangId | null {
   return null;
 }
 
-/** Map a BCP 47 tag onto a site language. Unsupported tags become English. */
+/** Languages the xApp may select on its own. The website still offers every pack. */
+const XAPP_LANGS = new Set<LangId>(['en', 'pl', 'de', 'es', 'pt', 'ru']);
+
+/** Map a BCP 47 tag onto an xApp language. Other site languages stay English here. */
 export function langFromLocale(tag: string | null | undefined): LangId {
-  return matchLang(tag ?? '') ?? 'en';
+  const matched = matchLang(tag ?? '');
+  if (matched && XAPP_LANGS.has(matched)) return matched;
+  return 'en';
 }
 
-/** Xaman OTT locale, then the browser language. English when neither is a site language. */
+/** Xaman OTT locale, then the browser language. English when that language is not offered in the xApp. */
 export function xappAutoLang(): LangId {
   if (xappOttSeen && xappOttLocale) return langFromLocale(xappOttLocale);
   const nav = typeof navigator !== 'undefined' ? navigator.language : '';
-  return matchLang(nav) ?? 'en';
+  return langFromLocale(nav);
 }
 
 /** Remember the OTT locale and apply it. An empty locale keeps the browser fallback. */

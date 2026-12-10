@@ -1092,7 +1092,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     preview = { tx, summary, warn, orderType };
     signNote = '';
     render();
-    body.querySelector('.dex-preview')?.scrollIntoView({ block: 'nearest' });
+    const scroller = document.querySelector<HTMLElement>('#sidebar');
+    if (scroller && document.documentElement.classList.contains('xapp')) scroller.scrollTop = 0;
   }
 
   function previewBookLimit(form: HTMLFormElement): void {

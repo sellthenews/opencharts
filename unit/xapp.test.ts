@@ -12,8 +12,17 @@ const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
 test('an xApp locale uses a site language, and an unsupported tag stays English', () => {
   assert.equal(langFromLocale('pl-PL'), 'pl');
   assert.equal(langFromLocale('de'), 'de');
-  assert.equal(langFromLocale('zh_CN'), 'zh');
+  assert.equal(langFromLocale('es'), 'es');
   assert.equal(langFromLocale('pt-BR'), 'pt');
+  assert.equal(langFromLocale('ru'), 'ru');
+  assert.equal(langFromLocale('zh_CN'), 'en');
+  assert.equal(langFromLocale('ja'), 'en');
+  assert.equal(langFromLocale('ko'), 'en');
+  assert.equal(langFromLocale('ar'), 'en');
+  assert.equal(langFromLocale('hi'), 'en');
+  assert.equal(langFromLocale('tr'), 'en');
+  assert.equal(langFromLocale('vi'), 'en');
+  assert.equal(langFromLocale('id'), 'en');
   assert.equal(langFromLocale('fr-FR'), 'en');
   assert.equal(langFromLocale(''), 'en');
   assert.equal(langFromLocale(null), 'en');
