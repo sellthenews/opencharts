@@ -8,10 +8,19 @@ export interface OhlcBar {
   close: number;
 }
 
-export function formatOhlcPrice(value: number): string {
+/** Decimal places so a tiny price keeps several significant digits (0.00000612, not 0.000006). */
+export function priceDecimals(value: number): number {
   const abs = Math.abs(value);
-  const digits = abs >= 1000 ? 2 : abs >= 1 ? 4 : 6;
-  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: digits });
+  if (!Number.isFinite(abs) || abs === 0) return 6;
+  if (abs >= 1000) return 2;
+  if (abs >= 1) return 4;
+  const exp = Math.floor(Math.log10(abs));
+  return Math.min(12, Math.max(4, -exp + 4));
+}
+
+export function formatOhlcPrice(value: number): string {
+  const digits = priceDecimals(value);
+  return value.toLocaleString('en-US', { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits });
 }
 
 export function ohlcLegendHtml(bar: OhlcBar, prevClose: number | null): string {

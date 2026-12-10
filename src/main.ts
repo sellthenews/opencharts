@@ -26,7 +26,7 @@ import {
 import { createPriceSeries, writeBaselinePrice, writeSeriesData, writeSeriesUpdate, applyPriceSeriesTheme} from './chart-type-series';
 import { initChartTypeMenu, syncChartTypeChrome } from './chart-type-ui';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
-import { formatOhlcPrice, ohlcLegendHtml } from './ohlc-legend';
+import { formatOhlcPrice, ohlcLegendHtml, priceDecimals } from './ohlc-legend';
 import type { DrawingLayer } from './drawings';
 import { createLazyDrawings } from './drawings-lazy';
 import { IndicatorHost } from './indicators/host';
@@ -613,9 +613,8 @@ function candleOpts(extra: { before?: number; limit?: number } = {}) {
 }
 
 function priceFormatFor(price: number): { type: 'price'; precision: number; minMove: number } {
-  if (price >= 1000) return { type: 'price', precision: 2, minMove: 0.01 };
-  if (price >= 1) return { type: 'price', precision: 4, minMove: 0.0001 };
-  return { type: 'price', precision: 6, minMove: 0.000001 };
+  const precision = priceDecimals(price);
+  return { type: 'price', precision, minMove: 10 ** -precision };
 }
 
 function setStatus(text: string, error = false): void {

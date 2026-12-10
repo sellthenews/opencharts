@@ -10,6 +10,7 @@ import { afterCandleLoad, beginCandleLoad, endCandleLoad } from '../src/sources/
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
 import { displayPairName } from '../src/sources/catalog';
+import { formatOhlcPrice, priceDecimals } from '../src/ohlc-legend';
 
 test('getDexNetwork lists XRPL AMM and Xahau books only', () => {
   assert.equal(getDexNetwork('xrpl')?.kind, 'amm');
@@ -493,6 +494,12 @@ test('parseDexPairId understands dotted XRPL GeckoTerminal ids and invert', () =
   assert.equal(inv?.base, 'XRP');
   assert.equal(inv?.quote, 'RLUSD');
   assert.equal(inv?.invert, true);
+});
+
+test('tiny prices keep significant digits', () => {
+  assert.equal(formatOhlcPrice(0.00000612).replace(/,/g, ''), '0.00000612');
+  assert.ok(priceDecimals(0.00000612) >= 8);
+  assert.ok(priceDecimals(0.8) >= 4 && priceDecimals(0.8) <= 6);
 });
 
 test('native quotes are hidden and other quotes stay in the label', () => {
