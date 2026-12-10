@@ -12,7 +12,11 @@ import { displayPairName, formatPairLabel } from './sources';
 import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
 import { rememberDexPair } from './sources/dex';
 import { loadDexNetworkId } from './sources/dex-networks';
+import { fetchAccount } from './dex/account';
 import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
+import { walletTokenPairs } from './dex/trust-tokens';
+import { onXamanChange } from './dex/xaman';
+import type { LedgerId } from './dex/tx';
 import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
 import { DIRECTORY_ROW_PX, DIRECTORY_WINDOW, directoryWindow } from './watchlist-window';
@@ -224,6 +228,13 @@ export class WatchlistPanel {
   private dirRowPx = DIRECTORY_ROW_PX;
   private stars: string[] = loadStarredPairs();
   private listMode: 'all' | 'stars' = 'all';
+  /** Trust-line rows for the connected Xaman account. Null means no wallet, so the full list stays. */
+  private heldPairs: DexPairRef[] | null = null;
+  private heldAccount = '';
+  private heldLedger = '';
+  private heldLoading = false;
+  private heldSeq = 0;
+  private dirQuoteSeq = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -260,6 +271,7 @@ export class WatchlistPanel {
       this.xrplDirectory = null;
       this.xrplDirectoryLoading = false;
       this.render();
+      if (this.heldAccount) void this.syncHeldTokens(this.heldAccount, true);
     });
     const openFromChip = (ev: Event): void => {
       const chip = (ev.target as HTMLElement).closest<HTMLElement>('[data-asset-pair]');
@@ -270,6 +282,9 @@ export class WatchlistPanel {
     document.querySelector('#asset-strip')?.addEventListener('click', openFromChip);
     document.querySelector('#phone-assets')?.addEventListener('click', openFromChip);
     onLangChange(() => this.render());
+    onXamanChange((next) => {
+      void this.syncHeldTokens(next.account);
+    });
     window.setTimeout(() => void this.refreshQuotes(), 1500);
     this.startTimer();
     this.notifyKrakenPairs();
@@ -791,6 +806,7 @@ export class WatchlistPanel {
     this.paintPhoneAssets(list);
     this.bindDirectoryScroll();
     requestAnimationFrame(() => this.measureDirectoryRow());
+    void this.refreshDirectoryQuotes();
   }
 
   private ensureXrplDirectory(): void {
@@ -801,12 +817,56 @@ export class WatchlistPanel {
       this.xrplDirectory = pairs;
       this.xrplDirectoryLoading = false;
       this.render();
+      if (this.heldAccount) void this.syncHeldTokens(this.heldAccount, true);
     });
   }
 
   private listPairs(): DexPairRef[] {
-    if (loadDexNetworkId() === 'xahau') return [...CURATED_XAHAU_PAIRS];
-    return this.xrplDirectory ?? [];
+    const catalog = loadDexNetworkId() === 'xahau' ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
+    if (this.listMode === 'stars' || !this.heldPairs) return catalog;
+    return this.heldPairs;
+  }
+
+  /** Connected Xaman only. A pasted watch address does not narrow the token list. */
+  private async syncHeldTokens(account: string | null, force = false): Promise<void> {
+    const ledger: LedgerId = loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
+    if (!account) {
+      const changed = this.heldAccount !== '' || this.heldPairs !== null;
+      this.heldAccount = '';
+      this.heldLedger = '';
+      this.heldPairs = null;
+      this.heldLoading = false;
+      if (changed) this.render();
+      return;
+    }
+    if (!force && account === this.heldAccount && ledger === this.heldLedger && this.heldPairs && !this.heldLoading) return;
+    const firstLoad = !(account === this.heldAccount && ledger === this.heldLedger && this.heldPairs);
+    this.heldAccount = account;
+    this.heldLedger = ledger;
+    if (firstLoad) {
+      this.heldPairs = null;
+      this.heldLoading = true;
+      this.render();
+    }
+    const seq = ++this.heldSeq;
+    try {
+      const snap = await fetchAccount(ledger, account);
+      if (seq !== this.heldSeq || this.heldAccount !== account || this.heldLedger !== ledger) return;
+      const native = ledger === 'xahau' ? 'XAH' : 'XRP';
+      const catalog = ledger === 'xahau' ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
+      const rows = walletTokenPairs(catalog, snap.lines, native);
+      for (const row of rows) if (row.kind === 'book') rememberDexPair(row);
+      this.heldPairs = rows;
+    } catch {
+      if (seq !== this.heldSeq || this.heldAccount !== account || this.heldLedger !== ledger) return;
+      const native = ledger === 'xahau' ? 'XAH' : 'XRP';
+      this.heldPairs = walletTokenPairs([], [], native);
+    } finally {
+      if (seq === this.heldSeq && this.heldAccount === account && this.heldLedger === ledger) {
+        this.heldLoading = false;
+        this.render();
+      }
+    }
   }
 
   private directoryEntries(): Array<{ label: string } | { pair: DexPairRef }> {
@@ -823,7 +883,7 @@ export class WatchlistPanel {
       entries.push({ label: t('watch.starred') });
       for (const pair of starred) entries.push({ pair });
     }
-    if (loadDexNetworkId() === 'xahau') {
+    if (loadDexNetworkId() === 'xahau' || (this.heldPairs && this.listMode !== 'stars')) {
       for (const pair of rest) entries.push({ pair });
       return entries;
     }
@@ -846,18 +906,59 @@ export class WatchlistPanel {
   private directoryRow(pair: DexPairRef): string {
     const label = displayPairName(pair.label);
     const on = this.stars.includes(pair.id);
+    const ticker = this.quotes.get(`dex:${pair.id}`);
+    const last = ticker ? formatPrice(ticker.last) : '—';
+    const chg = ticker ? formatPct(ticker.change24hPct) : '—';
+    const dir = ticker?.change24hPct == null || ticker.change24hPct === 0 ? '' : ticker.change24hPct > 0 ? ' up' : ' down';
     return `<div class="watch-row is-token" role="button" tabindex="0" data-source="dex" data-pair="${escapeHtml(pair.id)}">
       <button type="button" class="watch-star${on ? ' is-on' : ''}" data-star="${escapeHtml(pair.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? t('watch.unstar') : t('watch.star')}">${on ? '★' : '☆'}</button>
       ${assetIconHtml('dex', pair.id, label)}
       <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>
       <span class="watch-ex">DEX</span>
-      <span class="watch-last">—</span>
-      <span class="watch-chg">—</span>
+      <span class="watch-last">${escapeHtml(last)}</span>
+      <span class="watch-chg${dir}">${escapeHtml(chg)}</span>
     </div>`;
+  }
+
+  /** Visible token rows use the same DEX ticker as the rest of the list. */
+  private async refreshDirectoryQuotes(): Promise<void> {
+    const rows = [...this.root.querySelectorAll<HTMLElement>('.watch-row.is-token[data-pair]')];
+    const seq = ++this.dirQuoteSeq;
+    const src = getSource('dex');
+    if (!src || !rows.length) return;
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < rows.length) {
+        const pairId = rows[cursor++]?.dataset.pair;
+        if (!pairId) continue;
+        const key = `dex:${pairId}`;
+        const known = this.quotes.get(key);
+        if (known) {
+          this.paintDirectoryQuote(pairId, known);
+          continue;
+        }
+        try {
+          const ticker = await src.fetchTicker(pairId as PairId);
+          if (seq !== this.dirQuoteSeq) return;
+          this.quotes.set(key, ticker);
+          this.paintDirectoryQuote(pairId, ticker);
+        } catch {
+          /* leave the dash */
+        }
+      }
+    };
+    const n = Math.min(4, rows.length);
+    await Promise.all(Array.from({ length: n }, () => worker()));
+  }
+
+  private paintDirectoryQuote(pairId: string, ticker: Ticker): void {
+    const sel = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(pairId) : pairId.replace(/"/g, '\\"');
+    this.root.querySelectorAll<HTMLElement>(`.watch-row.is-token[data-pair="${sel}"]`).forEach((row) => this.paintRow(row, ticker));
   }
 
   private xrplDirectoryRows(): string {
     this.ensureXrplDirectory();
+    if (this.heldLoading && this.listMode !== 'stars') return '';
     const entries = this.directoryEntries();
     if (!entries.length) return '';
     const body = this.root.querySelector('.watch-body');
@@ -883,6 +984,7 @@ export class WatchlistPanel {
       host.style.setProperty('--dir-start', String(start));
       host.innerHTML = entries.slice(start, end).map((entry) => this.directoryEntryHtml(entry)).join('');
       hydrateAssetIcons(host);
+      void this.refreshDirectoryQuotes();
     });
   }
 
