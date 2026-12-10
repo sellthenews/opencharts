@@ -8647,6 +8647,18 @@ html.xapp[data-xapp-tab="activity"] #app #dex-panel {
   padding-top: 8px;
 }
 
+html.xapp[data-xapp-tab="chart"] #dex-panel {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="activity"] .dex-tabs {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="trade"] [data-dex-tab="account"] {
+  display: none !important;
+}
+
 @media (max-width: 430px) {
   html.xapp .toolbar {
     height: auto;

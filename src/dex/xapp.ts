@@ -107,7 +107,8 @@ export function setXappPanel(panel: XappPanel): void {
     document.dispatchEvent(new CustomEvent('opencharts:list-mode', { detail: panel === 'stars' ? 'stars' : 'all' }));
   } else if (panel === 'activity') {
     clickControl('#side-tab-trade');
-    document.dispatchEvent(new CustomEvent('opencharts:show-account', { detail: 'history' }));
+    clickControl('[data-dex-tab="account"]');
+    document.dispatchEvent(new CustomEvent('opencharts:show-account', { detail: 'tokens' }));
   }
   placeXappFrame();
   requestAnimationFrame(() => {
