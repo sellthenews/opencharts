@@ -130,7 +130,19 @@ export interface DexPanelApi {
   setVisible(on: boolean): void;
 }
 
+type DexHost = HTMLElement & {
+  __dexApi?: DexPanelApi;
+  __dexNet?: { fn: (ledger: LedgerId) => void };
+};
+
 export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: LedgerId) => void }): DexPanelApi {
+  const host = root as DexHost;
+  if (host.__dexApi && host.__dexNet) {
+    host.__dexNet.fn = opts.onNetwork;
+    return host.__dexApi;
+  }
+  const netSlot = { fn: opts.onNetwork };
+  host.__dexNet = netSlot;
   clearWatchedAddresses();
   let watchedAddress = '';
   let ledger: LedgerId = 'xrpl';
@@ -2044,11 +2056,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     historyHtml = '';
     account = null;
     accountErr = '';
-    requestPnl(addr);
+    const showAccount = xappActive()
+      ? document.documentElement.dataset.xappTab === 'activity'
+      : tab === 'account';
+    if (showAccount) requestPnl(addr);
     if (tab === 'account') render();
     await loadAccount();
     render();
-    void loadOffersAndHistory();
+    if (showAccount) void loadOffersAndHistory();
     if (tab === 'amm') {
       await loadAmm();
       render();
@@ -2083,7 +2098,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const net = el.closest<HTMLElement>('[data-dex-net]');
     if (net) {
       const id = net.dataset.dexNet as LedgerId;
-      if (id !== ledger) opts.onNetwork(id);
+      if (id !== ledger) netSlot.fn(id);
       return;
     }
     const sortBtn = el.closest<HTMLButtonElement>('[data-hold-sort]');
@@ -2351,7 +2366,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (visible) render();
   });
 
-  return {
+  const api: DexPanelApi = {
     setPair(sourceId: string, pairId: string): void {
       if (sourceId !== 'dex') return;
       const ref = lookupDexPair(pairId);
@@ -2408,4 +2423,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
     },
   };
+  host.__dexApi = api;
+  return api;
 }

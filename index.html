@@ -76,7 +76,7 @@
           var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
           if (xapp) {
             document.documentElement.classList.add('xapp');
-            document.documentElement.dataset.xappTab = 'chart';
+            document.documentElement.dataset.xappTab = 'trade';
             document.documentElement.dataset.theme = 'swapwick';
           }
         } catch (e3) {}
@@ -738,7 +738,7 @@
         </div>
       </div>
     </div>
-    <script type="module" src="./src/main.ts"></script>
+    <script type="module" src="./src/boot.ts"></script>
 
       <div id="backup-modal" hidden>
       <div class="fib-modal-backdrop"></div>
