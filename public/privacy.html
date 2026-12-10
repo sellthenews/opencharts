@@ -76,7 +76,7 @@
         There is no Swapwick account. Drawings and chart settings stay in this browser, or in the Xaman user store when the xApp is open, under your r-address.
       </p>
       <h2>Fees</h2>
-      <p>A market swap pays the Swapwick fee: 0.20% (20 bps), 0.15% from 10,000 XRP, and 0.10% from 100,000 XRP. Limit orders are 0. An AMM deposit pays 0.10% (10 bps). A stored referrer receives 25% of that fee; the rest goes to the fee wallet <code>rEo9s1W4u1R5STTB287JxhxffSxDftVkPJ</code>. You can decline the signature.</p>
+      <p>Swapwick does not add its own charge. You sign one transaction in Xaman. Xaman shows its own service fee on the sign screen, and the ledger charges its network fee.</p>
       <h2>What the page talks to</h2>
       <ul>
         <li>XRPL and Xahau public ledger nodes (order books, AMM, account history).</li>
@@ -84,7 +84,6 @@
         <li>A Cloudflare Worker, for ledger proxy, feedback, and the Xaman public API key.</li>
         <li>Xaman, to exchange the one-time token, sign transactions, and optionally store drawings.</li>
         <li>Wallet address lookups on the public ledger when you paste or watch an r-address.</li>
-        <li>Referral addresses from <code>?ref=</code>, stored in this browser.</li>
       </ul>
       <h2>What we do not do</h2>
       <p>Swapwick does not ask for a seed or secret key, does not show ads, and does not sell data. Charts, prices, and labels are not investment advice.</p>

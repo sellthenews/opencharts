@@ -3,7 +3,7 @@
 
 /**
  * Xaman xApp detection. The running xApp session itself lives in xaman.ts,
- * on the vendored Xumm SDK. Trades are never wrapped in an XRPL Batch.
+ * on the vendored Xumm SDK.
  */
 
 export interface XappGate {

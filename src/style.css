@@ -4765,10 +4765,18 @@ html[data-mode="dex"] .sym-source {
 .dex-sign-main { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 14px; color: #fff; font-weight: 800; font-size: 16px; background: linear-gradient(90deg, #14b8a6, #7c3aed); }
 .dex-custody { font-size: 11px; color: #94a3b8; }
 
+#dex-panel,
+.dex-body,
+#sidebar {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .dex-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 8px 10px;
 }
 
@@ -4984,20 +4992,7 @@ html[data-mode="dex"] .sym-source {
   margin-top: 6px;
 }
 
-.xapp-fee {
-  display: none;
-}
-
-html.xapp .xapp-fee {
-  display: block;
-  margin: 8px 0 6px;
-  font-size: 16px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.dex-preview li.is-up,
-html.xapp .xapp-fee.is-up {
+.dex-preview li.is-up {
   color: var(--up);
 }
 
@@ -7324,7 +7319,11 @@ textarea,
 .acct-pills {
   display: flex;
   gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   margin: 8px 0 10px;
   padding: 2px 0;
 }
@@ -8091,32 +8090,38 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     display: none !important;
   }
 
-  html.xapp #xapp-legal {
-    display: flex !important;
+  html.xapp #xapp-close {
     position: fixed;
     top: 6px;
     right: 8px;
-    bottom: auto;
-    left: auto;
     z-index: 50;
-    width: auto;
-    height: 40px;
-    padding: 0;
-    background: transparent;
-    border: 0;
   }
 
-  html.xapp #xapp-legal p {
-    display: block;
+  html.xapp #xapp-legal {
+    display: flex !important;
+    flex-direction: column;
     position: fixed;
+    top: auto;
     left: 0;
     right: 0;
     bottom: calc(56px + env(safe-area-inset-bottom, 0px));
     z-index: 45;
-    margin: 0;
-    padding: 6px 8px;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    padding: 4px 8px;
     background: var(--panel);
+    border: 0;
     border-top: 1px solid var(--border);
+  }
+
+  html.xapp #xapp-legal p {
+    display: block;
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
     white-space: normal;
     overflow: visible;
     text-overflow: unset;
@@ -8125,7 +8130,7 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
   }
 
   html.xapp #app {
-    padding-bottom: calc(56px + 4.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(56px + 2.8rem + env(safe-area-inset-bottom, 0px));
   }
 
   html.xapp .toolbar {

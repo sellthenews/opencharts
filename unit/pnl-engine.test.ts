@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FEE_WALLET_ADDRESS } from '../src/config/fees.ts';
 import { memoryTxCache, type HistoryCache } from '../src/dex/tx-cache.ts';
 import {
   assetKey,
@@ -29,7 +28,7 @@ import type { XrplRpc } from '../src/dex/xrpl-nodes.ts';
 const ISSUER = 'rIssuerIssuerIssuerIssuerIssuers';
 const LP_ISSUER = 'rLpIssuerLpIssuerLpIssuerLpIssu';
 const ACCOUNT = 'rTrader';
-const ADDR = FEE_WALLET_ADDRESS;
+const ADDR = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
 
 function close(actual: number, expected: number, eps = 1e-8): void {
   assert.ok(Math.abs(actual - expected) <= eps, `${actual} != ${expected}`);
