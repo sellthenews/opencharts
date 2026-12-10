@@ -299,7 +299,7 @@ export const messages: Record<string, string> = {
     'dex.withdraw': 'Wypłać',
     'dex.withdrawAll': 'Wypłać wszystko',
     'dex.worstPrice': 'Najgorsza cena',
-    'dex.xamanNotReady': 'Logowanie Xaman nie jest jeszcze skonfigurowane',
+    'dex.xamanNotReady': 'Podpisywanie w Xaman nie jest jeszcze dostępne',
     'dex.youGetMin': 'Dostaniesz co najmniej',
     'dex.youPayMax': 'Zapłacisz najwyżej',
     'ind.title': 'Wskaźniki',
