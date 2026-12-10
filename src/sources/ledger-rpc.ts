@@ -193,6 +193,54 @@ function networkRpcUrls(network: DexNetwork, method?: string): string[] {
   return urls.filter((url) => !/honeycluster\.io|ripple\.com:51234/i.test(url));
 }
 
+type LedgerAttempt = { ok: true; result: Record<string, unknown> } | { ok: false; retryable: boolean };
+
+/** First successful reply wins. A Worker 418 is not a success. */
+export function firstLedgerAttempt(jobs: Array<Promise<LedgerAttempt>>): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  return new Promise((resolve) => {
+    let left = jobs.length;
+    let retryable = false;
+    if (!left) {
+      resolve({ result: null, retryable: false });
+      return;
+    }
+    for (const job of jobs) {
+      job.then((attempt) => {
+        if (attempt.ok) {
+          resolve({ result: attempt.result, retryable: false });
+          return;
+        }
+        if (attempt.retryable) retryable = true;
+        if (--left === 0) resolve({ result: null, retryable });
+      }).catch(() => {
+        retryable = true;
+        if (--left === 0) resolve({ result: null, retryable });
+      });
+    }
+  });
+}
+
+/** Browser path: xrpl.ws, xrplcluster, and the Worker proxy (it can reach honeycluster) run together. */
+export async function raceLedgerRound(urls: string[], payload: unknown, proxy: string | null): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  const jobs: Array<Promise<LedgerAttempt>> = urls.map(async (url): Promise<LedgerAttempt> => {
+    const outcome = await callOfficialRpc(url, payload);
+    if (outcome.ok) return { ok: true, result: outcome.result };
+    return { ok: false, retryable: outcome.retryable };
+  });
+  if (proxy) {
+    jobs.push((async () => {
+      try {
+        return { ok: true, result: await callWorkerRpc(proxy, payload) };
+      } catch (err) {
+        const message = ledgerErrorMessage(err);
+        if (isWorkerOverQuota(message)) return { ok: false, retryable: false };
+        return { ok: false, retryable: isRetryableLedgerError(message) };
+      }
+    })());
+  }
+  return firstLedgerAttempt(jobs);
+}
+
 export async function ledgerRpc<T = Record<string, unknown>>(
   network: DexNetwork,
   method: LedgerRpcMethod,
@@ -202,8 +250,21 @@ export async function ledgerRpc<T = Record<string, unknown>>(
   const urls = networkRpcUrls(network, method);
   if (!urls.length) throw new Error(`No official RPC for ${network.name}`);
   const payload = { method, params: [params] };
-  let lastErr: Error | null = null;
   const attempts = Math.max(1, opts?.attempts ?? RPC_ATTEMPTS);
+  if (typeof window !== 'undefined') {
+    const proxy = workerRpcUrl(network.id);
+    let lastErr: Error | null = null;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const round = await raceLedgerRound(urls, payload, proxy);
+      if (round.result) return round.result as T;
+      lastErr = new Error(`${network.name} RPC unavailable`);
+      if (!round.retryable || attempt === attempts - 1) break;
+      ledgerRetryListener?.(attempt + 1);
+      await sleep(retryDelayMs(lastErr.message, attempt));
+    }
+    throw lastErr ?? new Error(`${network.name} RPC unavailable`);
+  }
+  let lastErr: Error | null = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
     let retryable = false;
     let sawReachable = false;
