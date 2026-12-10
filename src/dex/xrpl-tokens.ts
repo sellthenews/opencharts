@@ -105,12 +105,26 @@ function rowsFromBody(body: unknown): XrplTokenRow[] {
   return out.slice(0, 400);
 }
 
+const XRPLMETA_TOKENS = 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
+
 async function fetchRows(): Promise<XrplTokenRow[]> {
   const proxy = getStocksProxyUrl();
-  const url = proxy ? `${proxy}/dex/xrpl/tokens` : 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return rowsFromBody(await res.json());
+  const urls = proxy ? [`${proxy}/dex/xrpl/tokens`, XRPLMETA_TOKENS] : [XRPLMETA_TOKENS];
+  let last = 'no token list';
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) {
+        last = `HTTP ${res.status}`;
+        continue;
+      }
+      const rows = rowsFromBody(await res.json());
+      if (rows.length) return rows;
+    } catch (err) {
+      last = err instanceof Error ? err.message : String(err);
+    }
+  }
+  throw new Error(last);
 }
 
 /** Top XRPL tokens by 24h volume. Cached for six hours. Curated pairs stay in the caller. */
