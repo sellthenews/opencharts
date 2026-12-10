@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { currencyCode, getDexNetwork, rippleToUnix, unixToRipple, amountValue, RIPPLE_EPOCH } from '../src/sources/dex-networks';
-import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, proxyThenOneNode, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, setLedgerLinkForTests, slowLinkFromHints, slowScriptTransfer, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, proxyThenOneNode, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, setLedgerLinkForTests, slowLinkFromHints, slowScriptTransfer, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount, winnerThenOther } from '../src/sources/ledger-rpc';
 import { afterCandleLoad, beginCandleLoad, endCandleLoad } from '../src/sources/candle-priority';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
@@ -261,6 +261,40 @@ test('a slow link asks one public node, then the worker', async () => {
     assert.equal(calls.some((url) => url.includes('other.example')), false);
     assert.equal(calls.filter((url) => url.includes('fallback.example')).length, 1);
     assert.equal(calls.filter((url) => url.includes('workers.dev')).length, 1);
+  } finally {
+    setLedgerFetchForTests(null);
+    setLedgerLinkForTests(null);
+  }
+});
+
+test('a stuck winner fails over to the other node before the long timeout', async () => {
+  setLedgerFetchForTests(async (input, init) => {
+    const url = String(input);
+    if (url.includes('stuck.example')) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 5_000);
+        init?.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        });
+      });
+      return new Response('late', { status: 200 });
+    }
+    return new Response(JSON.stringify({ result: { status: 'success', node: 'other' } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  const started = Date.now();
+  try {
+    const round = await winnerThenOther(
+      'https://stuck.example/',
+      ['https://other.example/', 'https://proxy.workers.dev/dex/rpc/xrpl'],
+      { method: 'server_info', params: [{}] },
+      40,
+    );
+    assert.equal((round.result as { node?: string } | null)?.node, 'other');
+    assert.ok(Date.now() - started < 1_000);
   } finally {
     setLedgerFetchForTests(null);
     setLedgerLinkForTests(null);

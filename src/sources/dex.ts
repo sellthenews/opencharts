@@ -353,6 +353,24 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   let candles: Candle[] = [];
   if (pair.kind === 'amm' && pair.account) {
     const live = { ...pair };
+    const slow = ledgerUsesSingleProxy();
+    if (!slow && opts?.before == null) {
+      const buckets = sampleTimes(interval, lastTime, initialSampleCount(interval, true));
+      const [info, samples] = await Promise.all([
+        ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' }, { attempts: 1 }).catch(() => null),
+        sampleAmmPrices(network, live, buckets, 1, sampleDeadline).catch(() => [] as { time: number; price: number }[]),
+      ]);
+      const snap = info ? parseAmmInfo(info, network.native) : null;
+      if (snap) {
+        live.account = snap.account;
+        if (snap.amount.currency) live.base = currencyCode(snap.amount.currency) || live.base;
+        if (snap.amount2.currency) live.quote = currencyCode(snap.amount2.currency) || live.quote;
+        live.label = `${live.base}/${live.quote}`;
+        rememberDexPair(live);
+      }
+      if (snap && Number.isFinite(snap.price)) appendLastPrice(candles, lastTime, snap.price);
+      candles = mergeCandlePreferTrades(candles, candlesFromSamples(samples, step));
+    } else {
     const info = await retryLedger(() => ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' }, { attempts: 1 }));
     const snap = parseAmmInfo(info, network.native);
     if (snap) {
@@ -375,7 +393,6 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
       appendLastPrice(candles, lastTime, snap.price);
     }
     const oldestTrade = candles[0]?.time;
-    const slow = ledgerUsesSingleProxy();
     const want = firstPaint ? (slow ? 4 : firstSamples) : slow ? Math.min(sampleCount, 8) : sampleCount;
     const buckets = sampleTimes(interval, lastTime, want).filter((t) => !oldestTrade || t < oldestTrade - step);
     if (buckets.length) {
@@ -386,23 +403,28 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
         /* keep trades / current price already collected */
       }
     }
+    }
   } else if (pair.kind === 'book') {
     const history = opts?.before != null;
     const slow = ledgerUsesSingleProxy();
-    const buckets = sampleTimes(interval, lastTime, history || !firstPaint ? (slow ? Math.min(sampleCount, 8) : sampleCount) : slow ? 4 : firstSamples);
-    // History is the chart. On a slow link the samples are the first paint, so skip the extra live mid.
+    const buckets = sampleTimes(interval, lastTime, slow ? (history || !firstPaint ? Math.min(sampleCount, 8) : 4) : sampleCount);
     let mid: number | null = null;
-    if (!history && !slow) {
-      const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', sampleAttempts));
-      mid = quote.mid;
-    }
-    try {
-      const samples = await sampleBookPrices(network, pair, buckets, sampleAttempts, sampleDeadline);
+    if (slow) {
+      try {
+        const samples = await sampleBookPrices(network, pair, buckets, sampleAttempts, sampleDeadline);
+        candles = history ? mergeSamples([], samples) : candlesFromSamples(samples, step);
+      } catch {
+        candles = [];
+      }
+    } else {
+      const [liveMid, samples] = await Promise.all([
+        history ? Promise.resolve(null) : fetchBookMid(network, pair, 'validated', 1).then((quote) => quote.mid).catch(() => null),
+        sampleBookPrices(network, pair, buckets, 1, sampleDeadline).catch(() => [] as { time: number; price: number }[]),
+      ]);
+      mid = liveMid;
       candles = history ? mergeSamples([], samples) : candlesFromSamples(samples, step);
-    } catch {
-      candles = [];
+      if (mid != null && !history) appendLastPrice(candles, lastTime, mid);
     }
-    if (mid != null && !history) appendLastPrice(candles, lastTime, mid);
     if (!candles.length && mid == null) throw new Error('Order book: no quotes');
   } else {
     throw new Error('Unexpected ledger pair kind');
