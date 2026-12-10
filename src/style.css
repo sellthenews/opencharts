@@ -6812,8 +6812,13 @@ html[dir="rtl"] #intro-lang-menu {
 }
 
 @media (max-width: 500px) {
-  html:not(.xapp) #mobile-nav {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  html:not(.xapp) #mobile-nav,
+  html.xapp #xapp-tabs {
+    bottom: 0;
+  }
+
+  .phone-dock {
+    display: none !important;
   }
 }
 
@@ -7841,4 +7846,199 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
   overflow: auto;
   border-top: 1px solid var(--border);
   background: var(--panel);
+}
+
+/* Phones ≤430px: one scroll column. Chart 52dvh, trade card directly under it, nav on the bottom edge. */
+@media (max-width: 430px) {
+  html,
+  body,
+  #app {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    padding-top: 52px;
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    height: 52px;
+    min-height: 52px;
+  }
+
+  #workspace,
+  .workspace-body {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 1 1 auto;
+    overflow: visible;
+    padding-bottom: 0 !important;
+  }
+
+  .workspace-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #workspace {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .chart-column,
+  #charts,
+  #chart-wrap {
+    height: 52dvh !important;
+    min-height: 52dvh !important;
+    max-height: 52dvh !important;
+    flex: 0 0 52dvh !important;
+  }
+
+  #ohlc-legend.is-compact {
+    left: 10px;
+    top: 8px;
+    transform: none;
+    max-width: calc(100% - 78px);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  #ohlc-legend.is-compact .ohlc-price {
+    font-weight: 600;
+  }
+
+  #ohlc-legend.is-compact .ohlc-chg[data-dir="down"] {
+    color: var(--down, #ef5350);
+    margin-left: 8px;
+  }
+
+  #ohlc-legend.is-compact .ohlc-chg[data-dir="up"] {
+    color: var(--up, #26a69a);
+    margin-left: 8px;
+  }
+
+  #ind-labels,
+  .site-foot,
+  .wallet-pnl.is-collapsed,
+  #phone-dock {
+    display: none !important;
+  }
+
+  html.xapp #xapp-legal {
+    display: flex !important;
+    position: fixed;
+    top: 6px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    z-index: 50;
+    width: auto;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  html.xapp #xapp-legal p {
+    display: none;
+  }
+
+  html.xapp .toolbar {
+    padding-right: 56px;
+  }
+
+  .wallet-pnl:not(.is-collapsed) {
+    display: flex !important;
+    position: fixed;
+    z-index: 35;
+    left: 0;
+    right: 0;
+    top: 52px;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    background: var(--bg);
+  }
+
+  #scale-btns {
+    right: 2px;
+    bottom: 0;
+    flex-direction: row;
+    gap: 2px;
+  }
+
+  #scale-btns button {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  #app:not(.phone-panel) #sidebar,
+  html.xapp[data-xapp-tab="chart"] #sidebar {
+    display: contents !important;
+  }
+
+  #app:not(.phone-panel) #dex-panel,
+  html.xapp[data-xapp-tab="chart"] #dex-panel {
+    display: flex !important;
+    position: relative;
+    order: 2;
+    width: auto;
+    max-width: calc(100% - 16px);
+    margin: 0 8px 10px;
+    min-height: 0;
+    max-height: none;
+    flex: 0 0 auto;
+    overflow: visible;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--panel) 96%, white 4%);
+  }
+
+  html:not(.xapp) #mobile-nav,
+  html.xapp #xapp-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    min-height: 56px;
+    height: auto;
+    margin: 0;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+    background: var(--bar);
+    border-top: 1px solid var(--border);
+  }
+
+  html:not(.xapp) #mobile-nav button,
+  html.xapp #xapp-tabs button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 13px;
+    line-height: 16px;
+  }
 }
