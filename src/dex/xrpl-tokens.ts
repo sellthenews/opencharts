@@ -11,10 +11,12 @@ export interface XrplTokenRow {
   name: string | null;
   icon: string | null;
   volume: number;
+  /** Sum of the token's AMM pools, both sides, valued in XRP. */
+  ammXrp: number;
 }
 
 const TTL_MS = 6 * 60 * 60 * 1000;
-const STORAGE_KEY = 'opencharts:xrpl-tokens';
+const STORAGE_KEY = 'opencharts:xrpl-tokens:v2';
 
 let cache: { at: number; pairs: DexPairRef[] } | null = null;
 let inflight: Promise<DexPairRef[]> | null = null;
@@ -59,8 +61,8 @@ function readStored(): DexPairRef[] | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { at?: number; rows?: XrplTokenRow[] };
-    if (!parsed.at || !Array.isArray(parsed.rows) || Date.now() - parsed.at > TTL_MS) return null;
+    const parsed = JSON.parse(raw) as { at?: number; ranked?: boolean; rows?: XrplTokenRow[] };
+    if (!parsed.ranked || !parsed.at || !Array.isArray(parsed.rows) || Date.now() - parsed.at > TTL_MS) return null;
     return pairsFromXrplRows(parsed.rows);
   } catch {
     return null;
@@ -68,11 +70,22 @@ function readStored(): DexPairRef[] | null {
 }
 
 function writeStored(rows: XrplTokenRow[]): void {
+  if (!rows.some((row) => row.ammXrp > 0)) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ at: Date.now(), rows }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ at: Date.now(), ranked: true, rows }));
   } catch {
     /* quota */
   }
+}
+
+export function sortXrplTokenRows(rows: XrplTokenRow[]): XrplTokenRow[] {
+  return [...rows].sort((a, b) => {
+    const aAmm = a.ammXrp > 0;
+    const bAmm = b.ammXrp > 0;
+    if (aAmm !== bAmm) return aAmm ? -1 : 1;
+    if (a.ammXrp !== b.ammXrp) return b.ammXrp - a.ammXrp;
+    return b.volume - a.volume || a.code.localeCompare(b.code);
+  });
 }
 
 function rowsFromBody(body: unknown): XrplTokenRow[] {
@@ -81,9 +94,10 @@ function rowsFromBody(body: unknown): XrplTokenRow[] {
   const out: XrplTokenRow[] = [];
   for (const row of tokens) {
     if (!row || typeof row !== 'object') continue;
-    const token = row as XrplTokenRow & { meta?: { token?: { name?: unknown; icon?: unknown } }; metrics?: { volume_24h?: unknown } };
+    const token = row as XrplTokenRow & { meta?: { token?: { name?: unknown; icon?: unknown } }; metrics?: { volume_24h?: unknown }; ammXrp?: unknown };
+    const ammXrp = Number(token.ammXrp);
     if (typeof token.code === 'string' && typeof token.issuer === 'string' && typeof token.volume === 'number') {
-      out.push(token);
+      out.push({ ...token, ammXrp: Number.isFinite(ammXrp) ? ammXrp : 0 });
       continue;
     }
     const currency = String((token as { currency?: unknown }).currency ?? '');
@@ -99,10 +113,10 @@ function rowsFromBody(body: unknown): XrplTokenRow[] {
       name: typeof name === 'string' && name.trim() ? name.trim() : null,
       icon: typeof icon === 'string' && icon.startsWith('https://') ? icon : null,
       volume: Number.isFinite(volume) ? volume : 0,
+      ammXrp: Number.isFinite(ammXrp) ? ammXrp : 0,
     });
   }
-  out.sort((a, b) => b.volume - a.volume);
-  return out.slice(0, 400);
+  return sortXrplTokenRows(out).slice(0, 400);
 }
 
 const XRPLMETA_TOKENS = 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
@@ -127,7 +141,7 @@ async function fetchRows(): Promise<XrplTokenRow[]> {
   throw new Error(last);
 }
 
-/** Top XRPL tokens by 24h volume. Cached for six hours. Curated pairs stay in the caller. */
+/** XRPL tokens, largest AMM pool first. Tokens with no pool follow, by 24h volume. Cached for six hours once AMM sizes are present. */
 export async function loadXrplTokenPairs(): Promise<DexPairRef[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.pairs;
   const stored = readStored();

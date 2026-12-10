@@ -3,12 +3,12 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pairsFromXrplRows, xrplListedIcon, type XrplTokenRow } from '../src/dex/xrpl-tokens';
+import { pairsFromXrplRows, sortXrplTokenRows, xrplListedIcon, type XrplTokenRow } from '../src/dex/xrpl-tokens';
 
 test('XRPL rows become XRP pairs sorted as given, with names and icons', () => {
   const rows: XrplTokenRow[] = [
-    { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', code: 'RLUSD', name: 'Ripple USD', icon: 'https://s2.xrplmeta.org/icon/rlusd.png', volume: 90 },
-    { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', code: 'PHNIX', name: 'Phoenix', icon: null, volume: 10 },
+    { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', code: 'RLUSD', name: 'Ripple USD', icon: 'https://s2.xrplmeta.org/icon/rlusd.png', volume: 90, ammXrp: 10 },
+    { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', code: 'PHNIX', name: 'Phoenix', icon: null, volume: 10, ammXrp: 0 },
   ];
   const pairs = pairsFromXrplRows(rows);
   assert.equal(pairs[0]?.base, 'RLUSD');
@@ -18,4 +18,14 @@ test('XRPL rows become XRP pairs sorted as given, with names and icons', () => {
   assert.equal(pairs[1]?.baseIssuer, 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN');
   assert.match(pairs[1]?.id ?? '', /rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN/);
   assert.equal(xrplListedIcon('RLUSD', 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De'), 'https://s2.xrplmeta.org/icon/rlusd.png');
+});
+
+test('AMM size outranks volume, and tokens without a pool stay in volume order', () => {
+  const rows = sortXrplTokenRows([
+    { currency: 'SOLO', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', code: 'SOLO', name: null, icon: null, volume: 80, ammXrp: 0 },
+    { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', code: 'RLUSD', name: null, icon: null, volume: 5, ammXrp: 100 },
+    { currency: 'PHNIX', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', code: 'PHNIX', name: null, icon: null, volume: 1, ammXrp: 4000 },
+    { currency: 'CORE', issuer: 'rcoreNywaoz2ZCQ8Lg2EbSLnGuRBmun6D', code: 'CORE', name: null, icon: null, volume: 20, ammXrp: 0 },
+  ]);
+  assert.deepEqual(rows.map((row) => row.code), ['PHNIX', 'RLUSD', 'SOLO', 'CORE']);
 });

@@ -1,6 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+const WATCHED_ADDRESS_KEYS = ['opencharts:watch-wallet', 'opencharts:dex-watch-address'];
+
+export function isWatchedAddressKey(key: string): boolean {
+  return WATCHED_ADDRESS_KEYS.includes(key) || key.endsWith(':watch-wallet') || key.endsWith(':dex-watch-address');
+}
+
+/** Drop typed watch addresses, including copies stored under an xApp account. */
+export function clearWatchedAddresses(): void {
+  try {
+    const drop: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && isWatchedAddressKey(key)) drop.push(key);
+    }
+    for (const key of drop) localStorage.removeItem(key);
+  } catch {
+    /* private mode */
+  }
+}
+
 /** Classic address of the signed-in xApp account. Empty outside that session. */
 let account: string | null = null;
 
@@ -34,7 +54,7 @@ export async function hydrateXappState(address: string, store: UserStore): Promi
     const data = await store.get('swapwickstate');
     if (!data || typeof data !== 'object') return;
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      if (!key.startsWith('opencharts:') || typeof value !== 'string') continue;
+      if (!key.startsWith('opencharts:') || typeof value !== 'string' || isWatchedAddressKey(key)) continue;
       localStorage.setItem(scopedStorageKey(key), value);
     }
   } catch {
@@ -52,8 +72,10 @@ export function queueXappStateSave(): void {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
+      const logical = `opencharts:${key.slice(prefix.length)}`;
+      if (isWatchedAddressKey(key) || isWatchedAddressKey(logical)) continue;
       const value = localStorage.getItem(key);
-      if (value != null) blob[`opencharts:${key.slice(prefix.length)}`] = value;
+      if (value != null) blob[logical] = value;
     }
     void remote.set('swapwickstate', blob).catch(() => undefined);
   }, 500);

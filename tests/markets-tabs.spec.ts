@@ -21,7 +21,10 @@ test('markets tabs filter XRPL, RWA, and Xahau and a row opens the chart', async
   await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/);
 
   await page.locator('[data-market-tab="xrpl"]').click();
-  await expect(page.locator('.watch-row').first()).toBeVisible();
-  await page.locator('.watch-row').first().click();
-  await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/);
+  const row = page.locator('.watch-row').first();
+  await expect(row).toBeVisible();
+  const sym = ((await row.locator('.watch-sym').innerText()) || '').split(/\s+/)[0] ?? '';
+  await row.click();
+  const ticker = sym.split('/')[0] ?? '';
+  await expect(page.locator('#pair-btn')).toHaveText(new RegExp(ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
 });

@@ -35,6 +35,7 @@ import { batchSupported, buildBatch, xappActive } from './xapp';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../config/fees';
 import { captureReferral, loadReferral } from './referral';
+import { clearWatchedAddresses } from './account-scope';
 import { isClassicAddress } from './wallet-pnl';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
@@ -42,7 +43,6 @@ import { verificationBadge, verifyToken } from './token-verification';
 
 type Tab = 'book' | 'trade' | 'swap' | 'amm' | 'account';
 
-const WATCH_KEY = 'opencharts:dex-watch-address';
 
 function fmt(n: number | null | undefined, digits = 6): string {
   if (n == null || !Number.isFinite(n)) return '—';
@@ -74,6 +74,8 @@ export interface DexPanelApi {
 
 export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: LedgerId) => void }): DexPanelApi {
   void captureReferral();
+  clearWatchedAddresses();
+  let watchedAddress = '';
   let ledger: LedgerId = 'xrpl';
   let pair: DexPairRef | null = null;
   let base: Asset = { currency: 'XRP' };
@@ -123,7 +125,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   const foot = root.querySelector<HTMLElement>('#dex-foot')!;
 
   function watchAddress(): string {
-    return xamanState().account ?? localStorage.getItem(WATCH_KEY) ?? '';
+    return xamanState().account ?? watchedAddress;
   }
 
   function paintStatic(): void {
@@ -1198,8 +1200,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         render();
         return;
       }
-      if (v) localStorage.setItem(WATCH_KEY, v);
-      else localStorage.removeItem(WATCH_KEY);
+      watchedAddress = v;
       accountErr = '';
       void refreshAccount();
     }

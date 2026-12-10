@@ -7,6 +7,7 @@ import { escapeHtml } from '../html';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import { drawFlexCard, flexCaption, xIntentUrl, type FlexCard } from './share-card';
 import { openXappBrowser } from './xaman';
+import { clearWatchedAddresses } from './account-scope';
 import {
   DEMO_WHALE_WALLET,
   fillsFromTransactions,
@@ -21,7 +22,6 @@ import {
   type TradeFill,
 } from './wallet-pnl';
 
-const ADDR_KEY = 'opencharts:watch-wallet';
 const MARKS_KEY = 'opencharts:wallet-marks';
 
 export interface WatchPair {
@@ -45,9 +45,11 @@ export function initWatchWallet(opts: {
   const toggle = document.querySelector<HTMLButtonElement>('#wallet-pnl-toggle');
   const body = document.querySelector<HTMLElement>('#wallet-pnl-body');
   if (!form || !input || !panel || !toggle || !body) return;
+  clearWatchedAddresses();
   const walletForm = form;
   const walletInput = input;
   const walletPanel = panel;
+  walletInput.value = '';
 
   let showMarks = localStorage.getItem(MARKS_KEY) !== 'off';
   let fills: TradeFill[] = [];
@@ -179,11 +181,6 @@ export function initWatchWallet(opts: {
       return;
     }
     walletInput.value = addr;
-    try {
-      localStorage.setItem(ADDR_KEY, addr);
-    } catch {
-      /* ignore */
-    }
     const ticket = ++seq;
     subscription?.unsubscribe();
     engine = null;
@@ -278,17 +275,6 @@ export function initWatchWallet(opts: {
     opts.onLayout?.();
   });
   paintMarksButton();
-  let saved = '';
-  try {
-    saved = localStorage.getItem(ADDR_KEY) ?? '';
-  } catch {
-    saved = '';
-  }
-  if (saved) {
-    walletInput.value = saved;
-    void load(saved);
-  }
-
   syncWalletChart = syncChart;
 }
 

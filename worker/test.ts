@@ -1329,29 +1329,45 @@ test('swapwick.com outside /api can be shielded, and /api is the Worker', async 
   assert.match(api.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
 });
 
-test('XRPL token list comes from xrplmeta, sorted by volume, and is cached', async () => {
-  let calls = 0;
+test('XRPL token list ranks AMM liquidity ahead of volume and is cached', async () => {
+  let metaCalls = 0;
+  let ammCalls = 0;
   const runtime = {
     cache: memoryCache(),
     fetch: async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes('api.xrpl.to')) {
+        ammCalls += 1;
+        const pools = url.includes('offset=0')
+          ? [
+              { ammAccount: 'rPhnixPoolxxxxxxxxxxxxxxxxxxxx', asset1: { currency: 'XRP', issuer: 'XRPL' }, asset2: { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN' }, apy7d: { liquidity: 5000 } },
+              { ammAccount: 'rRlusdPoolxxxxxxxxxxxxxxxxxxxx', asset1: { currency: 'XRP', issuer: 'XRPL' }, asset2: { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' }, apy7d: { liquidity: 10 } },
+            ]
+          : [];
+        return new Response(JSON.stringify({ pools }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       assert.match(url, /s1\.xrplmeta\.org\/tokens/);
-      calls += 1;
+      metaCalls += 1;
       return new Response(JSON.stringify({
         tokens: [
           { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', meta: { token: { name: 'Phoenix', icon: 'https://s2.xrplmeta.org/icon/phnix.png' } }, metrics: { volume_24h: '10' } },
           { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', meta: { token: { name: 'Ripple USD' } }, metrics: { volume_24h: '99' } },
+          { currency: '534F4C4F00000000000000000000000000000000', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', meta: { token: { name: 'Sologenic' } }, metrics: { volume_24h: '50' } },
         ],
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     },
   };
   const res = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
   assert.equal(res.status, 200);
-  const body = await res.json() as { tokens: { issuer: string; code: string; volume: number }[] };
-  assert.equal(body.tokens[0]?.issuer, 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
-  assert.equal(body.tokens[0]?.code, 'RLUSD');
-  assert.equal(body.tokens[1]?.code, 'PHNIX');
+  const body = await res.json() as { tokens: { issuer: string; code: string; volume: number; ammXrp: number }[] };
+  assert.equal(body.tokens[0]?.code, 'PHNIX');
+  assert.equal(body.tokens[0]?.ammXrp, 5000);
+  assert.equal(body.tokens[1]?.code, 'RLUSD');
+  assert.equal(body.tokens[1]?.ammXrp, 10);
+  assert.equal(body.tokens[2]?.code, 'SOLO');
+  assert.equal(body.tokens[2]?.ammXrp, 0);
   const again = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
   assert.equal(again.headers.get('X-Swapwick-Cache'), 'HIT');
-  assert.equal(calls, 1);
+  assert.equal(metaCalls, 1);
+  assert.equal(ammCalls, 1);
 });

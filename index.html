@@ -257,12 +257,13 @@
         </label>
 
         <form id="watch-wallet" class="watch-wallet" autocomplete="off">
-          <label class="watch-wallet-field">Watch
-            <input id="watch-wallet-addr" name="address" placeholder="r-address" spellcheck="false" autocapitalize="off" />
+          <label class="watch-wallet-field">
+            <span data-i18n="wallet.watch">Watch</span>
+            <input id="watch-wallet-addr" name="watch-account" placeholder="r-address" autocomplete="off" spellcheck="false" autocapitalize="off" />
           </label>
-          <button type="submit">Load</button>
-          <button type="button" id="watch-wallet-demo">Load Demo Whale Wallet</button>
-          <button type="button" id="watch-wallet-marks" aria-pressed="true" title="Buy and sell markers">B/S</button>
+          <button type="submit" data-i18n="wallet.load">Load</button>
+          <button type="button" id="watch-wallet-demo" data-i18n="wallet.loadDemo">Load demo wallet</button>
+          <button type="button" id="watch-wallet-marks" aria-pressed="true" title="Buy and sell markers" data-i18n="wallet.marks" data-i18n-title="wallet.marksTitle">B/S</button>
         </form>
 
         <div class="group" role="group" aria-label="Interval" id="intervals" data-i18n-aria="toolbar.interval"></div>
@@ -304,9 +305,9 @@
 
         <div class="toolbar-right">
         <div class="connect-wallet">
-          <button type="button" id="connect-wallet-btn">Connect Xaman</button>
+          <button type="button" id="connect-wallet-btn" data-i18n="dex.connect">Connect Xaman</button>
           <span id="connect-wallet-addr" class="connect-wallet-addr" hidden></span>
-          <button type="button" id="connect-wallet-out" hidden>Disconnect</button>
+          <button type="button" id="connect-wallet-out" hidden data-i18n="dex.disconnect">Disconnect Xaman</button>
         </div>
         <div class="lang-wrap" id="lang-wrap">
           <button type="button" id="lang-btn" class="icon-btn" title="Language" aria-label="Language" data-i18n-title="toolbar.language" data-i18n-aria="toolbar.language" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-menu">

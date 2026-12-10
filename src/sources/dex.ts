@@ -637,6 +637,9 @@ export async function searchDexSymbols(networkId: string, query: string): Promis
     remote = (lower ? all.filter((p) => matchesQuery(p, lower) || p.label.toLowerCase().includes(lower)) : all).slice(0, 200);
     for (const pair of remote) rememberDexPair(pair);
   }
+  // XRPL browse follows AMM size. Curated names that are not already in that list go after it.
+  // Xahau has no bulk AMM index, so its list stays volume then trust lines, with the curated pairs first.
+  if (networkId === 'xrpl') return mergeDexPairs(pasted, mergeDexPairs(remote, local));
   return mergeDexPairs(pasted, mergeDexPairs(local, remote));
 }
 

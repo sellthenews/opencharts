@@ -8056,3 +8056,83 @@ html.xapp .dex-seg button {
   height: 40px;
   min-height: 40px;
 }
+
+/* More sheet: one full-width column. The watch form must not grow and stretch its rows apart. */
+#more-body .watch-wallet {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  align-content: flex-start;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  gap: 8px;
+  overflow: visible;
+}
+
+#more-body .watch-wallet-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  white-space: normal;
+}
+
+#more-body .watch-wallet input,
+#more-body #watch-wallet-demo,
+#more-body .watch-wallet button {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  flex: 0 0 auto;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+#more-body .connect-wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+#more-body #connect-wallet-btn,
+#more-body #connect-wallet-out,
+#more-body #chart-type-wrap,
+#more-body #chart-type-btn,
+#more-body #ind-btn,
+#more-body #ind-visibility-btn {
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
+#more-body [hidden] {
+  display: none !important;
+}
+
+#more-body #candle-eta {
+  display: none !important;
+  flex: 0 0 auto;
+  height: auto;
+}
+
+#more-body #candle-eta:not(:empty) {
+  display: flex !important;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+}
