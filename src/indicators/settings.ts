@@ -99,18 +99,31 @@ export interface StoredIndicators {
   panes?: number[];
 }
 
+/** The old first-open Volume (period 20, MA on, no custom color) is not a user choice. */
+function isSavedDefaultVolume(item: IndicatorInstance): boolean {
+  if (item.kind !== 'volume') return false;
+  const period = Number(item.params.period ?? 20);
+  const ma = String(item.params.ma ?? 'on');
+  const styled = Boolean(item.style?.color || item.style?.maColor || item.style?.width);
+  return period === 20 && ma === 'on' && !styled;
+}
+
+function withoutDefaultVolume(items: IndicatorInstance[]): IndicatorInstance[] {
+  return items.filter((item) => !isSavedDefaultVolume(item));
+}
+
 function parseStored(raw: string): StoredIndicators | null {
   try {
     const parsed = JSON.parse(raw) as { v?: number; items?: unknown; panes?: unknown } | IndicatorSettings;
     if (parsed && typeof parsed === 'object' && (parsed as { v?: number }).v === 2 && Array.isArray((parsed as { items?: unknown }).items)) {
       const rec = parsed as { items: unknown[]; panes?: unknown };
-      const items = rec.items.map(normalizeInstance).filter((x): x is IndicatorInstance => x !== null);
+      const items = withoutDefaultVolume(rec.items.map(normalizeInstance).filter((x): x is IndicatorInstance => x !== null));
       const panes = Array.isArray(rec.panes)
         ? rec.panes.filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0)
         : undefined;
       return { items, panes };
     }
-    return { items: fromLegacy(parsed) };
+    return { items: withoutDefaultVolume(fromLegacy(parsed)) };
   } catch {
     return null;
   }
@@ -197,18 +210,32 @@ function defaultItems(): IndicatorInstance[] {
   return [];
 }
 
+function readStored(raw: string, sourceId?: string, pairId?: string): StoredIndicators | null {
+  const stored = parseStored(raw);
+  if (!stored) return null;
+  let before = stored.items.length;
+  try {
+    const parsed = JSON.parse(raw) as { items?: unknown };
+    if (Array.isArray(parsed.items)) before = parsed.items.length;
+  } catch {
+    /* parseStored already accepted this string */
+  }
+  if (before !== stored.items.length) saveIndicatorSettings(stored.items, sourceId, pairId, stored.panes);
+  return stored;
+}
+
 export function loadIndicatorSettings(sourceId?: string, pairId?: string): StoredIndicators {
   try {
     if (sourceId && pairId) {
       const raw = localStorage.getItem(indicatorStorageKey(sourceId, pairId));
       if (raw) {
-        const parsed = parseStored(raw);
+        const parsed = readStored(raw, sourceId, pairId);
         if (parsed) return parsed;
       }
     }
     const raw = localStorage.getItem(scopedStorageKey(INDICATOR_STORAGE_KEY));
     if (!raw) return { items: defaultItems() };
-    return parseStored(raw) ?? { items: defaultItems() };
+    return readStored(raw) ?? { items: defaultItems() };
   } catch {
     return { items: defaultItems() };
   }
