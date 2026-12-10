@@ -19,6 +19,7 @@ import {
   fetchValidatedLedger,
   initialSampleCount,
   ledgerRpc,
+  ledgerUsesSingleProxy,
   mergeSamples,
   midFromBooks,
   parseAmmInfo,
@@ -182,7 +183,7 @@ async function sampleAmmPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = 8;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
@@ -224,7 +225,7 @@ async function sampleBookPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = 8;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
@@ -348,7 +349,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   const mobile = firstPaint && mobileChart();
   const firstSamples = 0;
   const sampleDeadline = firstPaint ? Date.now() + (mobile ? 2_000 : 4_500) : Number.POSITIVE_INFINITY;
-  const sampleAttempts = mobile ? 1 : 2;
+  const sampleAttempts = ledgerUsesSingleProxy() || mobile ? 1 : 2;
   let candles: Candle[] = [];
   if (pair.kind === 'amm' && pair.account) {
     const live = { ...pair };

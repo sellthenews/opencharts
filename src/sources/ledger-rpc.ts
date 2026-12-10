@@ -60,6 +60,28 @@ export function slowLinkFromHints(hints: { effectiveType?: string; saveData?: bo
   return hints.rttMs != null && hints.rttMs > SLOW_RTT_MS;
 }
 
+/** A large script that takes this long has already shown the pipe is Slow-4G or worse. */
+export function slowScriptTransfer(durationMs: number, encodedBytes: number): boolean {
+  return encodedBytes >= 40_000 && durationMs > 450;
+}
+
+let scriptSlow: boolean | null = null;
+
+function scriptSaysSlow(): boolean {
+  if (scriptSlow != null) return scriptSlow;
+  scriptSlow = false;
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return false;
+  for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
+    if (!/\/assets\/index-/.test(entry.name)) continue;
+    const size = entry.encodedBodySize || entry.transferSize || 0;
+    if (slowScriptTransfer(entry.duration, size)) {
+      scriptSlow = true;
+      break;
+    }
+  }
+  return scriptSlow;
+}
+
 function connectionSaysSlow(): boolean {
   if (typeof navigator === 'undefined') return false;
   const conn = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean; rtt?: number } }).connection;
@@ -75,12 +97,16 @@ function noteLedgerRtt(ms: number): void {
 export function ledgerUsesSingleProxy(): boolean {
   if (forcedSlow != null) return forcedSlow;
   if (connectionSaysSlow()) return true;
+  if (scriptSaysSlow()) return true;
   return firstRttMs != null && firstRttMs > SLOW_RTT_MS;
 }
 
 export function setLedgerLinkForTests(slow: boolean | null): void {
   forcedSlow = slow;
-  if (slow == null) firstRttMs = null;
+  if (slow == null) {
+    firstRttMs = null;
+    scriptSlow = null;
+  }
 }
 
 /** Injectable so unit tests can simulate official-node rate limits and a 418 Worker. */
