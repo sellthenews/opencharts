@@ -616,6 +616,12 @@ export interface PnlReport {
   /** True until account_tx has reached the account's first transaction. */
   partial: boolean;
   historyComplete: boolean;
+  /**
+   * True only for the last report of a walk, after history and the mark pass.
+   * Earlier reports can already have historyComplete while token-to-token
+   * legs are still unpriced, so their profit figures are not final.
+   */
+  settled: boolean;
   realizedXrp: number;
   unrealizedXrp: number;
   totalPnlXrp: number;
@@ -850,6 +856,8 @@ export interface ComputePnlInput {
   nearLedgers?: number;
   /** Defaults to true so a direct compute is a finished history. */
   historyComplete?: boolean;
+  /** Defaults to false. A stream sets this only on its last report. */
+  settled?: boolean;
 }
 
 export interface PnlStreamOptions {
@@ -1705,11 +1713,13 @@ export function computePnl(input: ComputePnlInput): PnlReport {
   const byPnl = [...engine.trades].sort((a, b) => b.pnlXrp - a.pnlXrp || a.hash.localeCompare(b.hash));
   const ranks = rankTokens(rows);
   const historyComplete = input.historyComplete !== false;
+  const settled = input.settled === true;
   const totalPnlUsd = realizedUsd == null && unrealizedUsd == null ? null : (realizedUsd ?? 0) + (unrealizedUsd ?? 0);
   return {
     address: input.address,
     partial: !historyComplete,
     historyComplete,
+    settled,
     realizedXrp,
     unrealizedXrp,
     totalPnlXrp: realizedXrp + unrealizedXrp,
@@ -1779,6 +1789,7 @@ function reportFor(
   entry: HistoryCache<ParsedWalletTx> | null,
   opts: PnlStreamOptions,
   extra: { samples: RlusdSample[]; marks: Record<string, number>; balances?: Holding[]; currentRlusdPerXrp?: number; currentLedger?: number },
+  settled: boolean,
 ): PnlReport {
   return computePnl({
     address,
@@ -1790,6 +1801,7 @@ function reportFor(
     currentLedger: opts.currentLedger ?? extra.currentLedger,
     nearLedgers: opts.nearLedgers,
     historyComplete: entry?.historyComplete ?? false,
+    settled,
   });
 }
 
@@ -1944,7 +1956,7 @@ export async function streamPnl(
   const hadCache = Boolean(entry && entry.txs.length);
   const extra = { samples: [] as RlusdSample[], marks: {} as Record<string, number>, balances: undefined as Holding[] | undefined, currentRlusdPerXrp: undefined as number | undefined, currentLedger: undefined as number | undefined };
   let pages = 0;
-  const emit = () => handlers.result?.(reportFor(address, entry, opts, extra));
+  const emit = (settled = false) => handlers.result?.(reportFor(address, entry, opts, extra, settled));
   try {
     throwIfAborted(opts.signal);
     if (hadCache && entry) {
@@ -1989,7 +2001,7 @@ export async function streamPnl(
       extra.currentRlusdPerXrp = found.currentRlusdPerXrp;
       extra.currentLedger = found.currentLedger;
     }
-    emit();
+    emit(true);
     await saveHistory(cache, address, entry);
     handlers.progress?.(progressOf(address, 'done', pages, entry, hadCache));
   } finally {

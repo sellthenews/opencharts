@@ -907,7 +907,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       return;
     }
     const report = latestPnlReport();
-    if (report && report.address === addr && report.historyComplete) {
+    if (report && report.address === addr && report.historyComplete && report.settled) {
       pnlPending = false;
       return;
     }
@@ -949,7 +949,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function accountFigures(): { realized: number | null; unrealized: number | null; potential: number | null } {
     const report = activeReport();
     const addr = watchAddress();
-    if (!report || report.address !== addr || !report.historyComplete) return { realized: null, unrealized: null, potential: null };
+    if (!report || report.address !== addr || !report.historyComplete || !report.settled) return { realized: null, unrealized: null, potential: null };
     if (!account || !pricesReady) return { realized: report.realizedXrp, unrealized: null, potential: null };
     const lots = costLots(report);
     const balances = trustBalances();
@@ -1006,6 +1006,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!net) return;
     const txs: ParsedWalletTx[] = [];
     let marker: unknown;
+    let incomplete = false;
     try {
       for (let page = 0; page < 40; page++) {
         if (seq !== sideSeq || ledger !== 'xahau') return;
@@ -1018,6 +1019,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         }
         if (!res.marker) break;
         marker = res.marker;
+        if (page === 39) incomplete = true;
       }
     } catch {
       if (seq === sideSeq) sidePnl = { ledger: 'xahau', address: addr, txs: [], report: null };
@@ -1028,7 +1030,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       ledger: 'xahau',
       address: addr,
       txs,
-      report: computePnl({ address: addr, txs, marks: sideMarks(), balances: sideBalances(), historyComplete: true }),
+      report: computePnl({ address: addr, txs, marks: sideMarks(), balances: sideBalances(), historyComplete: !incomplete, settled: false }),
     };
     if (tab === 'account' && ledger === 'xahau') {
       const top = body.scrollTop;
@@ -1303,7 +1305,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (seq === priceSeq && !blocked && ledger === 'xahau' && sidePnl && sidePnl.address === watchAddress()) {
       sidePnl = {
         ...sidePnl,
-        report: computePnl({ address: sidePnl.address, txs: sidePnl.txs, marks: sideMarks(), balances: sideBalances(), historyComplete: true }),
+        report: computePnl({ address: sidePnl.address, txs: sidePnl.txs, marks: sideMarks(), balances: sideBalances(), historyComplete: sidePnl.report?.historyComplete === true, settled: sidePnl.report?.historyComplete === true }),
       };
       if (tab === 'account') {
         const top = body.scrollTop;
@@ -2238,7 +2240,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   });
   onPnlReport((report) => {
     if (tab !== 'account') return;
-    if (report?.address === watchAddress() && report.historyComplete) pnlPending = false;
+    if (report?.address === watchAddress() && report.historyComplete && report.settled) pnlPending = false;
     if (acctTab === 'tokens') {
       render();
       return;
