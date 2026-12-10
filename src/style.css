@@ -7743,7 +7743,7 @@ html.xapp #xapp-legal p {
 }
 
 html.xapp #xapp-legal a,
-html.xapp #xapp-close {
+html.xapp #xapp-legal button {
   min-height: 40px;
   display: inline-flex;
   align-items: center;
@@ -8083,18 +8083,15 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     margin-left: 8px;
   }
 
+  html.xapp #ohlc-legend.is-compact {
+    top: 42px;
+  }
+
   #ind-labels,
   .site-foot,
   .wallet-pnl.is-collapsed,
   #phone-dock {
     display: none !important;
-  }
-
-  html.xapp #xapp-close {
-    position: fixed;
-    top: 6px;
-    right: 8px;
-    z-index: 50;
   }
 
   html.xapp #xapp-legal {
@@ -8131,10 +8128,6 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
 
   html.xapp #app {
     padding-bottom: calc(56px + 2.8rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  html.xapp .toolbar {
-    padding-right: 56px;
   }
 
   .wallet-pnl:not(.is-collapsed) {
@@ -8321,6 +8314,335 @@ html.xapp #connect-wallet-addr,
 html.xapp #more-body #connect-wallet-btn,
 html.xapp #more-body #connect-wallet-out,
 html.xapp #xaman-btn,
-html.xapp .xaman-btn {
+html.xapp .xaman-btn,
+html.xapp #xaman-forget,
+html.xapp #xaman-sign,
+html.xapp #lang-wrap {
   display: none !important;
+}
+
+html.xapp {
+  --xapp-top: calc(52px + env(safe-area-inset-top, 0px));
+  --xapp-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
+html.xapp,
+html.xapp body,
+html.xapp #app,
+html.xapp #workspace {
+  overflow: hidden;
+  max-width: 100%;
+}
+
+html.xapp .toolbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  box-sizing: border-box;
+}
+
+/* One scrollport per bottom tab. Everything else is out of the scroll. */
+html.xapp #workspace,
+html.xapp .workspace-body,
+html.xapp #app {
+  overflow: hidden !important;
+}
+
+html.xapp #app #sidebar {
+  display: block !important;
+  position: static !important;
+  overflow: visible !important;
+  height: 0 !important;
+  width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html.xapp #app .chart-column,
+html.xapp #app #dex-panel,
+html.xapp #app #side-watch,
+html.xapp #app #sidebar-head,
+html.xapp #app .side-tabs,
+html.xapp #app #side-draw,
+html.xapp #app #alerts-panel,
+html.xapp #app #wallet-pnl,
+html.xapp #app .site-foot {
+  display: none !important;
+}
+
+html.xapp #app #sidebar > .side-panels:not(#dex-panel) {
+  display: block !important;
+  height: 0 !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #app .chart-column,
+html.xapp[data-xapp-tab="trade"] #app #dex-panel,
+html.xapp[data-xapp-tab="activity"] #app #dex-panel,
+html.xapp[data-xapp-tab="tokens"] #app #sidebar #side-watch,
+html.xapp[data-xapp-tab="stars"] #app #sidebar #side-watch {
+  display: flex !important;
+  flex-direction: column;
+  position: fixed !important;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  top: var(--xapp-top);
+  bottom: var(--xapp-bottom);
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 0 12px !important;
+  overflow: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  border: 0 !important;
+  border-radius: 0 !important;
+  pointer-events: auto;
+}
+
+html.xapp[data-xapp-tab="tokens"] #app #watchlist,
+html.xapp[data-xapp-tab="stars"] #app #watchlist {
+  display: flex !important;
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+}
+
+html.xapp[data-xapp-tab="chart"] #app .chart-column #charts,
+html.xapp[data-xapp-tab="chart"] #app .chart-column #chart-wrap {
+  flex: 1 1 auto;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+html.xapp .wallet-pnl,
+html.xapp #asset-strip,
+html.xapp #interval-strip,
+html.xapp .site-foot {
+  display: none !important;
+}
+
+html.xapp #xapp-tabs button {
+  min-width: 0;
+  font-size: 11px;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+html.xapp #xapp-tabs button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.xapp .dex-form input,
+html.xapp .dex-form select,
+html.xapp .slip-edit input,
+html.xapp .trade-form input,
+html.xapp .trade-form select {
+  font-size: 16px;
+}
+
+html.xapp .pay-row input {
+  font-size: 28px;
+}
+
+html.xapp input,
+html.xapp textarea,
+html.xapp select {
+  scroll-margin-top: calc(var(--xapp-top, 60px) + 12px);
+  scroll-margin-bottom: calc(var(--xapp-bottom, 140px) + 24px);
+}
+
+html.xapp[data-xapp-tab="trade"] #app #dex-panel,
+html.xapp[data-xapp-tab="activity"] #app #dex-panel {
+  padding-top: 8px;
+}
+
+@media (max-width: 430px) {
+  html.xapp .toolbar {
+    height: auto;
+    min-height: calc(52px + env(safe-area-inset-top, 0px));
+  }
+
+  html.xapp #app {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+#xaman-sign {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+#xaman-sign[hidden] {
+  display: none;
+}
+
+.xaman-sign-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 18, 0.55);
+}
+
+.xaman-sign-card {
+  position: relative;
+  z-index: 1;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+#xaman-sign-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#xaman-sign-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+#xaman-sign-summary,
+#xaman-sign-meta,
+#xaman-sign-fee,
+#xaman-sign-push,
+#xaman-sign-status,
+.xaman-sign-note {
+  margin: 0;
+  max-width: 100%;
+}
+
+#xaman-sign-summary {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+#xaman-sign-meta,
+#xaman-sign-status {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+#xaman-sign-fee,
+#xaman-sign-push,
+.xaman-sign-note {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+#xaman-sign-status[data-state="bad"] {
+  color: var(--down, #ef5350);
+  font-weight: 700;
+}
+
+#xaman-sign-status[data-state="ok"] {
+  color: var(--up, #26a69a);
+  font-weight: 700;
+}
+
+#xaman-sign-qr {
+  width: min(148px, 22vh);
+  height: min(148px, 22vh);
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+  margin: 2px auto;
+}
+
+#xaman-sign-qr[hidden] {
+  display: none;
+}
+
+.xaman-sign-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+#xaman-sign-cancel,
+#xaman-sign-open {
+  flex: 1 1 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#xaman-sign-cancel {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+#xaman-sign-open {
+  border: 0;
+  background: #14b8a6;
+  color: #04221e;
+}
+
+#xaman-sign-open[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+#xaman-forget {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 6px;
 }

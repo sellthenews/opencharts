@@ -52,7 +52,7 @@ let hooked = false;
 function persistable(key: string): boolean {
   if (!key.startsWith('opencharts:')) return false;
   if (isWatchedAddressKey(key)) return false;
-  if (/candle|icon-cache|token-snapshot|amm-rank|xrpl-tokens|gt-cache|visits/.test(key)) return false;
+  if (/candle|icon-cache|token-snapshot|amm-rank|xrpl-tokens|gt-cache|visits|xaman-user-token/.test(key)) return false;
   return true;
 }
 
@@ -73,21 +73,23 @@ export async function hydrateXappState(address: string, store: UserStore): Promi
   installMirror();
   try {
     const data = await store.get('swapwickstate');
-    if (!data || typeof data !== 'object') return;
-    mirroring = true;
-    try {
-      for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-        if (!persistable(key) || typeof value !== 'string') continue;
-        localStorage.setItem(scopedStorageKey(key), value);
-        if (!key.includes(':drawings:')) localStorage.setItem(key, value);
+    if (data && typeof data === 'object') {
+      mirroring = true;
+      try {
+        for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+          if (!persistable(key) || typeof value !== 'string') continue;
+          localStorage.setItem(scopedStorageKey(key), value);
+          if (!key.includes(':drawings:')) localStorage.setItem(key, value);
+        }
+      } finally {
+        mirroring = false;
       }
-    } finally {
-      mirroring = false;
     }
   } catch {
     mirroring = false;
     /* localStorage fallback */
   }
+  if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('opencharts:xapp-hydrated'));
 }
 
 export function queueXappStateSave(): void {

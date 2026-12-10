@@ -11,7 +11,10 @@
  */
 
 import { getStocksProxyUrl } from '../config';
+import { setXappOttLocale, t } from '../i18n';
+import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import type { LedgerId, TxJson } from './tx';
+import { NATIVE } from './tx';
 import { xappActive } from './xapp';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,10 +74,11 @@ interface XummLike {
   payload?: {
     create(body: unknown, returnErrors?: boolean): Promise<{ uuid?: string } | null>;
     get(uuid: string): Promise<{ response?: { txid?: string | null } } | null>;
+    cancel?(uuid: string): Promise<unknown>;
     createAndSubscribe(
       body: unknown,
-      cb: (ev: { data: Record<string, unknown> }) => unknown,
-    ): Promise<{ created: { next: { always: string }; refs: { qr_png: string } }; resolved: Promise<unknown> }>;
+      cb: (ev: { data: Record<string, unknown>; payload?: unknown }) => unknown,
+    ): Promise<{ created: XamanCreated; resolved: Promise<unknown> }>;
   };
   xapp?: {
     openSignRequest(opts: { uuid: string }): Promise<unknown>;
@@ -175,6 +179,8 @@ export interface XamanOtt {
   accountaccess?: string;
   nodetype?: string;
   networkid?: number;
+  locale?: string;
+  language?: string;
   account_info?: { account?: string };
 }
 
@@ -218,7 +224,7 @@ export async function initXaman(): Promise<void> {
   if (!key) {
     if (note) {
       note.hidden = false;
-      note.textContent = 'Xaman signing is not available yet. Charts and quotes stay open. Nothing is signed until signing is turned on.';
+      note.textContent = t('xapp.notReady');
     }
     emit();
     return;
@@ -229,12 +235,14 @@ export async function initXaman(): Promise<void> {
       const ready = await ensureSdk();
       if (inside && ready) {
         const ott = await ready.environment?.ott?.catch(() => null) ?? null;
+        setXappOttLocale(textField(ott?.locale) || textField(ott?.language));
         state.account = accountFromXamanOtt(ott);
         const networkType = (await ready.user.networkType) ?? ott?.nodetype;
         const networkId = (await ready.user.networkId) ?? ott?.networkid;
         const ledger = ledgerFromXamanNetwork(networkType, networkId);
         if (ledger) publishXappLedger(ledger);
-        const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore;
+        const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore ?? null;
+        rememberXappUserStore(store);
         if (state.account && store) {
           const { hydrateXappState } = await import('./account-scope');
           await hydrateXappState(state.account, store);
@@ -300,6 +308,177 @@ export async function connectXaman(): Promise<void> {
   }
 }
 
+const USER_TOKEN_KEY = 'opencharts:xaman-user-token';
+const IOC_FLAG = 0x00020000;
+const SELL_FLAG = 0x00080000;
+
+export interface XamanCreated {
+  uuid?: string;
+  pushed?: boolean;
+  next?: { always?: string };
+  refs?: { qr_png?: string };
+}
+
+export interface SignSummary {
+  line: string;
+  detail: string;
+}
+
+interface ShownAmount {
+  text: string;
+  code: string;
+}
+
+const PUSH_STORE_KEY = 'swapwickpushtoken';
+let memoryToken = '';
+let xappUserStore: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } | null = null;
+
+/** Inside an xApp the push token lives in the Xaman user store, never in localStorage. */
+export function rememberXappUserStore(store: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } | null): void {
+  xappUserStore = store;
+  if (!store || !inXapp()) return;
+  void store.get(PUSH_STORE_KEY).then((value) => {
+    if (typeof value === 'string' && UUID_RE.test(value)) {
+      memoryToken = value;
+      window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
+    }
+  }).catch(() => undefined);
+}
+
+/** A remembered phone gets a push. The token never goes to the worker or the console. */
+export function xamanDeviceRemembered(): boolean {
+  return readUserToken() !== '';
+}
+
+export function forgetXamanDevice(): void {
+  if (inXapp()) {
+    memoryToken = '';
+    void xappUserStore?.set(PUSH_STORE_KEY, '').catch(() => undefined);
+  } else {
+    try {
+      localStorage.removeItem(USER_TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
+}
+
+function readUserToken(): string {
+  if (inXapp()) return memoryToken;
+  try {
+    const value = localStorage.getItem(USER_TOKEN_KEY) ?? '';
+    return UUID_RE.test(value) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
+function storeUserToken(token: string): void {
+  if (!UUID_RE.test(token)) return;
+  if (inXapp()) {
+    memoryToken = token;
+    void xappUserStore?.set(PUSH_STORE_KEY, token).catch(() => undefined);
+  } else {
+    try {
+      localStorage.setItem(USER_TOKEN_KEY, token);
+    } catch {
+      /* ignore */
+    }
+  }
+  window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
+}
+
+function issuedUserToken(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return '';
+  const token = (payload as { application?: { issued_user_token?: unknown } }).application?.issued_user_token;
+  return typeof token === 'string' && UUID_RE.test(token) ? token : '';
+}
+
+/** Invalid or expired push tokens. Transaction-type errors are not token errors. */
+export function userTokenRejected(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/user[_\s-]?token/i.test(message)) return true;
+  const code = Number(message.match(/error code (\d+)/i)?.[1]);
+  return code === 811 || code === 812 || code === 813 || code === 814;
+}
+
+/** Xaman's QR image, or the image URL derived from the sign link. */
+export function xamanQrSrc(created: XamanCreated): string {
+  const png = created.refs?.qr_png?.trim() ?? '';
+  if (png) return png;
+  const always = created.next?.always?.trim() ?? '';
+  if (!always) return '';
+  const bare = always.replace(/\/$/, '');
+  return `${bare}_q.png`;
+}
+
+export function signStatusLabel(data: Record<string, unknown>): string | null {
+  if (data.expired === true) return t('xapp.expired');
+  if (data.signed === false || data.reason === 'DECLINED') return t('xapp.rejected');
+  if (data.signed === true || data.reason === 'SIGNED') return t('xapp.signed');
+  if (data.opened === true) return t('xapp.opened');
+  return null;
+}
+
+function signVisual(data: Record<string, unknown>): 'bad' | 'ok' | 'waiting' | null {
+  if (data.expired === true || data.signed === false || data.reason === 'DECLINED') return 'bad';
+  if (data.signed === true || data.reason === 'SIGNED') return 'ok';
+  if (data.opened === true) return 'waiting';
+  return null;
+}
+
+function groupNum(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  const abs = Math.abs(n);
+  const max = abs >= 100 ? 2 : abs >= 1 ? 4 : 8;
+  return n.toLocaleString('en-US', { maximumFractionDigits: max });
+}
+
+function shownAmount(raw: unknown, native: string): ShownAmount | null {
+  if (typeof raw === 'string' && /^\d+$/.test(raw)) return { text: groupNum(Number(raw) / 1_000_000), code: native };
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as { currency?: unknown; value?: unknown };
+  if (typeof row.value !== 'string') return null;
+  const code = decodeXrplCurrency(String(row.currency ?? ''));
+  const n = Number(row.value);
+  return { text: Number.isFinite(n) ? groupNum(n) : row.value, code: code || native };
+}
+
+function amountPhrase(shown: ShownAmount | null): string {
+  return shown ? `${shown.text} ${shown.code}` : '';
+}
+
+function shortAccount(account: string): string {
+  return account.length > 12 ? `${account.slice(0, 4)}…${account.slice(-4)}` : account;
+}
+
+/** Plain-English line for the desktop sign card. */
+export function describeSign(tx: TxJson, ledger: LedgerId): SignSummary {
+  const native = NATIVE[ledger];
+  const network = ledger === 'xahau' ? 'Xahau' : 'XRPL';
+  const account = typeof tx.Account === 'string' ? tx.Account : '';
+  const detail = account ? `${network} · ${shortAccount(account)}` : network;
+  const flags = Number(tx.Flags) || 0;
+  let line = tx.TransactionType;
+  if (tx.TransactionType === 'OfferCreate') {
+    const gets = amountPhrase(shownAmount(tx.TakerGets, native));
+    const pays = amountPhrase(shownAmount(tx.TakerPays, native));
+    const mark = flags & IOC_FLAG ? '~' : '';
+    line = flags & SELL_FLAG ? t('xapp.sellFor', { give: gets, get: `${mark}${pays}` }) : t('xapp.buyFor', { get: pays, pay: `${mark}${gets}` });
+  } else if (tx.TransactionType === 'Payment') {
+    const send = amountPhrase(shownAmount(tx.SendMax, native));
+    const recv = amountPhrase(shownAmount(tx.Amount, native));
+    line = send && recv ? t('xapp.swapFor', { send, recv }) : t('dex.tabSwap');
+  } else if (tx.TransactionType === 'TrustSet') {
+    const token = shownAmount(tx.LimitAmount, native);
+    line = token ? t('xapp.allow', { code: token.code }) : t('xapp.trustLine');
+  } else if (tx.TransactionType === 'AMMDeposit') line = t('xapp.deposit');
+  else if (tx.TransactionType === 'AMMWithdraw') line = t('xapp.withdraw');
+  else if (tx.TransactionType === 'OfferCancel') line = t('xapp.cancelOffer');
+  return { line: line.replace(/\s+/g, ' ').trim(), detail };
+}
+
 /** Xaman API 711: this application's allowed transaction types do not include the payload. */
 export function xamanTypeRejected(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);
@@ -313,24 +492,61 @@ export async function disconnectXaman(): Promise<void> {
   emit();
 }
 
+let abortXappSign: (() => void) | null = null;
+
+/** Drop a sign request that is still open. A second tap must not create another payload. */
+export function cancelPendingXamanSign(): void {
+  abortDesktopSign?.();
+  abortXappSign?.();
+}
+
+function payloadOptions(ledger: LedgerId, token: string): Record<string, string> {
+  const options: Record<string, string> = { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' };
+  if (token) options.user_token = token;
+  return options;
+}
+
+function keepIssuedToken(source: unknown, signed: unknown, expired: unknown): void {
+  const issued = issuedUserToken(source);
+  if (issued && signed !== false && expired !== true) storeUserToken(issued);
+}
+
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
-async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string): Promise<SignResult> {
+async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string, token = readUserToken()): Promise<SignResult> {
   if (!s.payload?.create || !s.xapp) throw new Error('Xaman xApp signing is not available');
-  const created = await s.payload.create({
-    txjson: tx,
-    options: { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' },
-    custom_meta: { instruction: instruction.slice(0, 280) },
-  }, true);
+  let created: { uuid?: string } | null;
+  try {
+    created = await s.payload.create({
+      txjson: tx,
+      options: payloadOptions(ledger, token),
+      custom_meta: { instruction: instruction.slice(0, 280) },
+    }, true);
+  } catch (err) {
+    if (token && userTokenRejected(err)) {
+      forgetXamanDevice();
+      return signViaXapp(s, ledger, tx, instruction, '');
+    }
+    throw err;
+  }
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
   const outcome = new Promise<SignResult>((resolve) => {
     const onPayload = (...args: unknown[]) => {
       const data = (args[0] ?? {}) as Record<string, unknown>;
       if (typeof data.uuid === 'string' && data.uuid !== uuid) return;
+      keepIssuedToken(data, data.signed, data.expired);
+      keepIssuedToken(data.payload, data.signed, data.expired);
       const result = signOutcomeFromPayloadEvent(data);
       if (!result) return;
       s.off?.('payload', onPayload);
+      abortXappSign = null;
       resolve(result);
+    };
+    abortXappSign = () => {
+      abortXappSign = null;
+      s.off?.('payload', onPayload);
+      void s.payload?.cancel?.(uuid).catch(() => undefined);
+      resolve({ signed: false });
     };
     s.on('payload', onPayload);
   });
@@ -338,26 +554,157 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
   return outcome;
 }
 
-/** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
-export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+let abortDesktopSign: (() => void) | null = null;
+
+function signNodes(): {
+  root: HTMLElement;
+  summary: HTMLElement;
+  meta: HTMLElement;
+  push: HTMLElement;
+  qr: HTMLImageElement;
+  status: HTMLElement;
+  open: HTMLAnchorElement;
+} | null {
+  const root = document.querySelector<HTMLElement>('#xaman-sign');
+  const summary = document.querySelector<HTMLElement>('#xaman-sign-summary');
+  const meta = document.querySelector<HTMLElement>('#xaman-sign-meta');
+  const push = document.querySelector<HTMLElement>('#xaman-sign-push');
+  const qr = document.querySelector<HTMLImageElement>('#xaman-sign-qr');
+  const status = document.querySelector<HTMLElement>('#xaman-sign-status');
+  const open = document.querySelector<HTMLAnchorElement>('#xaman-sign-open');
+  if (!root || !summary || !meta || !push || !qr || !status || !open) return null;
+  return { root, summary, meta, push, qr, status, open };
+}
+
+function bindSignCard(): void {
+  const root = document.querySelector<HTMLElement>('#xaman-sign');
+  if (!root || root.dataset.bound === '1') return;
+  root.dataset.bound = '1';
+  root.addEventListener('click', (ev) => {
+    const target = ev.target as HTMLElement;
+    if (target.closest('#xaman-sign-cancel, #xaman-sign-x, .xaman-sign-backdrop')) abortDesktopSign?.();
+  });
+}
+
+function showSignCard(summary: SignSummary): void {
+  const nodes = signNodes();
+  if (!nodes) return;
+  nodes.summary.textContent = summary.line;
+  nodes.meta.textContent = summary.detail;
+  nodes.push.hidden = true;
+  nodes.qr.hidden = true;
+    nodes.qr.alt = t('xapp.qrAlt');
+    nodes.qr.removeAttribute('src');
+  nodes.status.textContent = t('xapp.waiting');
+  nodes.status.dataset.state = 'waiting';
+  nodes.open.href = '';
+  nodes.open.setAttribute('aria-disabled', 'true');
+  nodes.root.hidden = false;
+}
+
+function hideSignCard(): void {
+  const root = document.querySelector<HTMLElement>('#xaman-sign');
+  if (root) root.hidden = true;
+}
+
+function paintSignStatus(label: string, state: 'bad' | 'ok' | 'waiting' = 'waiting'): void {
+  const status = document.querySelector<HTMLElement>('#xaman-sign-status');
+  if (!status) return;
+  status.textContent = label;
+  status.dataset.state = state;
+}
+
+let signInflight: Promise<SignResult> | null = null;
+
+/** Ask Xaman to sign. A second call while one payload is open reuses that request. */
+export function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+  if (signInflight) return signInflight;
+  signInflight = signWithXamanOnce(ledger, tx, instruction, onOpen).finally(() => {
+    signInflight = null;
+  });
+  return signInflight;
+}
+
+async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
   const s = await ensureSdk();
   if (!s?.payload) throw new Error('Xaman is not connected');
   if (inXapp()) return signViaXapp(s, ledger, tx, instruction);
-  const sub = await s.payload.createAndSubscribe(
-    {
-      txjson: tx,
-      options: { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' },
-      custom_meta: { instruction: instruction.slice(0, 280) },
-    },
-    (ev) => {
-      const event = ev as {
-        data: Record<string, unknown>;
-        payload?: { response?: { txid?: string | null; dispatched_result?: string | null } };
-      };
-      return signOutcomeFromPayloadEvent(event.data, event.payload);
-    },
-  );
-  onOpen?.(sub.created.next.always, sub.created.refs.qr_png);
-  const done = (await sub.resolved) as SignResult | undefined;
-  return { signed: Boolean(done?.signed), txid: done?.txid, engineResult: done?.engineResult };
+  bindSignCard();
+  const summary = describeSign(tx, ledger);
+  showSignCard(summary);
+  let uuid = '';
+  let settled = false;
+  const outcome = new Promise<SignResult>((resolve, reject) => {
+    const finish = (result: SignResult) => {
+      if (settled) return;
+      settled = true;
+      abortDesktopSign = null;
+      resolve(result);
+    };
+    abortDesktopSign = () => {
+      hideSignCard();
+      if (uuid) void s.payload?.cancel?.(uuid).catch(() => undefined);
+      finish({ signed: false });
+    };
+    const subscribe = (token: string): void => {
+      const options = payloadOptions(ledger, token);
+      void s.payload!.createAndSubscribe(
+        { txjson: tx, options, custom_meta: { instruction: instruction.slice(0, 280) } },
+        (ev) => {
+          const event = ev as {
+            data: Record<string, unknown>;
+            payload?: { response?: { txid?: string | null; dispatched_result?: string | null } };
+          };
+          const label = signStatusLabel(event.data);
+          const visual = signVisual(event.data);
+          if (label && visual) paintSignStatus(label, visual);
+          keepIssuedToken(event.payload, event.data.signed, event.data.expired);
+          return signOutcomeFromPayloadEvent(event.data, event.payload);
+        },
+      ).then((sub) => {
+        if (settled) {
+          const late = sub.created.uuid;
+          if (late) void s.payload?.cancel?.(late).catch(() => undefined);
+          return;
+        }
+        uuid = sub.created.uuid ?? '';
+        const always = sub.created.next?.always ?? '';
+        const qr = xamanQrSrc(sub.created);
+        const nodes = signNodes();
+        if (nodes) {
+          if (qr) {
+            nodes.qr.src = qr;
+            nodes.qr.hidden = false;
+          }
+          if (always) {
+            nodes.open.href = always;
+            nodes.open.removeAttribute('aria-disabled');
+          }
+          nodes.push.hidden = !(token && sub.created.pushed);
+        }
+        onOpen?.(always, qr);
+        return sub.resolved as Promise<SignResult | undefined>;
+      }).then((done) => {
+        if (done === undefined || settled) return;
+        const result = { signed: Boolean(done.signed), txid: done.txid, engineResult: done.engineResult };
+        if (result.signed) hideSignCard();
+        finish(result);
+      }).catch((err: unknown) => {
+        if (settled) return;
+        if (token && userTokenRejected(err)) {
+          forgetXamanDevice();
+          const nodes = signNodes();
+          if (nodes) nodes.push.hidden = true;
+          subscribe('');
+          return;
+        }
+        settled = true;
+        abortDesktopSign = () => hideSignCard();
+        paintSignStatus(err instanceof Error ? err.message : String(err));
+        reject(err);
+      });
+    };
+    subscribe(readUserToken());
+  });
+  return outcome;
 }

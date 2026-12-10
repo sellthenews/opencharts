@@ -1231,7 +1231,8 @@ function placeTradePanel(): void {
     tradeHome = document.createComment('dex-home');
     panel.parentElement?.insertBefore(tradeHome, panel);
   }
-  if (TRADE_MQ.matches) {
+  const inXapp = document.documentElement.classList.contains('xapp');
+  if (!inXapp && TRADE_MQ.matches) {
     if (panel.parentElement !== body) body.append(panel);
   } else if (tradeHome.parentNode && panel.parentElement !== tradeHome.parentNode) {
     tradeHome.parentNode.insertBefore(panel, tradeHome.nextSibling);
@@ -1999,11 +2000,6 @@ function setDock(id: string): void {
 }
 
 document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
-  const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-dock]');
-  if (!btn?.dataset.dock) return;
-  setDock(btn.dataset.dock);
-});
-document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
   const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-dock]');
   if (!btn?.dataset.dock) return;
   setDock(btn.dataset.dock);

@@ -77,16 +77,52 @@ export function detectLang(langs: readonly string[] | string | undefined = typeo
   return 'en';
 }
 
-/** Xaman reviews the xApp in English. The browser keeps the saved language. */
-export function xappForcesEnglish(): boolean {
+/** True inside the Xaman xApp. The website keeps its own saved language. */
+export function xappSession(): boolean {
   if (typeof location === 'undefined') return false;
   const params = new URLSearchParams(location.search);
   if (params.get('xapp') === '1' || params.has('xAppToken')) return true;
   return typeof navigator !== 'undefined' && /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
 }
 
+let xappOttSeen = false;
+let xappOttLocale = '';
+
+function matchLang(raw: string): LangId | null {
+  const tag = raw.trim().toLowerCase().replace('_', '-');
+  if (!tag) return null;
+  for (const row of PREFIX) {
+    if (tag === row.prefix || tag.startsWith(`${row.prefix}-`)) return row.id;
+  }
+  return null;
+}
+
+/** Languages the xApp may select on its own. The website still offers every pack. */
+const XAPP_LANGS = new Set<LangId>(['en', 'pl', 'de', 'es', 'pt', 'ru']);
+
+/** Map a BCP 47 tag onto an xApp language. Other site languages stay English here. */
+export function langFromLocale(tag: string | null | undefined): LangId {
+  const matched = matchLang(tag ?? '');
+  if (matched && XAPP_LANGS.has(matched)) return matched;
+  return 'en';
+}
+
+/** Xaman OTT locale, then the browser language. English when that language is not offered in the xApp. */
+export function xappAutoLang(): LangId {
+  if (xappOttSeen && xappOttLocale) return langFromLocale(xappOttLocale);
+  const nav = typeof navigator !== 'undefined' ? navigator.language : '';
+  return langFromLocale(nav);
+}
+
+/** Remember the OTT locale and apply it. An empty locale keeps the browser fallback. */
+export function setXappOttLocale(locale: string | null | undefined): void {
+  xappOttSeen = true;
+  xappOttLocale = locale?.trim() ?? '';
+  if (xappSession()) setLang(xappAutoLang(), false);
+}
+
 export function loadLang(): LangId {
-  if (xappForcesEnglish()) return 'en';
+  if (xappSession()) return xappAutoLang();
   try {
     const raw = localStorage.getItem(LANG_KEY);
     if (isLangId(raw)) return raw;
@@ -111,7 +147,7 @@ export function isRtl(lang: LangId = current): boolean {
 export function t(key: string, vars?: Record<string, string | number>): string {
   const table = messages[current] ?? messages.en;
   const land = landing[current] ?? landing.en;
-  let text = table?.[key] ?? land?.[key] ?? messages.en?.[key] ?? landing.en?.[key] ?? key;
+  let text = table?.[key] ?? land?.[key] ?? messages.en?.[key] ?? landing.en?.[key] ?? '';
   if (vars) {
     for (const [name, value] of Object.entries(vars)) text = text.replaceAll(`{${name}}`, String(value));
   }
@@ -235,8 +271,8 @@ export function onLangChange(cb: () => void): () => void {
 }
 
 export function setLang(id: LangId, persist = true): void {
-  const next = xappForcesEnglish() ? 'en' : isLangId(id) ? id : 'en';
-  if (xappForcesEnglish()) persist = false;
+  const next = isLangId(id) ? id : 'en';
+  if (xappSession()) persist = false;
   current = next;
   if (persist) {
     try {

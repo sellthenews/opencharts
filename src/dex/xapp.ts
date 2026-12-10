@@ -46,6 +46,91 @@ function openLegalOverlay(title: string, href: string): void {
   root.hidden = false;
 }
 
+const XAPP_TAB_KEY = 'opencharts:xapp-tab';
+type XappPanel = 'trade' | 'chart' | 'tokens' | 'stars' | 'activity';
+
+function readXappPanel(): XappPanel {
+  try {
+    const raw = localStorage.getItem(XAPP_TAB_KEY);
+    if (raw === 'chart' || raw === 'tokens' || raw === 'stars' || raw === 'activity' || raw === 'trade') return raw;
+  } catch {
+    /* ignore */
+  }
+  return 'trade';
+}
+
+function clickControl(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+}
+
+function placeXappFrame(): void {
+  const toolbar = document.querySelector<HTMLElement>('.toolbar');
+  const legal = document.querySelector<HTMLElement>('#xapp-legal');
+  const tabs = document.querySelector<HTMLElement>('#xapp-tabs');
+  const top = Math.ceil(toolbar?.getBoundingClientRect().height ?? 0);
+  const bottom = Math.ceil((legal?.getBoundingClientRect().height ?? 0) + (tabs?.getBoundingClientRect().height ?? 0));
+  const root = document.documentElement;
+  if (top > 0) root.style.setProperty('--xapp-top', `${top}px`);
+  if (bottom > 0) root.style.setProperty('--xapp-bottom', `${bottom}px`);
+}
+
+function activeScroller(panel: XappPanel): HTMLElement | null {
+  const sel = panel === 'chart' ? '.chart-column' : panel === 'tokens' || panel === 'stars' ? '#side-watch' : '#dex-panel';
+  return document.querySelector<HTMLElement>(sel);
+}
+
+function scrollXappTop(panel: XappPanel): void {
+  const scroller = activeScroller(panel);
+  if (scroller) scroller.scrollTop = 0;
+  const workspace = document.querySelector<HTMLElement>('#workspace');
+  if (workspace) workspace.scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+
+/** One xApp section at a time. The last choice is stored for the Xaman user store. */
+export function setXappPanel(panel: XappPanel): void {
+  document.documentElement.dataset.xappTab = panel;
+  document.querySelectorAll<HTMLButtonElement>('#xapp-tabs [data-xapp-panel]').forEach((btn) => {
+    const on = btn.dataset.xappPanel === panel;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  try {
+    localStorage.setItem(XAPP_TAB_KEY, panel);
+  } catch {
+    /* ignore */
+  }
+  if (panel === 'trade') {
+    clickControl('#side-tab-trade');
+    clickControl('[data-dex-tab="trade"]');
+  } else if (panel === 'tokens' || panel === 'stars') {
+    clickControl('#side-tab-tokens');
+    document.dispatchEvent(new CustomEvent('opencharts:list-mode', { detail: panel === 'stars' ? 'stars' : 'all' }));
+  } else if (panel === 'activity') {
+    clickControl('#side-tab-trade');
+    document.dispatchEvent(new CustomEvent('opencharts:show-account', { detail: 'history' }));
+  }
+  placeXappFrame();
+  requestAnimationFrame(() => {
+    placeXappFrame();
+    scrollXappTop(panel);
+    if (panel === 'chart') window.dispatchEvent(new Event('opencharts-resize'));
+  });
+}
+
+function liftFocusedField(): void {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+  if (el.closest('#xaman-sign, #confirm-modal, #settings-menu, #more-pop')) return;
+  window.setTimeout(() => {
+    const vv = window.visualViewport;
+    const rect = el.getBoundingClientRect();
+    const bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+    const top = (vv ? vv.offsetTop : 0) + 8;
+    if (rect.bottom > bottom || rect.top < top) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }, 60);
+}
+
 export function initXappChrome(): void {
   document.querySelector('#legal-overlay-close')?.addEventListener('click', () => {
     const root = document.querySelector<HTMLElement>('#legal-overlay');
@@ -66,11 +151,18 @@ export function initXappChrome(): void {
   const root = document.documentElement;
   root.classList.add('xapp');
   root.dataset.theme = 'swapwick';
-  root.dataset.xappTab = 'chart';
-  root.dataset.dock = 'market';
-  document.querySelector('#xapp-close')?.addEventListener('click', () => {
-    void import('./xaman').then(({ closeXapp }) => closeXapp());
+  document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-panel]');
+    const panel = btn?.dataset.xappPanel;
+    if (panel === 'trade' || panel === 'chart' || panel === 'tokens' || panel === 'stars' || panel === 'activity') setXappPanel(panel);
   });
+  document.addEventListener('opencharts:xapp-hydrated', () => {
+    if (xappActive()) setXappPanel(readXappPanel());
+  });
+  document.addEventListener('focusin', liftFocusedField);
+  window.visualViewport?.addEventListener('resize', liftFocusedField);
+  window.addEventListener('resize', placeXappFrame);
+  setXappPanel(readXappPanel());
   document.querySelector('#xapp-privacy')?.addEventListener('click', () => {
     openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
   });
