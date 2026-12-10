@@ -23,6 +23,7 @@ export const messages: Record<string, string> = {
     'acct.orderList': '목록',
     'acct.youGet': '받음',
     'acct.orderCount': '주문 {n}',
+    'acct.page': '{x} / {y} 페이지',
     'acct.vsMarket': '시장 대비',
     'acct.unpriced': '가격 없음: {tokens}',
     'acct.unpricedCount': '가격 없음 {n}',

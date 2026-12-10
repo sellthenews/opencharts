@@ -142,7 +142,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let holdSort: 'token' | 'hold' | 'price' | 'share' | 'pnl' = 'hold';
   let holdDir: 'desc' | 'asc' = 'desc';
   let holdPage = 0;
-  const holdPageSize = 8;
+  const holdPageSize = 15;
   let book: OrderBook | null = null;
   let bookErr = '';
   let visible = false;
@@ -1137,9 +1137,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         </div>
       </article>`;
     }).join('');
+    const pager = pages > 1
+      ? `<div class="hold-page"><button type="button" data-hold-page="-1" ${holdPage === 0 ? 'disabled' : ''}>‹</button><span>${escapeHtml(t('acct.page', { x: holdPage + 1, y: pages }))}</span><button type="button" data-hold-page="1" ${holdPage + 1 >= pages ? 'disabled' : ''}>›</button></div>`
+      : '';
     return `<div class="hold-head"><label><input type="checkbox" data-hide-zero ${hideZero ? 'checked' : ''}/> ${escapeHtml(t('acct.hideZero'))}</label></div>
       <div class="hold-cards">${cards || `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`}</div>
-      <div class="hold-page"><span>${holdPage + 1} / ${pages}</span><button type="button" data-hold-page="-1" ${holdPage === 0 ? 'disabled' : ''}>‹</button><button type="button" data-hold-page="1" ${holdPage + 1 >= pages ? 'disabled' : ''}>›</button></div>`;
+      ${pager}`;
   }
 
   function accountCard(): string {
