@@ -305,7 +305,7 @@ export const messages: Record<string, string> = {
     'dex.withdraw': 'Withdraw',
     'dex.withdrawAll': 'Withdraw everything',
     'dex.worstPrice': 'Worst price',
-    'dex.xamanNotReady': 'Xaman sign-in is not set up yet',
+    'dex.xamanNotReady': 'Xaman signing is not available yet',
     'dex.youGetMin': 'You get at least',
     'dex.youPayMax': 'You pay at most',
     'ind.title': 'Indicators',

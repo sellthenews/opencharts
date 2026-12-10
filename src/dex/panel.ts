@@ -31,7 +31,7 @@ import {
 } from './tx';
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
-import { batchSupported, buildBatch } from './xapp';
+import { batchSupported, buildBatch, xappActive } from './xapp';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../config/fees';
 import { captureReferral, loadReferral } from './referral';
@@ -149,7 +149,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     xamanBtn.classList.toggle('is-connected', Boolean(s.account));
     if (!s.configured) {
       xamanBtn.disabled = true;
-      xamanBtn.textContent = t('dex.connect');
+      xamanBtn.textContent = xappActive() ? t('dex.xamanNotReady') : t('dex.connect');
       xamanBtn.title = t('dex.xamanNotReady');
     } else if (s.account) {
       xamanBtn.disabled = false;

@@ -8042,3 +8042,13 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     line-height: 16px;
   }
 }
+
+html.xapp .toolbar .icon-btn,
+html.xapp #more-btn,
+html.xapp #theme-quick,
+html.xapp #sidebar-btn,
+html.xapp .dex-net button,
+html.xapp .dex-seg button {
+  min-width: 40px;
+  min-height: 40px;
+}

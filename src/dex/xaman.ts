@@ -141,7 +141,7 @@ export async function initXaman(): Promise<void> {
   if (!key) {
     if (note) {
       note.hidden = false;
-      note.textContent = 'Xaman signing is not configured yet. Trading stays visible. Add the public API key and this message goes away.';
+      note.textContent = 'Xaman signing is not available yet. Charts and quotes stay open. Nothing is signed until signing is turned on.';
     }
     emit();
     return;
