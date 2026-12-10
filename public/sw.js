@@ -6,8 +6,8 @@
 // by Vite, safe to keep). Cross-origin market-data requests are never
 // intercepted. Scope is "./" so this works at root and subpaths.
 
-const CACHE_ASSETS = 'opencharts-assets-v18';
-const CACHE_PAGES = 'opencharts-pages-v18';
+const CACHE_ASSETS = 'opencharts-assets-v19';
+const CACHE_PAGES = 'opencharts-pages-v19';
 
 // Install does not precache. Hashed chunks are stored only after the page asks for them.
 self.addEventListener('install', () => {
