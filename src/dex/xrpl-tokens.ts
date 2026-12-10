@@ -172,7 +172,42 @@ async function fetchAmmRank(): Promise<unknown> {
   }
 }
 
+async function fetchSnapshotRows(): Promise<XrplTokenRow[]> {
+  try {
+    const url = new URL('./token-snapshot.json', document.baseURI).href;
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(2500) });
+    if (!res.ok) return [];
+    return rowsFromBody(await res.json());
+  } catch {
+    return [];
+  }
+}
+
+function refreshTokenRowsLater(): void {
+  const proxy = getStocksProxyUrl();
+  if (!proxy) return;
+  void (async () => {
+    try {
+      const res = await fetch(`${proxy}/dex/xrpl/tokens`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return;
+      const rows = applyAmmRank(rowsFromBody(await res.json()), await fetchAmmRank());
+      if (!rows.length) return;
+      const pairs = pairsFromXrplRows(rows);
+      cache = { at: Date.now(), pairs };
+      writeStored(rows);
+      window.dispatchEvent(new CustomEvent('opencharts:xrpl-tokens'));
+    } catch {
+      /* the snapshot stays on screen */
+    }
+  })();
+}
+
 async function fetchRows(): Promise<XrplTokenRow[]> {
+  const snap = await fetchSnapshotRows();
+  if (snap.length) {
+    refreshTokenRowsLater();
+    return snap;
+  }
   const proxy = getStocksProxyUrl();
   const urls = proxy ? [`${proxy}/dex/xrpl/tokens`, XRPLMETA_TOKENS] : [XRPLMETA_TOKENS];
   let last = 'no token list';

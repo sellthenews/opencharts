@@ -40,6 +40,7 @@ import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from
 import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
 import { onLedgerRetry } from './sources/ledger-rpc';
+import { snapshotRawMid } from './dex/market-snapshot';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
@@ -1533,8 +1534,24 @@ async function loadChart(): Promise<void> {
     setStatus('');
   }
 
+  const freshPromise = src.fetchCandles(pairId, intervalId, candleOpts());
+  let paintedSnap = false;
+  if (!cached?.length && sourceId === 'dex') {
+    const pair = lookupDexPair(pairId);
+      const mid = pair ? await snapshotRawMid(pair) : null;
+    if (seq === loadSeq && mid != null && mid > 0 && !lastCandles.length) {
+      const step = intervalSeconds(intervalId) ?? 86_400;
+      const time = Math.floor(Date.now() / 1000 / step) * step;
+      applyPriceData([{ time, open: mid, high: mid, low: mid, close: mid, volume: 0 }], true);
+      drawings.setContext(src.id, pairId);
+      setReady(true);
+      setChartLoading('refresh');
+      paintedSnap = true;
+    }
+  }
+
   try {
-    const fresh = await src.fetchCandles(pairId, intervalId, candleOpts());
+    const fresh = await freshPromise;
     if (seq !== loadSeq) return;
     if (!fresh.length) throw new Error('No candles in the API response');
     const candles = capHistory(mergeCandleLists(cached ?? [], fresh));
@@ -1555,7 +1572,7 @@ async function loadChart(): Promise<void> {
     requestAnimationFrame(() => drawings.syncSize());
   } catch (err) {
     if (seq !== loadSeq) return;
-    if (!cached?.length) {
+    if (!cached?.length && !paintedSnap) {
       applyPriceData([], false);
       drawings.setContext(src.id, pairId);
       setReady(false);

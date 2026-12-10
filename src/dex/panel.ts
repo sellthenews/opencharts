@@ -10,6 +10,7 @@ import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-ne
 import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
+import { snapshotOrderBook } from './market-snapshot';
 import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
 import { engineReason } from './result';
 import {
@@ -257,6 +258,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   async function loadBook(): Promise<void> {
     const seq = pairSeq;
+    const snap = await snapshotOrderBook(base, quote);
+    if (seq !== pairSeq) return;
+    if (snap) {
+      book = snap;
+      bookErr = '';
+      if (tab === 'book' || tab === 'trade' || tab === 'swap') render();
+    }
     try {
       const next = await fetchOrderBook(ledger, base, quote);
       if (seq !== pairSeq) return;

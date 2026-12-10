@@ -200,6 +200,12 @@ export class WatchlistPanel {
     });
     document.addEventListener('click', () => this.hideMenu());
     this.render();
+    window.addEventListener('opencharts:xrpl-tokens', () => {
+      if (this.marketTab !== 'xrpl') return;
+      this.xrplDirectory = null;
+      this.xrplDirectoryLoading = false;
+      this.render();
+    });
     const openFromChip = (ev: Event): void => {
       const chip = (ev.target as HTMLElement).closest<HTMLElement>('[data-asset-pair]');
       const sourceId = chip?.getAttribute('data-asset-source');
