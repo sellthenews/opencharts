@@ -14,19 +14,16 @@ function readTab(): SideTab {
 }
 
 export function initSideTabs(): void {
-  const watchTab = document.querySelector<HTMLButtonElement>('#side-tab-watch');
   const drawTab = document.querySelector<HTMLButtonElement>('#side-tab-draw');
   const watchPanel = document.querySelector<HTMLElement>('#side-watch');
   const drawPanel = document.querySelector<HTMLElement>('#side-draw');
-  if (!watchTab || !drawTab || !watchPanel || !drawPanel) return;
+  if (!drawTab || !watchPanel || !drawPanel) return;
 
   function show(tab: SideTab): void {
     const drawings = tab === 'draw';
     watchPanel!.hidden = drawings;
     drawPanel!.hidden = !drawings;
-    watchTab!.setAttribute('aria-selected', drawings ? 'false' : 'true');
     drawTab!.setAttribute('aria-selected', drawings ? 'true' : 'false');
-    watchTab!.classList.toggle('is-active', !drawings);
     drawTab!.classList.toggle('is-active', drawings);
     try {
       localStorage.setItem(TAB_KEY, tab);
@@ -35,7 +32,6 @@ export function initSideTabs(): void {
     }
   }
 
-  watchTab.addEventListener('click', () => show('watch'));
-  drawTab.addEventListener('click', () => show('draw'));
+  drawTab.addEventListener('click', () => show(drawPanel!.hidden ? 'draw' : 'watch'));
   show(readTab());
 }

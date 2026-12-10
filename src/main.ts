@@ -1942,10 +1942,6 @@ function setMobileTab(tab: string): void {
     if (sidebarIsOn()) setSidebar(false);
     return;
   }
-  if (tab === 'markets') {
-    if (!sidebarIsOn()) setSidebar(true);
-    return;
-  }
   pnl?.classList.remove('is-collapsed');
   if (pnlBody) pnlBody.hidden = false;
   document.querySelector('#wallet-pnl-toggle')?.setAttribute('aria-expanded', 'true');

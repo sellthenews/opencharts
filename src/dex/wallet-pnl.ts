@@ -1689,7 +1689,7 @@ export function subscribe(
     if (isAbortError(err)) return;
     opts.onError?.(err instanceof Error ? err : new Error(String(err)));
   };
-  const useWorker = opts.mode === 'worker' || (opts.mode !== 'inline' && opts.rpc == null && opts.cache == null && typeof Worker !== 'undefined' && typeof document !== 'undefined');
+  const useWorker = opts.mode === 'worker';
   if (useWorker) {
     try {
       const worker = new Worker(new URL('./pnl-worker.ts', import.meta.url), { type: 'module' });

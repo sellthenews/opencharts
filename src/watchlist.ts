@@ -9,8 +9,9 @@ import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { displayPairName, formatPairLabel } from './sources';
-import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
+import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
 import { rememberDexPair } from './sources/dex';
+import { loadDexNetworkId } from './sources/dex-networks';
 import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
 import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
@@ -30,6 +31,50 @@ function xrplPair(base: string, issuer: string): string {
 }
 
 export const WATCH_STORAGE_KEY = 'opencharts:watchlists';
+const STAR_KEY = 'opencharts:starred-pairs';
+
+function watchlistPairIds(): string[] {
+  try {
+    const raw = localStorage.getItem(WATCH_STORAGE_KEY);
+    if (!raw) return [];
+    const state = JSON.parse(raw) as { lists?: { items?: { pairId?: string }[]; sections?: { items?: { pairId?: string }[] }[] }[] };
+    const ids: string[] = [];
+    for (const list of state.lists ?? []) {
+      for (const item of list.items ?? []) if (item.pairId) ids.push(item.pairId);
+      for (const section of list.sections ?? []) for (const item of section.items ?? []) if (item.pairId) ids.push(item.pairId);
+    }
+    return [...new Set(ids)];
+  } catch {
+    return [];
+  }
+}
+
+export function loadStarredPairs(): string[] {
+  try {
+    const raw = localStorage.getItem(STAR_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) return parsed.filter((id): id is string => typeof id === 'string');
+    }
+  } catch {
+    /* migrate below */
+  }
+  const migrated = watchlistPairIds();
+  try {
+    localStorage.setItem(STAR_KEY, JSON.stringify(migrated));
+  } catch {
+    /* private mode */
+  }
+  return migrated;
+}
+
+function saveStarredPairs(ids: string[]): void {
+  try {
+    localStorage.setItem(STAR_KEY, JSON.stringify(ids));
+  } catch {
+    /* private mode */
+  }
+}
 export const TICKER_INTERVAL_MS = 60_000;
 
 export interface WatchItem {
@@ -177,6 +222,7 @@ export class WatchlistPanel {
   private xrplDirectory: DexPairRef[] | null = null;
   private xrplDirectoryLoading = false;
   private dirRowPx = DIRECTORY_ROW_PX;
+  private stars: string[] = loadStarredPairs();
 
   constructor(
     private readonly root: HTMLElement,
@@ -614,8 +660,21 @@ export class WatchlistPanel {
     this.render();
   }
 
+  private toggleStar(id: string): void {
+    this.stars = this.stars.includes(id) ? this.stars.filter((star) => star !== id) : [id, ...this.stars];
+    saveStarredPairs(this.stars);
+    this.render();
+  }
+
   private onClick(ev: Event): void {
     const el = ev.target as HTMLElement;
+    const star = el.closest<HTMLButtonElement>('[data-star]');
+    if (star?.dataset.star) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.toggleStar(star.dataset.star);
+      return;
+    }
     const market = el.closest<HTMLButtonElement>('[data-market-tab]');
     if (market?.dataset.marketTab === 'all' || market?.dataset.marketTab === 'xrpl' || market?.dataset.marketTab === 'rwa' || market?.dataset.marketTab === 'xahau') {
       this.marketTab = market.dataset.marketTab;
@@ -716,76 +775,11 @@ export class WatchlistPanel {
     ev.preventDefault();
   }
 
-  private rowHtml(item: WatchItem, sectionId: string): string {
-    const src = getSource(item.sourceId);
-    const quote = this.quotes.get(itemKey(item));
-    const label = formatPairLabel(item.sourceId, item.pairId);
-    const exch = src?.name ?? item.sourceId;
-    const last = quote ? formatPrice(quote.last) : '…';
-    const chg = quote ? formatPct(quote.change24hPct) : '…';
-    const chgClass =
-      quote && quote.change24hPct !== null && quote.change24hPct !== 0 ? (quote.change24hPct > 0 ? ' up' : ' down') : '';
-    const key = itemKey(item);
-    return `<button type="button" class="watch-row" draggable="true" data-watch-key="${key}" data-section="${sectionId}" data-source="${item.sourceId}" data-pair="${item.pairId}">
-      <span class="watch-handle" aria-hidden="true"></span>
-      ${assetIconHtml(item.sourceId, item.pairId, label)}
-      <span class="watch-sym">${escapeHtml(label)}${marketBadges(item.pairId)}</span>
-      <span class="watch-ex">${escapeHtml(exch)}</span>
-      <span class="watch-last">${last}</span>
-      <span class="watch-chg${chgClass}">${chg}</span>
-      <span class="watch-del btn-danger" data-watch-remove="${key}" title="${t('watch.removeFromList')}" role="button">×</span>
-    </button>`;
-  }
-
   private render(): void {
     const list = this.activeList();
-    const canDeleteList = this.state.lists.length > 1;
-    const listOpts = this.state.lists
-      .map((l) => `<option value="${l.id}"${l.id === list.id ? ' selected' : ''}>${escapeHtml(l.name)}</option>`)
-      .join('');
-    const visibleItems = this.marketTab === 'xrpl' ? list.items.filter((item) => item.pairId.includes(':xrpl:')) : list.items;
-    const loose = this.marketTab === 'rwa' || this.marketTab === 'xahau'
-      ? ''
-      : visibleItems.map((item) => this.rowHtml(item, '')).join('');
-    const sections = list.sections
-      .map((sec) => {
-        const rows = sec.collapsed ? '' : sec.items.map((item) => this.rowHtml(item, sec.id)).join('');
-        const empty = !sec.collapsed && !sec.items.length ? `<p class="watch-empty watch-sec-empty">${t('watch.dropHere')}</p>` : '';
-        return `<div class="watch-section" data-watch-section="${sec.id}">
-          <div class="watch-sec-head" data-watch-section-drag="${sec.id}" draggable="true">
-            <button type="button" class="watch-sec-toggle" data-watch-action="toggle-section" data-watch-section-id="${sec.id}" title="${sec.collapsed ? t('watch.expand') : t('watch.collapse')}" aria-expanded="${sec.collapsed ? 'false' : 'true'}">${sec.collapsed ? '▸' : '▾'}</button>
-            <span class="watch-sec-name" data-watch-section-name="${sec.id}">${escapeHtml(sec.name)}</span>
-            <span class="watch-sec-count">${sec.items.length}</span>
-            <button type="button" class="watch-sec-del btn-danger" data-watch-action="remove-section" data-watch-section-id="${sec.id}" title="${t('watch.deleteSection')}" aria-label="${t('watch.deleteSection')}">×</button>
-          </div>
-          ${rows}${empty}
-        </div>`;
-      })
-      .join('');
-    const directory = this.marketTab === 'xrpl' ? this.xrplDirectoryRows() : '';
-    const rwaBody = `${this.rowHtml({ sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id }, '')}<p class="mkt-more">More verified RWA coming</p>`;
-    const xahauBody = CURATED_XAHAU_PAIRS.map((pair) => this.rowHtml({ sourceId: 'dex', pairId: pair.id }, '')).join('')
-      || `<p class="watch-empty">${escapeHtml(XAHAU_DEFAULT_PAIR.label)}</p>`;
-    const watchBody = `${loose || (!list.sections.length ? `<p class="watch-empty">${t('watch.empty')}</p>` : '')}<div class="watch-loose"></div>${sections}`;
-    const body = this.marketTab === 'rwa' ? rwaBody : this.marketTab === 'xahau' ? xahauBody : this.marketTab === 'xrpl' ? (directory || watchBody) : watchBody;
-    const tab = (id: typeof this.marketTab, label: string) =>
-      `<button type="button" data-market-tab="${id}" class="${this.marketTab === id ? 'is-on' : ''}" aria-pressed="${this.marketTab === id ? 'true' : 'false'}">${label}</button>`;
-    const marketTabs = `<div class="market-tabs" role="tablist">${tab('all', 'All')}${tab('xrpl', 'XRPL DEX')}${tab('rwa', 'Tokenized Stocks (RWA)')}${tab('xahau', 'Xahau')}</div>`;
+    const directory = this.xrplDirectoryRows();
     this.notifyKrakenPairs();
-    this.root.innerHTML = `
-      ${marketTabs}
-      <div class="watch-head">
-        <h2>${t('watch.title')}</h2>
-        <div class="watch-lists">
-          <select id="watch-list-select" title="${t('watch.list')}" aria-label="${t('watch.lists')}">${listOpts}</select>
-          <button type="button" data-watch-action="add-symbol" title="${t('watch.addSymbol')}" aria-label="${t('watch.addSymbol')}">+</button>
-          <button type="button" data-watch-action="add-list" title="${t('watch.newList')}" aria-label="${t('watch.newList')}">${t('watch.newList')}</button>
-          <button type="button" data-watch-action="list-menu" title="${t('watch.listMenu')}" aria-label="${t('watch.listMenu')}" aria-haspopup="menu">⋯</button>
-          <button type="button" class="btn-danger" data-watch-action="remove-list" title="${t('watch.removeList')}" aria-label="${t('watch.removeList')}" ${canDeleteList ? '' : 'disabled'}>−</button>
-        </div>
-      </div>
-      <div class="watch-body">${body}</div>
-    `;
+    this.root.innerHTML = `<div class="watch-body">${directory || `<p class="watch-empty">${t('dex.loading')}</p>`}</div>`;
     hydrateAssetIcons(this.root);
     this.paintAssetStrip(list);
     this.paintPhoneAssets(list);
@@ -800,22 +794,39 @@ export class WatchlistPanel {
       for (const pair of pairs) rememberDexPair(pair);
       this.xrplDirectory = pairs;
       this.xrplDirectoryLoading = false;
-      if (this.marketTab === 'xrpl') this.render();
+      this.render();
     });
   }
 
+  private listPairs(): DexPairRef[] {
+    if (loadDexNetworkId() === 'xahau') return [...CURATED_XAHAU_PAIRS];
+    return this.xrplDirectory ?? [];
+  }
+
   private directoryEntries(): Array<{ label: string } | { pair: DexPairRef }> {
-    const pairs = this.xrplDirectory ?? [];
+    const pairs = this.listPairs();
     if (!pairs.length) return [];
-    const split = Math.min(xrplVolumeGroupSize(), pairs.length);
+    const byId = new Map(pairs.map((pair) => [pair.id, pair]));
+    const starred = this.stars.map((id) => byId.get(id)).filter((pair): pair is DexPairRef => pair != null);
+    const starredIds = new Set(starred.map((pair) => pair.id));
+    const rest = pairs.filter((pair) => !starredIds.has(pair.id));
     const entries: Array<{ label: string } | { pair: DexPairRef }> = [];
+    if (starred.length) {
+      entries.push({ label: t('watch.starred') });
+      for (const pair of starred) entries.push({ pair });
+    }
+    if (loadDexNetworkId() === 'xahau') {
+      for (const pair of rest) entries.push({ pair });
+      return entries;
+    }
+    const split = Math.min(xrplVolumeGroupSize(), rest.length);
     if (split > 0) entries.push({ label: t('watch.topVolume') });
-    for (let i = 0; i < pairs.length; i++) {
+    for (let i = 0; i < rest.length; i++) {
       if (split > 0 && i === split) entries.push({ label: t('watch.byAmm') });
-      const pair = pairs[i];
+      const pair = rest[i];
       if (pair) entries.push({ pair });
     }
-    if (split === 0) entries.unshift({ label: t('watch.byAmm') });
+    if (split === 0 && rest.length) entries.push({ label: t('watch.byAmm') });
     return entries;
   }
 
@@ -826,13 +837,15 @@ export class WatchlistPanel {
 
   private directoryRow(pair: DexPairRef): string {
     const label = displayPairName(pair.label);
-    return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
+    const on = this.stars.includes(pair.id);
+    return `<div class="watch-row is-token" role="button" tabindex="0" data-source="dex" data-pair="${escapeHtml(pair.id)}">
+      <button type="button" class="watch-star${on ? ' is-on' : ''}" data-star="${escapeHtml(pair.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? t('watch.unstar') : t('watch.star')}">${on ? '★' : '☆'}</button>
       ${assetIconHtml('dex', pair.id, label)}
       <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>
       <span class="watch-ex">DEX</span>
       <span class="watch-last">—</span>
       <span class="watch-chg">—</span>
-    </button>`;
+    </div>`;
   }
 
   private xrplDirectoryRows(): string {
@@ -854,7 +867,7 @@ export class WatchlistPanel {
     body.dataset.dirScroll = '1';
     body.addEventListener('scroll', () => {
       const entries = this.directoryEntries();
-      if (this.marketTab !== 'xrpl' || !entries.length) return;
+      if (!entries.length) return;
       const { start } = directoryWindow(entries.length, body.scrollTop, this.dirRowPx);
       const host = body.querySelector<HTMLElement>('.watch-dir-window');
       if (!host || host.style.getPropertyValue('--dir-start') === String(start)) return;

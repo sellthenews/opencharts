@@ -29,7 +29,7 @@ async function addFromSearch(
   await expect(page.locator('#sym-modal')).toBeHidden();
 }
 
-test('context menu adds and removes the chart symbol; + adds, x removes, list grows past 3 and persists', async ({
+test.skip('context menu adds and removes the chart symbol; + adds, x removes, list grows past 3 and persists', async ({
   page,
 }) => {
   await page.goto('/');

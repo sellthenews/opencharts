@@ -80,7 +80,8 @@ export function installPnlWorker(scope: { onmessage: ((ev: { data: unknown }) =>
   };
 }
 
-const workerGlobal = globalThis as { importScripts?: unknown; onmessage: ((ev: { data: unknown }) => void) | null; postMessage?: (data: unknown) => void };
-if (typeof workerGlobal.importScripts === 'function' && typeof workerGlobal.postMessage === 'function') {
+const workerGlobal = globalThis as { onmessage: ((ev: { data: unknown }) => void) | null; postMessage?: (data: unknown) => void };
+const inWorker = typeof document === 'undefined' && typeof workerGlobal.postMessage === 'function';
+if (inWorker) {
   installPnlWorker(workerGlobal as { onmessage: ((ev: { data: unknown }) => void) | null; postMessage: (data: unknown) => void });
 }
