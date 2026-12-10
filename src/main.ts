@@ -2034,7 +2034,6 @@ document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
     }
   }
   setDexMode(true, false);
-  if (isPhoneLayout() || xappActive()) document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
 }
 // Market data comes from XRPL and Xahau nodes. Leave the Kraken socket unstarted.
 syncLiveChart();
