@@ -8044,11 +8044,15 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
 }
 
 html.xapp .toolbar .icon-btn,
-html.xapp #more-btn,
-html.xapp #theme-quick,
-html.xapp #sidebar-btn,
+html.xapp .toolbar #lang-btn.icon-btn,
+html.xapp .toolbar #settings-btn.icon-btn,
+html.xapp .toolbar #more-btn,
+html.xapp .toolbar #theme-quick,
+html.xapp .toolbar #sidebar-btn,
 html.xapp .dex-net button,
 html.xapp .dex-seg button {
+  width: auto;
   min-width: 40px;
+  height: 40px;
   min-height: 40px;
 }
