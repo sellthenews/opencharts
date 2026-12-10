@@ -355,6 +355,33 @@ export async function proxyThenOneNode(
   }
 }
 
+let picking: Promise<void> | null = null;
+
+/** One in-flight race picks the winner. Later calls wait for it, then use that node only. */
+async function browserLedgerRound(
+  urls: string[],
+  payload: unknown,
+  proxy: string | null,
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  if (ledgerUsesSingleProxy()) return proxyThenOneNode(urls, payload, proxy);
+  if (winnerUrl) return callWinner(winnerUrl, payload);
+  if (!picking) {
+    let release = (): void => {};
+    picking = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      return await raceLedgerRound(urls, payload, proxy);
+    } finally {
+      release();
+      picking = null;
+    }
+  }
+  await picking;
+  if (winnerUrl) return callWinner(winnerUrl, payload);
+  return raceLedgerRound(urls, payload, proxy);
+}
+
 async function callWinner(url: string, payload: unknown): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   const started = nowMs();
   try {
@@ -388,11 +415,7 @@ export async function ledgerRpc<T = Record<string, unknown>>(
     const proxy = workerRpcUrl(network.id);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const round = ledgerUsesSingleProxy()
-        ? await proxyThenOneNode(urls, payload, proxy)
-        : winnerUrl
-          ? await callWinner(winnerUrl, payload)
-          : await raceLedgerRound(urls, payload, proxy);
+      const round = await browserLedgerRound(urls, payload, proxy);
       if (!round.result && winnerUrl) winnerUrl = null;
       if (round.result) return round.result as T;
       lastErr = new Error(`${network.name} RPC unavailable`);

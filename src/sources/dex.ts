@@ -375,7 +375,8 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
       appendLastPrice(candles, lastTime, snap.price);
     }
     const oldestTrade = candles[0]?.time;
-    const want = firstPaint ? firstSamples : sampleCount;
+    const slow = ledgerUsesSingleProxy();
+    const want = firstPaint ? (slow ? 4 : firstSamples) : slow ? Math.min(sampleCount, 8) : sampleCount;
     const buckets = sampleTimes(interval, lastTime, want).filter((t) => !oldestTrade || t < oldestTrade - step);
     if (buckets.length) {
       try {
@@ -387,10 +388,11 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
     }
   } else if (pair.kind === 'book') {
     const history = opts?.before != null;
-    const buckets = sampleTimes(interval, lastTime, history || !firstPaint ? sampleCount : firstSamples);
-    // History is the chart. Do not spend a round trip on the live mid before those samples.
+    const slow = ledgerUsesSingleProxy();
+    const buckets = sampleTimes(interval, lastTime, history || !firstPaint ? (slow ? Math.min(sampleCount, 8) : sampleCount) : slow ? 4 : firstSamples);
+    // History is the chart. On a slow link the samples are the first paint, so skip the extra live mid.
     let mid: number | null = null;
-    if (!history) {
+    if (!history && !slow) {
       const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', sampleAttempts));
       mid = quote.mid;
     }
