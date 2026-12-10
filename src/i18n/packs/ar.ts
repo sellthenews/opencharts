@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'الزوج',
     'toolbar.network': 'الشبكة',
     'toolbar.searchSymbol': 'بحث عن رمز (ابدأ الكتابة)',
+    'toolbar.searchField': 'بحث عن رمز',
     'toolbar.interval': 'الفترة',
     'interval.minutes': 'دقائق',
     'interval.hours': 'ساعات',

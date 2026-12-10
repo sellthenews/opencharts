@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': '交易对',
     'toolbar.network': '网络',
     'toolbar.searchSymbol': '搜索品种（开始输入）',
+    'toolbar.searchField': '搜索品种',
     'toolbar.interval': '周期',
     'interval.minutes': '分钟',
     'interval.hours': '小时',

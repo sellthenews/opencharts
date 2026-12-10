@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'Pair',
     'toolbar.network': 'Jaringan',
     'toolbar.searchSymbol': 'Cari simbol (mulai ketik)',
+    'toolbar.searchField': 'Cari simbol',
     'toolbar.interval': 'Interval',
     'interval.minutes': 'Menit',
     'interval.hours': 'Jam',

@@ -43,6 +43,7 @@ export const messages: Record<string, string> = {
     'nav.pnl': 'PnL',
     'toolbar.network': 'Sieć',
     'toolbar.searchSymbol': 'Szukaj symbolu (zacznij pisać)',
+    'toolbar.searchField': 'Szukaj symbolu',
     'toolbar.interval': 'Interwał',
     'interval.minutes': 'Minuty',
     'interval.hours': 'Godziny',

@@ -1322,7 +1322,7 @@ function paintSheetCard(): void {
   const icon = document.querySelector<HTMLElement>('#sheet-icon');
   if (!sym || !px || !chg || !icon) return;
   const ref = sourceId === 'dex' ? lookupDexPair(pairId) : null;
-  const raw = ref?.label || document.querySelector('#pair-btn')?.textContent || pairId;
+  const raw = ref?.label || pairId;
   const name = displayPairName(raw);
   sym.textContent = name;
   icon.innerHTML = assetIconHtml(sourceId, pairId, name);

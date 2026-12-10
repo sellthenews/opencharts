@@ -34,7 +34,7 @@ test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereu
 
   await page.selectOption('#source', 'dex');
   await expect(page.locator('#dex-network')).toHaveValue('xrpl');
-  await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /XRP\/RLUSD/i);
   await waitReady(page);
   expect(await candleCount(page)).toBeGreaterThan(0);
 
@@ -53,18 +53,18 @@ test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereu
   await page.keyboard.press('Escape');
 
   await pickDexSymbol(page, 'PHNIX', /PHNIX/i);
-  await expect(page.locator('#pair-btn')).toHaveText(/^PHNIX$/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /^PHNIX$/i);
   await waitReady(page);
   expect(await candleCount(page)).toBeGreaterThan(0);
   await page.screenshot({ path: path.join(SHOT, 'e3-dex-phnix.png'), fullPage: true });
 
   await pickDexSymbol(page, 'SOLO', /SOLO/i);
-  await expect(page.locator('#pair-btn')).toHaveText(/^SOLO$/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /^SOLO$/i);
   await waitReady(page);
   expect(await candleCount(page)).toBeGreaterThan(0);
 
   await page.selectOption('#dex-network', 'xahau');
-  await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /XAH\/EVR/i);
   await waitReady(page, 120_000);
   expect(await candleCount(page)).toBeGreaterThan(0);
 

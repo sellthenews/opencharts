@@ -24,7 +24,7 @@ test('DEX network select splits XRPL, Xahau and GeckoTerminal charts', async ({ 
   await page.selectOption('#source', 'dex');
   await expect(page.locator('#dex-network')).toHaveValue('xrpl');
   await expect(page.locator('#pair')).toHaveValue(XRPL_PAIR);
-  await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /XRP\/RLUSD/i);
   await waitReady(page);
   const xrplBars = await page.evaluate(() => window.__opencharts.getCandles().length);
   expect(xrplBars).toBeGreaterThan(0);
@@ -38,7 +38,7 @@ test('DEX network select splits XRPL, Xahau and GeckoTerminal charts', async ({ 
   await page.selectOption('#dex-network', 'xahau');
   await expect(page.locator('#dex-network')).toHaveValue('xahau');
   await expect(page.locator('#pair')).toHaveValue(XAHAU_PAIR);
-  await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /XAH\/EVR/i);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('opencharts:dex-network'))).toBe('xahau');
 
   await page.locator('#pair-btn').click();

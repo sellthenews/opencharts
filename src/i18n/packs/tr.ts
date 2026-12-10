@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'Çift',
     'toolbar.network': 'Ağ',
     'toolbar.searchSymbol': 'Sembol ara (yazmaya başlayın)',
+    'toolbar.searchField': 'Sembol ara',
     'toolbar.interval': 'Aralık',
     'interval.minutes': 'Dakika',
     'interval.hours': 'Saat',

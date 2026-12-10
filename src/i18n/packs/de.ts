@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'Paar',
     'toolbar.network': 'Netzwerk',
     'toolbar.searchSymbol': 'Symbol suchen (tippen Sie los)',
+    'toolbar.searchField': 'Symbol suchen',
     'toolbar.interval': 'Intervall',
     'interval.minutes': 'Minuten',
     'interval.hours': 'Stunden',
