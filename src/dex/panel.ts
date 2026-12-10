@@ -199,13 +199,19 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     const labels: Record<Tab, string> = { book: t('dex.tabBook'), trade: t('dex.tabTrade'), swap: t('dex.tabSwap'), amm: 'AMM', account: t('dex.tabAccount') };
+    const xappTab = xappActive() ? document.documentElement.dataset.xappTab : '';
+    const xappTrade = xappTab === 'trade';
+    const xappActivity = xappTab === 'activity';
     root.querySelectorAll<HTMLButtonElement>('[data-dex-tab]').forEach((b) => {
       const id = b.dataset.dexTab as Tab;
       b.textContent = labels[id];
-      b.hidden = id === 'amm' && ledger !== 'xrpl';
+      const notOnXrpl = id === 'amm' && ledger !== 'xrpl';
+      b.hidden = notOnXrpl || (xappTrade && id === 'account') || xappActivity;
       b.classList.toggle('is-active', id === tab);
       b.setAttribute('aria-selected', id === tab ? 'true' : 'false');
     });
+    const tabRow = root.querySelector<HTMLElement>('.dex-tabs');
+    if (tabRow) tabRow.hidden = xappActivity;
     const inXapp = xappActive();
     foot.hidden = inXapp;
     foot.textContent = inXapp ? '' : t('dex.footNote');
