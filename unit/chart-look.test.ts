@@ -33,7 +33,7 @@ test('chart look follows the theme until a field is changed', () => {
   resetChartLook();
   const bg = backgroundPaint();
   assert.equal(bg.type, 'solid');
-  assert.equal(bg.color, '#0e1116');
+  assert.equal(bg.color, '#0b0f17');
   const grid = gridPaint();
   assert.equal(grid.vertLines.visible, true);
   assert.equal(grid.vertLines.color, 'rgba(255, 255, 255, 0.04)');
@@ -46,8 +46,8 @@ test('chart look follows the theme until a field is changed', () => {
   assert.equal(scale.borderVisible, false);
   const candles = candlePaint();
   assert.equal(candles.borderVisible, false);
-  assert.equal(candles.wickUpColor, '#26a69a');
-  assert.equal(candles.upColor, '#26a69a');
+  assert.equal(candles.wickUpColor, '#2dd4bf');
+  assert.equal(candles.upColor, '#2dd4bf');
 });
 
 test('a saved chart look is discarded so colors stay on the theme', () => {
@@ -65,8 +65,8 @@ test('a saved chart look is discarded so colors stay on the theme', () => {
   assert.equal(store.getItem('opencharts:chart-look'), null);
   const bg = backgroundPaint();
   assert.equal(bg.type, 'solid');
-  assert.equal(bg.color, '#0e1116');
-  assert.equal(candlePaint().upColor, '#26a69a');
+  assert.equal(bg.color, '#0b0f17');
+  assert.equal(candlePaint().upColor, '#2dd4bf');
   assert.equal(gridPaint().vertLines.visible, true);
   assert.equal(chartLookView().crossWidth, 1);
 });
@@ -75,9 +75,9 @@ test('broken saved colors are dropped and the theme remains', () => {
   useChartLookStore(memoryStore());
   saveChartLook({ bg: '#aabbcc', vertStyle: 2 });
   saveChartLook({ bg: 'red' as unknown as string, vertStyle: 9 as unknown as 0, crossWidth: 8 as unknown as 1 });
-  assert.equal(backgroundPaint().color, '#0e1116');
+  assert.equal(backgroundPaint().color, '#0b0f17');
   assert.equal(gridPaint().vertLines.style, 0);
   assert.equal(crosshairPaint().width, 1);
   resetChartLook();
-  assert.equal(backgroundPaint().color, '#0e1116');
+  assert.equal(backgroundPaint().color, '#0b0f17');
 });

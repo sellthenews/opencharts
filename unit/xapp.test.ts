@@ -19,10 +19,10 @@ test('xApp mode is the token, the launch query, or the Xaman user agent', () => 
 });
 
 test('xAppStyle maps onto a readable Swapwick theme', () => {
-  assert.equal(xappTheme('LIGHT'), 'light');
-  assert.equal(xappTheme('dark'), 'dark');
-  assert.equal(xappTheme('MOONLIGHT'), 'dim');
-  assert.equal(xappTheme('ROYAL'), 'dark');
+  assert.equal(xappTheme('LIGHT'), null);
+  assert.equal(xappTheme('dark'), null);
+  assert.equal(xappTheme('MOONLIGHT'), null);
+  assert.equal(xappTheme('ROYAL'), null);
   assert.equal(xappTheme(''), null);
 });
 

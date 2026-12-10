@@ -420,8 +420,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       ctx.fill();
       ctx.stroke();
     };
-    area(curve.bids, style.getPropertyValue('--up').trim() || '#26a69a', true);
-    area(curve.asks, style.getPropertyValue('--down').trim() || '#ef5350', false);
+    area(curve.bids, style.getPropertyValue('--up').trim() || '#2dd4bf', true);
+    area(curve.asks, style.getPropertyValue('--down').trim() || '#ef4444', false);
     ctx.fillStyle = style.getPropertyValue('--muted').trim() || '#888';
     ctx.font = '10px system-ui, sans-serif';
     ctx.fillText(fmt(lo), 4, h - 2);

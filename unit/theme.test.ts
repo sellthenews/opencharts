@@ -3,22 +3,29 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isThemeName, themeColorMeta } from '../src/theme.ts';
+import { isThemeName, loadTheme, themeColorMeta } from '../src/theme.ts';
 
-test('isThemeName accepts the theme list', () => {
-  assert.equal(isThemeName('glass'), true);
-  assert.equal(isThemeName('terminal'), true);
-  assert.equal(isThemeName('dark'), true);
-  assert.equal(isThemeName('dim'), true);
+test('only the Swapwick theme remains', () => {
   assert.equal(isThemeName('swapwick'), true);
-  assert.equal(isThemeName('light'), true);
-  assert.equal(isThemeName('mid'), false);
-  assert.equal(isThemeName(''), false);
+  assert.equal(isThemeName('glass'), false);
+  assert.equal(isThemeName('light'), false);
+  assert.equal(themeColorMeta(), '#0b0f17');
 });
 
-test('themeColorMeta matches each theme bar color', () => {
-  assert.equal(themeColorMeta('light'), '#ffffff');
-  assert.equal(themeColorMeta('dim'), '#343c48');
-  assert.equal(themeColorMeta('swapwick'), '#1a3036');
-  assert.equal(themeColorMeta('dark'), '#12151c');
+test('a saved older theme is replaced', () => {
+  const store = new Map<string, string>([['opencharts:theme', 'glass']]);
+  const previous = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+    },
+  });
+  try {
+    assert.equal(loadTheme(), 'swapwick');
+    assert.equal(store.get('opencharts:theme'), 'swapwick');
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previous });
+  }
 });
