@@ -210,6 +210,68 @@ test('ledger RPC proxy only allows official read methods and official hosts', as
   assert.equal(forwarded.url, 'https://xahau.network/');
 });
 
+test('ledger RPC fails over on 418, 429, 403 and a busy JSON body', async () => {
+  resetRateLimit();
+  const urls: string[] = [];
+  let mode: 'mixed' | 'json' | 'all' = 'mixed';
+  const runtime = {
+    fetch: async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const json = (error: string) =>
+        new Response(JSON.stringify({ result: { status: 'error', error } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (mode === 'all') return new Response('usage exceeded', { status: 418, headers: { 'Content-Type': 'text/plain' } });
+      if (mode === 'json') {
+        if (url.includes('xrplcluster.com')) return json('slowDown');
+        if (url.includes('xrpl.ws')) return json('noNetwork');
+        return new Response(JSON.stringify({ result: { status: 'success', info: { server_state: 'full' } } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('xrplcluster.com')) return new Response('usage exceeded', { status: 418, headers: { 'Content-Type': 'text/plain' } });
+      if (url.includes('xrpl.ws')) return json('tooBusy');
+      if (url.includes('honeycluster.io')) return new Response('slow', { status: 429 });
+      if (url.includes('s2.ripple.com')) return new Response('forbidden', { status: 403 });
+      return new Response(JSON.stringify({ result: { status: 'success', info: { server_state: 'full' } } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  };
+  const post = () =>
+    new Request('https://opencharts-proxy.workers.dev/dex/rpc/xrpl', {
+      method: 'POST',
+      headers: { Origin: PAGES, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'server_info', params: [{}] }),
+    });
+  const ok = await handleRequest(post(), runtime);
+  assert.equal(ok.status, 200);
+  const body = (await ok.json()) as { result?: { status?: string; info?: { server_state?: string } } };
+  assert.equal(body.result?.status, 'success');
+  assert.equal(body.result?.info?.server_state, 'full');
+  assert.deepEqual(
+    urls.map((url) => new URL(url).host),
+    ['xrplcluster.com', 'xrpl.ws', 'honeycluster.io', 's2.ripple.com:51234', 's1.ripple.com:51234'],
+  );
+
+  urls.length = 0;
+  mode = 'json';
+  const afterJson = await handleRequest(post(), runtime);
+  assert.equal(afterJson.status, 200);
+  assert.deepEqual(urls.map((url) => new URL(url).host).slice(0, 3), ['xrplcluster.com', 'xrpl.ws', 'honeycluster.io']);
+
+  urls.length = 0;
+  mode = 'all';
+  const limited = await handleRequest(post(), runtime);
+  assert.equal(limited.status, 418);
+  assert.equal(await limited.text(), 'usage exceeded');
+  assert.deepEqual(
+    urls.map((url) => new URL(url).host),
+    ['xrplcluster.com', 'xrpl.ws', 'honeycluster.io', 's2.ripple.com:51234', 's1.ripple.com:51234'],
+  );
+});
+
 class MemoryKV {
   private data = new Map<string, string>();
   async get(key: string): Promise<string | null> {

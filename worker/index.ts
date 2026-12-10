@@ -551,9 +551,23 @@ async function proxyGecko(pathAndQuery: string, runtime: WorkerRuntime, env?: En
   return { res, hit: false };
 }
 
+/** A node that is rate-limiting this egress IP, or has no network, is not an answer. */
+function ledgerFailover(status: number, body: string): boolean {
+  if (status === 418 || status === 429 || status === 403 || status >= 500) return true;
+  if (status !== 200) return false;
+  try {
+    const data = JSON.parse(body) as { error?: unknown; result?: { error?: unknown } };
+    const error = String(data.result?.error ?? data.error ?? '');
+    return error === 'tooBusy' || error === 'slowDown' || error === 'noNetwork';
+  } catch {
+    return false;
+  }
+}
+
 async function proxyLedger(network: 'xrpl' | 'xahau', payload: { method?: string }, runtime: WorkerRuntime): Promise<Response> {
   const doFetch = runtime.fetch ?? fetch;
   let lastError: Error | null = null;
+  let lastResponse: Response | null = null;
   for (const base of ledgerUpstreams(network, payload.method ?? '')) {
     try {
       const res = await doFetch(base, {
@@ -561,21 +575,24 @@ async function proxyLedger(network: 'xrpl' | 'xahau', payload: { method?: string
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': UA },
         body: JSON.stringify(payload),
       });
-      if (res.status >= 500) {
-        lastError = new Error(`Upstream HTTP ${res.status}`);
-        continue;
-      }
       const contentType = res.headers.get('Content-Type') || 'application/json; charset=utf-8';
-      const body = await res.arrayBuffer();
-      return new Response(body, {
+      const body = await res.text();
+      const out = new Response(body, {
         status: res.status,
         statusText: res.statusText,
         headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' },
       });
+      if (ledgerFailover(res.status, body)) {
+        lastError = new Error(`Upstream HTTP ${res.status}`);
+        lastResponse = out;
+        continue;
+      }
+      return out;
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
     }
   }
+  if (lastResponse) return lastResponse;
   throw lastError ?? new Error('Upstream unavailable');
 }
 
