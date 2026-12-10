@@ -72,9 +72,8 @@ function scriptSaysSlow(): boolean {
   scriptSlow = false;
   if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return false;
   for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
-    if (!/\/assets\/index-/.test(entry.name)) continue;
-    const size = entry.encodedBodySize || entry.transferSize || 0;
-    if (slowScriptTransfer(entry.duration, size)) {
+    if (!/\/assets\/index-[^/?#]+\.js(?:\?|$)/.test(entry.name)) continue;
+    if (entry.duration > 450) {
       scriptSlow = true;
       break;
     }
@@ -106,6 +105,7 @@ export function setLedgerLinkForTests(slow: boolean | null): void {
   if (slow == null) {
     firstRttMs = null;
     scriptSlow = null;
+    winnerUrl = null;
   }
 }
 
@@ -191,9 +191,9 @@ function parseRpcResult(data: RpcEnvelope): { ok: true; result: Record<string, u
   return { ok: true, result };
 }
 
-async function callOfficialRpc(url: string, payload: unknown): Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; error: string; retryable: boolean; reachable: boolean }> {
+async function callOfficialRpc(url: string, payload: unknown, timeoutMs = RPC_TIMEOUT_MS): Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; error: string; retryable: boolean; reachable: boolean }> {
   try {
-    const res = await postJson(url, payload);
+    const res = await postJson(url, payload, timeoutMs);
     if (!res.ok) {
       const error = `HTTP ${res.status} for ${url}`;
       const retryable = res.status >= 500 || res.status === 429 || res.status === 418;
@@ -297,6 +297,7 @@ export async function raceLedgerRound(urls: string[], payload: unknown, proxy: s
     const outcome = await callOfficialRpc(url, payload);
     if (outcome.ok) {
       noteLedgerRtt(elapsedMs(started));
+      rememberWinner(url);
       return { ok: true, result: outcome.result };
     }
     return { ok: false, retryable: outcome.retryable };
@@ -307,6 +308,7 @@ export async function raceLedgerRound(urls: string[], payload: unknown, proxy: s
       try {
         const result = await callWorkerRpc(proxy, payload);
         noteLedgerRtt(elapsedMs(started));
+        rememberWinner(proxy);
         return { ok: true, result };
       } catch (err) {
         const message = ledgerErrorMessage(err);
@@ -318,30 +320,57 @@ export async function raceLedgerRound(urls: string[], payload: unknown, proxy: s
   return firstLedgerAttempt(jobs);
 }
 
+let winnerUrl: string | null = null;
+
+function rememberWinner(url: string): void {
+  if (!winnerUrl) winnerUrl = url;
+}
+
 /**
- * Slow links use the Worker only (it reaches honeycluster). One public node is
- * the fallback when that call times out or fails. The other nodes are not raced.
+ * Slow 4G: xrplcluster answers in about 270 ms and the Worker hop in about 430 ms,
+ * so the single call goes to the first public node. The Worker is the fallback.
  */
 export async function proxyThenOneNode(
   urls: string[],
   payload: unknown,
-  proxy: string,
+  proxy: string | null,
 ): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   const started = nowMs();
+  const primary = urls[0];
+  if (primary) {
+    const outcome = await callOfficialRpc(primary, payload, 1_500);
+    if (outcome.ok) {
+      noteLedgerRtt(elapsedMs(started));
+      return { result: outcome.result, retryable: false };
+    }
+  }
+  if (!proxy) return { result: null, retryable: true };
   try {
     const result = await callWorkerRpc(proxy, payload, SLOW_PROXY_TIMEOUT_MS);
     noteLedgerRtt(elapsedMs(started));
     return { result, retryable: false };
   } catch (err) {
     const message = ledgerErrorMessage(err);
-    const fallback = urls[0];
-    if (!fallback) return { result: null, retryable: !isWorkerOverQuota(message) };
-    const outcome = await callOfficialRpc(fallback, payload);
+    return { result: null, retryable: !isWorkerOverQuota(message) };
+  }
+}
+
+async function callWinner(url: string, payload: unknown): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  const started = nowMs();
+  try {
+    if (/\/dex\/rpc|workers\.dev/i.test(url)) {
+      const result = await callWorkerRpc(url, payload);
+      noteLedgerRtt(elapsedMs(started));
+      return { result, retryable: false };
+    }
+    const outcome = await callOfficialRpc(url, payload);
     if (outcome.ok) {
       noteLedgerRtt(elapsedMs(started));
       return { result: outcome.result, retryable: false };
     }
-    return { result: null, retryable: outcome.retryable && !isWorkerOverQuota(message) };
+    return { result: null, retryable: outcome.retryable };
+  } catch (err) {
+    return { result: null, retryable: !isWorkerOverQuota(ledgerErrorMessage(err)) };
   }
 }
 
@@ -359,9 +388,12 @@ export async function ledgerRpc<T = Record<string, unknown>>(
     const proxy = workerRpcUrl(network.id);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const round = ledgerUsesSingleProxy() && proxy
+      const round = ledgerUsesSingleProxy()
         ? await proxyThenOneNode(urls, payload, proxy)
-        : await raceLedgerRound(urls, payload, proxy);
+        : winnerUrl
+          ? await callWinner(winnerUrl, payload)
+          : await raceLedgerRound(urls, payload, proxy);
+      if (!round.result && winnerUrl) winnerUrl = null;
       if (round.result) return round.result as T;
       lastErr = new Error(`${network.name} RPC unavailable`);
       if (!round.retryable || attempt === attempts - 1) break;
