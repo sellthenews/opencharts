@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { currencyCode, getDexNetwork, rippleToUnix, unixToRipple, amountValue, RIPPLE_EPOCH } from '../src/sources/dex-networks';
-import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, proxyThenOneNode, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, setLedgerLinkForTests, slowLinkFromHints, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, proxyThenOneNode, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, setLedgerLinkForTests, slowLinkFromHints, slowScriptTransfer, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
 import { afterCandleLoad, beginCandleLoad, endCandleLoad } from '../src/sources/candle-priority';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
@@ -274,6 +274,9 @@ test('slow link hints cover 2g, 3g, slow-4g, save-data, and a slow first RTT', (
   assert.equal(slowLinkFromHints({ saveData: true }), true);
   assert.equal(slowLinkFromHints({ rttMs: 300 }), false);
   assert.equal(slowLinkFromHints({ rttMs: 301 }), true);
+  assert.equal(slowScriptTransfer(30, 207_000), false);
+  assert.equal(slowScriptTransfer(1763, 207_000), true);
+  assert.equal(slowScriptTransfer(900, 20_000), false);
 });
 
 test('the live book waits until the candle load finishes', async () => {
