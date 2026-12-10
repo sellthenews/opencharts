@@ -74,8 +74,8 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   await expect(page.locator('#pair-btn')).toHaveText(/XRP\/RLUSD/);
 
   // Book and depth
-  await expect(page.locator('.dex-lvl.ask')).toHaveCount(3, { timeout: 20_000 });
-  await expect(page.locator('.dex-lvl.bid')).toHaveCount(3);
+  await expect(page.locator('.dex-lvl.ask:not(.is-empty)')).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.locator('.dex-lvl.bid:not(.is-empty)')).toHaveCount(3);
   await expect(page.locator('.book-card h3')).toBeVisible();
   await expect(page.locator('.dex-spread')).toBeVisible();
 

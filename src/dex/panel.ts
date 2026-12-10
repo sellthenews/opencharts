@@ -47,6 +47,7 @@ import { lookalikeWarning, type IssuerFlags } from './issuers';
 import { verificationBadge, verifyToken } from './token-verification';
 
 type Tab = 'book' | 'trade' | 'swap' | 'amm' | 'account';
+const DEX_TAB_KEY = 'opencharts:dex-tab';
 type AcctTab = 'tokens' | 'pnl' | 'pools' | 'nft' | 'orders' | 'history';
 
 
@@ -67,6 +68,24 @@ function short(addr: string): string {
 
 function code(asset: Asset): string {
   return decodeXrplCurrency(asset.currency);
+}
+
+function readDexTab(): Tab {
+  try {
+    const raw = localStorage.getItem(DEX_TAB_KEY);
+    if (raw === 'book' || raw === 'trade' || raw === 'swap' || raw === 'amm' || raw === 'account') return raw;
+  } catch {
+    /* ignore */
+  }
+  return 'account';
+}
+
+function rememberDexTab(next: Tab): void {
+  try {
+    localStorage.setItem(DEX_TAB_KEY, next);
+  } catch {
+    /* ignore */
+  }
 }
 
 function num(el: HTMLInputElement | null): number {
@@ -95,7 +114,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let pair: DexPairRef | null = null;
   let base: Asset = { currency: 'XRP' };
   let quote: Asset = { currency: 'RLUSD' };
-  let tab: Tab = 'book';
+  let tab: Tab = readDexTab();
   let acctTab: AcctTab = 'tokens';
   let hideZero = true;
   let holdSort: 'token' | 'hold' | 'price' | 'share' | 'pnl' = 'hold';
@@ -131,11 +150,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     </div>
     <div class="dex-pair" id="dex-pair"></div>
     <div class="dex-tabs" role="tablist">
-      <button type="button" role="tab" data-dex-tab="book"></button>
+      <button type="button" role="tab" data-dex-tab="account"></button>
       <button type="button" role="tab" data-dex-tab="trade"></button>
       <button type="button" role="tab" data-dex-tab="swap"></button>
       <button type="button" role="tab" data-dex-tab="amm"></button>
-      <button type="button" role="tab" data-dex-tab="account"></button>
+      <button type="button" role="tab" data-dex-tab="book"></button>
     </div>
     <div class="dex-body" id="dex-body"></div>
     <p class="dex-foot" id="dex-foot"></p>`;
@@ -288,7 +307,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (snap) {
       book = snap;
       bookErr = '';
-      if (tab === 'book' || tab === 'trade' || tab === 'swap') render();
+      refreshBookView();
     }
     await afterCandleLoad();
     if (seq !== pairSeq) return;
@@ -301,7 +320,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (seq !== pairSeq) return;
       bookErr = err instanceof Error ? err.message : String(err);
     }
-      if (tab === 'book' || tab === 'trade' || tab === 'swap') render();
+    refreshBookView();
   }
 
   async function loadAccount(): Promise<void> {
@@ -365,24 +384,27 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   /* ---------------- rendering ---------------- */
 
+  const BOOK_ROWS = 8;
+  let bookPaintAt = 0;
+  let bookPaintTimer: number | undefined;
+
+  function bookRowHtml(kind: 'ask' | 'bid', index: number): string {
+    return `<button type="button" class="dex-lvl ${kind} is-empty" data-book-row="${kind}-${index}" disabled><span></span><span></span></button>`;
+  }
+
   function bookHtml(): string {
-    if (!book) return `<p class="dex-muted">${escapeHtml(bookErr || t('dex.loading'))}</p>`;
-    const asks = groupLevels(book.asks, 12).reverse();
-    const bids = groupLevels(book.bids, 12);
-    const max = Math.max(1, ...asks.map((l) => l.size), ...bids.map((l) => l.size));
-    const row = (l: { price: number; size: number }, kind: 'ask' | 'bid') =>
-      `<button type="button" class="dex-lvl ${kind}" data-price="${l.price}" style="--w:${Math.round((l.size / max) * 100)}%"><span>${fmt(l.price)}</span><span>${fmt(l.size)}</span></button>`;
-    const s = spread(book);
-    const pct = s.pct == null ? '—' : `${s.pct >= 0.1 ? s.pct.toFixed(1) : s.pct.toFixed(2)}%`;
-    const empty = !book.asks.length && !book.bids.length ? `<p class="dex-muted">${escapeHtml(t('dex.emptyBook'))}</p>` : '';
+    if (!book && bookErr) return `<p class="dex-muted">${escapeHtml(bookErr)}</p>`;
+    if (!book) return `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`;
+    const asks = Array.from({ length: BOOK_ROWS }, (_, i) => bookRowHtml('ask', i)).join('');
+    const bids = Array.from({ length: BOOK_ROWS }, (_, i) => bookRowHtml('bid', i)).join('');
     return `<section class="book-card">
       <h3>${escapeHtml(t('dex.bookTitle'))}</h3>
       <div class="dex-book">
       <div class="dex-lvl head"><span>${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</span><span>${escapeHtml(t('dex.size'))} (${escapeHtml(code(base))})</span></div>
-      ${asks.map((l) => row(l, 'ask')).join('')}
-      <div class="dex-spread">${escapeHtml(t('dex.spread'))} <strong>${pct}</strong></div>
-      ${bids.map((l) => row(l, 'bid')).join('')}
-      ${empty}
+      ${asks}
+      <div class="dex-spread">${escapeHtml(t('dex.spread'))} <strong>—</strong></div>
+      ${bids}
+      <p class="dex-muted book-empty" hidden>${escapeHtml(t('dex.emptyBook'))}</p>
       </div>
     </section>
     <form class="dex-trade" data-dex-form="book-limit">
@@ -391,6 +413,72 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       <button type="submit" class="dex-go" ${bookPick ? '' : 'disabled'}>Place 0% limit</button>
     </form>
     <canvas id="dex-depth" class="dex-depth" width="320" height="140" aria-label="${escapeHtml(t('dex.depth'))}"></canvas>`;
+  }
+
+  function paintBook(): void {
+    const host = body.querySelector<HTMLElement>('.dex-book');
+    if (!host || !book) return;
+    const scroll = body.scrollTop;
+    const asks = groupLevels(book.asks, BOOK_ROWS).reverse();
+    const bids = groupLevels(book.bids, BOOK_ROWS);
+    const max = Math.max(1, ...asks.map((l) => l.size), ...bids.map((l) => l.size));
+    const fill = (kind: 'ask' | 'bid', levels: { price: number; size: number }[], padTop: boolean): void => {
+      for (let i = 0; i < BOOK_ROWS; i++) {
+        const el = host.querySelector<HTMLButtonElement>(`[data-book-row="${kind}-${i}"]`);
+        if (!el) return;
+        const slot = padTop ? i - (BOOK_ROWS - levels.length) : i;
+        const level = slot >= 0 ? levels[slot] : undefined;
+        const cells = el.querySelectorAll('span');
+        if (!level) {
+          el.classList.add('is-empty');
+          el.disabled = true;
+          el.removeAttribute('data-price');
+          el.style.setProperty('--w', '0%');
+          if (cells[0]) cells[0].textContent = '';
+          if (cells[1]) cells[1].textContent = '';
+          continue;
+        }
+        el.classList.remove('is-empty');
+        el.disabled = false;
+        el.dataset.price = String(level.price);
+        el.style.setProperty('--w', `${Math.round((level.size / max) * 100)}%`);
+        if (cells[0]) cells[0].textContent = fmt(level.price);
+        if (cells[1]) cells[1].textContent = fmt(level.size);
+      }
+    };
+    fill('ask', asks, true);
+    fill('bid', bids, false);
+    const s = spread(book);
+    const pct = host.querySelector('.dex-spread strong');
+    if (pct) pct.textContent = s.pct == null ? '—' : `${s.pct >= 0.1 ? s.pct.toFixed(1) : s.pct.toFixed(2)}%`;
+    const empty = host.querySelector<HTMLElement>('.book-empty');
+    if (empty) empty.hidden = book.asks.length > 0 || book.bids.length > 0;
+    body.scrollTop = scroll;
+  }
+
+  function scheduleBookPaint(): void {
+    if (!body.querySelector('.dex-book')) {
+      render();
+      return;
+    }
+    const wait = 1000 - (Date.now() - bookPaintAt);
+    if (wait <= 0) {
+      bookPaintAt = Date.now();
+      paintBook();
+      return;
+    }
+    if (bookPaintTimer != null) return;
+    bookPaintTimer = window.setTimeout(() => {
+      bookPaintTimer = undefined;
+      bookPaintAt = Date.now();
+      paintBook();
+    }, wait);
+  }
+
+  function refreshBookView(): void {
+    if (tab !== 'book' && tab !== 'trade' && tab !== 'swap') return;
+    if (tab === 'book') scheduleBookPaint();
+    else render();
   }
 
   function drawDepth(): void {
@@ -920,7 +1008,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const v = kept.get(`${el.form?.dataset.dexForm}:${el.name}`);
       if (v !== undefined && v !== '') el.value = v;
     });
-    if (tab === 'book') drawDepth();
+    if (tab === 'book') {
+      paintBook();
+      drawDepth();
+    }
     if (tab === 'trade') updateEstimate();
     if (tab === 'swap') {
       const swapForm = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]');
@@ -1382,6 +1473,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
     if (el.closest('[data-hold-swap]')) {
       tab = 'swap';
+      rememberDexTab(tab);
       render();
       return;
     }
@@ -1404,6 +1496,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const tb = el.closest<HTMLElement>('[data-dex-tab]');
     if (tb) {
       tab = tb.dataset.dexTab as Tab;
+      rememberDexTab(tab);
       preview = null;
       signNote = '';
       render();
@@ -1569,6 +1662,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   });
   document.addEventListener('opencharts:show-pnl', () => {
     tab = 'account';
+    rememberDexTab(tab);
     acctTab = 'pnl';
     render();
     void refreshAccount();
@@ -1576,6 +1670,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   document.addEventListener('opencharts:show-account', (ev) => {
     const which = (ev as CustomEvent<string>).detail;
     tab = 'account';
+    rememberDexTab(tab);
     if (which === 'tokens' || which === 'pnl' || which === 'pools' || which === 'nft' || which === 'orders' || which === 'history') acctTab = which;
     render();
     void refreshAccount();
@@ -1593,7 +1688,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (pair?.id === ref.id) return;
       pair = ref;
       ledger = ref.networkId as LedgerId;
-      if (ledger !== 'xrpl' && tab === 'amm') tab = 'book';
+      if (ledger !== 'xrpl' && tab === 'amm') {
+        tab = 'account';
+        rememberDexTab(tab);
+      }
       pairSeq += 1;
       const seq = pairSeq;
       book = null;

@@ -110,7 +110,6 @@ export function initXappChrome(): void {
   root.dataset.theme = 'swapwick';
   root.dataset.xappTab = 'chart';
   root.dataset.dock = 'market';
-  document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
   });
