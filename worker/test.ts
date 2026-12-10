@@ -1266,3 +1266,30 @@ test('swapwick.com outside /api can be shielded, and /api is the Worker', async 
   assert.equal(api.status, 503);
   assert.match(api.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
 });
+
+test('XRPL token list comes from xrplmeta, sorted by volume, and is cached', async () => {
+  let calls = 0;
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async (input: RequestInfo | URL) => {
+      const url = String(input);
+      assert.match(url, /s1\.xrplmeta\.org\/tokens/);
+      calls += 1;
+      return new Response(JSON.stringify({
+        tokens: [
+          { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', meta: { token: { name: 'Phoenix', icon: 'https://s2.xrplmeta.org/icon/phnix.png' } }, metrics: { volume_24h: '10' } },
+          { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', meta: { token: { name: 'Ripple USD' } }, metrics: { volume_24h: '99' } },
+        ],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const res = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  assert.equal(res.status, 200);
+  const body = await res.json() as { tokens: { issuer: string; code: string; volume: number }[] };
+  assert.equal(body.tokens[0]?.issuer, 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
+  assert.equal(body.tokens[0]?.code, 'RLUSD');
+  assert.equal(body.tokens[1]?.code, 'PHNIX');
+  const again = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  assert.equal(again.headers.get('X-Swapwick-Cache'), 'HIT');
+  assert.equal(calls, 1);
+});

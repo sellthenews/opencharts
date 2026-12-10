@@ -245,7 +245,8 @@ export function initSymbolSearch(opts: {
       seen.add(key);
       extra.push(item);
     }
-    return [...local, ...extra].slice(0, 100);
+    const cap = remote.length > 20 ? 250 : 100;
+    return [...local, ...extra].slice(0, cap);
   }
 
   function dexSearchEnabled(): boolean {
@@ -283,8 +284,9 @@ export function initSymbolSearch(opts: {
         quote: ref.quote,
         label: ref.label,
         kind: 'crypto' as const,
-        search: `${ref.label} ${ref.id} ${ref.native} ${ref.base} ${ref.quote} ${ref.networkId}`.toLowerCase(),
+        search: `${ref.label} ${ref.name ?? ''} ${ref.baseIssuer ?? ''} ${ref.quoteIssuer ?? ''} ${ref.id} ${ref.native} ${ref.base} ${ref.quote} ${ref.networkId}`.toLowerCase(),
         name: ref.networkId,
+        wsname: ref.name,
       }));
       dexFor = q;
       dexNet = networkId;
@@ -327,7 +329,7 @@ export function initSymbolSearch(opts: {
     const networkId = item.sourceId === 'dex' ? item.name ?? loadDexNetworkId() : undefined;
     const ex = (item.listing && listingMeta(item.listing)) || exchangeMeta(item.sourceId, networkId);
     const type = typeOf(item);
-    const fullName = item.sourceId === 'dex' || item.kind !== 'stock' ? coinName(item.base) ?? '' : item.name ?? coinName(item.base) ?? '';
+    const fullName = item.sourceId === 'dex' ? (item.wsname || coinName(item.base) || '') : item.kind !== 'stock' ? coinName(item.base) ?? '' : item.name ?? coinName(item.base) ?? '';
     const name = fullName && fullName.toLowerCase() !== item.base.toLowerCase() ? `<span class="sym-name">${highlight(fullName, query)}</span>` : '';
     const sectorName = item.kind === 'stock' ? item.sector ?? '' : '';
     const sectorHtml = sectorName ? `<span class="sym-sector" title="${escapeHtml(sectorName)}">${escapeHtml(sectorName)}</span>` : '';

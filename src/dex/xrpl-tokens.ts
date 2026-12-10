@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Swapwick contributors
+
+import { getStocksProxyUrl } from '../config';
+import { decodeXrplCurrency, geckoXrplPoolAddress, type DexPairRef } from '../sources/ledger-tokens';
+
+export interface XrplTokenRow {
+  currency: string;
+  issuer: string;
+  code: string;
+  name: string | null;
+  icon: string | null;
+  volume: number;
+}
+
+const TTL_MS = 6 * 60 * 60 * 1000;
+const STORAGE_KEY = 'opencharts:xrpl-tokens';
+
+let cache: { at: number; pairs: DexPairRef[] } | null = null;
+let inflight: Promise<DexPairRef[]> | null = null;
+const icons = new Map<string, string>();
+
+function iconKey(code: string, issuer: string): string {
+  return `${code.toUpperCase()}.${issuer}`;
+}
+
+export function xrplListedIcon(code: string, issuer: string): string | null {
+  return icons.get(iconKey(code, issuer)) ?? null;
+}
+
+function rememberIcon(row: XrplTokenRow): void {
+  if (row.icon) icons.set(iconKey(row.code, row.issuer), row.icon);
+}
+
+export function pairsFromXrplRows(rows: XrplTokenRow[]): DexPairRef[] {
+  const pairs: DexPairRef[] = [];
+  for (const row of rows) {
+    if (!row.code || !row.issuer) continue;
+    rememberIcon(row);
+    const address = geckoXrplPoolAddress(row.currency || row.code, row.issuer, 'XRP');
+    const code = decodeXrplCurrency(row.code);
+    pairs.push({
+      id: `gt:xrpl:${address}`,
+      networkId: 'xrpl',
+      kind: 'gt',
+      label: `${code}/XRP`,
+      base: code,
+      quote: 'XRP',
+      native: address,
+      address,
+      baseIssuer: row.issuer,
+      name: row.name ?? undefined,
+    });
+  }
+  return pairs;
+}
+
+function readStored(): DexPairRef[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at?: number; rows?: XrplTokenRow[] };
+    if (!parsed.at || !Array.isArray(parsed.rows) || Date.now() - parsed.at > TTL_MS) return null;
+    return pairsFromXrplRows(parsed.rows);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(rows: XrplTokenRow[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ at: Date.now(), rows }));
+  } catch {
+    /* quota */
+  }
+}
+
+function rowsFromBody(body: unknown): XrplTokenRow[] {
+  const tokens = body && typeof body === 'object' ? (body as { tokens?: unknown[] }).tokens : null;
+  if (!Array.isArray(tokens)) return [];
+  const out: XrplTokenRow[] = [];
+  for (const row of tokens) {
+    if (!row || typeof row !== 'object') continue;
+    const token = row as XrplTokenRow & { meta?: { token?: { name?: unknown; icon?: unknown } }; metrics?: { volume_24h?: unknown } };
+    if (typeof token.code === 'string' && typeof token.issuer === 'string' && typeof token.volume === 'number') {
+      out.push(token);
+      continue;
+    }
+    const currency = String((token as { currency?: unknown }).currency ?? '');
+    const issuer = String(token.issuer ?? '');
+    if (!currency || !issuer) continue;
+    const icon = token.meta?.token?.icon;
+    const name = token.meta?.token?.name;
+    const volume = Number(token.metrics?.volume_24h);
+    out.push({
+      currency,
+      issuer,
+      code: decodeXrplCurrency(currency),
+      name: typeof name === 'string' && name.trim() ? name.trim() : null,
+      icon: typeof icon === 'string' && icon.startsWith('https://') ? icon : null,
+      volume: Number.isFinite(volume) ? volume : 0,
+    });
+  }
+  out.sort((a, b) => b.volume - a.volume);
+  return out.slice(0, 400);
+}
+
+async function fetchRows(): Promise<XrplTokenRow[]> {
+  const proxy = getStocksProxyUrl();
+  const url = proxy ? `${proxy}/dex/xrpl/tokens` : 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return rowsFromBody(await res.json());
+}
+
+/** Top XRPL tokens by 24h volume. Cached for six hours. Curated pairs stay in the caller. */
+export async function loadXrplTokenPairs(): Promise<DexPairRef[]> {
+  if (cache && Date.now() - cache.at < TTL_MS) return cache.pairs;
+  const stored = readStored();
+  if (stored?.length) {
+    cache = { at: Date.now(), pairs: stored };
+    return stored;
+  }
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const rows = await fetchRows();
+      const pairs = pairsFromXrplRows(rows);
+      if (pairs.length) {
+        cache = { at: Date.now(), pairs };
+        writeStored(rows);
+      }
+      return pairs.length ? pairs : cache?.pairs ?? [];
+    } catch {
+      return cache?.pairs ?? [];
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}

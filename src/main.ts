@@ -1521,6 +1521,7 @@ async function loadChart(): Promise<void> {
     setStatus('');
     setReady(true);
     setChartLoading('off');
+    queueMicrotask(() => maybeLoadOlderHistory());
     watchlist?.highlight(sourceId, pairId);
     resetHistory();
     void comparePanel?.reload();
@@ -1901,7 +1902,8 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
   setMobileTab(btn.dataset.mobileTab);
 });
 
-if (dexPanelEl) {
+  void loadChart();
+  if (dexPanelEl) {
   dexPanel = initDexPanel(dexPanelEl, {
     onNetwork: (id) => {
       const ref = defaultPairFor(id);
@@ -2789,7 +2791,6 @@ initWatchWallet({
   },
   onLayout: () => resizeCharts(),
 });
-void loadChart();
 
 async function checkFreshBuild(): Promise<void> {
   if (!import.meta.env.PROD) return;

@@ -9,6 +9,8 @@ Items 1–23 are on main. Item 24 stays blocked until a Cloudflare Web Analytics
 
 Live xApp QA (swap tab, missing API key, OTT PnL, removed account login, phone layout, live book price, legal overlay) is in `docs/XAMAN_REVIEW.md`. The Cloudflare Transform Rule for CSP and the Xaman API key stay outside this repo.
 
+First chart paint uses a local candle cache and a short ledger sample on phones. The XRPL token search loads the top tokens by 24h volume from xrplmeta through `/dex/xrpl/tokens`.
+
 ## Queue
 
 | # | Item | Status | Notes |

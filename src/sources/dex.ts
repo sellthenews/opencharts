@@ -43,6 +43,7 @@ import {
 } from './ledger-tokens';
 
 import { loadXahauPairs } from '../dex/xahau-pairs';
+import { loadXrplTokenPairs } from '../dex/xrpl-tokens';
 export type { DexPairRef } from './ledger-tokens';
 
 const known = new Map<string, DexPairRef>();
@@ -341,6 +342,11 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   const now = Math.floor(Date.now() / 1000);
   const lastTime = opts?.before != null ? Math.floor((opts.before - 1) / step) * step : Math.floor(now / step) * step;
   const sampleCount = initialSampleCount(interval, opts?.before != null);
+  const firstPaint = opts?.before == null;
+  const mobile = firstPaint && mobileChart();
+  const firstSamples = mobile ? 6 : 10;
+  const sampleDeadline = firstPaint ? Date.now() + (mobile ? 2_000 : 4_500) : Number.POSITIVE_INFINITY;
+  const sampleAttempts = mobile ? 1 : 2;
   let candles: Candle[] = [];
   if (pair.kind === 'amm' && pair.account) {
     const live = { ...pair };
@@ -366,24 +372,22 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
       appendLastPrice(candles, lastTime, snap.price);
     }
     const oldestTrade = candles[0]?.time;
-    const want = opts?.before == null ? 12 : sampleCount;
+    const want = firstPaint ? firstSamples : sampleCount;
     const buckets = sampleTimes(interval, lastTime, want).filter((t) => !oldestTrade || t < oldestTrade - step);
     if (buckets.length) {
       try {
-        const probe = opts?.before == null ? buckets.flatMap((t) => [t, t + Math.floor(step / 2)]) : buckets;
-        const samples = await sampleAmmPrices(network, live, probe, opts?.before == null ? 1 : 2, opts?.before == null ? Date.now() + 12_000 : Number.POSITIVE_INFINITY);
+        const samples = await sampleAmmPrices(network, live, buckets, sampleAttempts, sampleDeadline);
         candles = mergeCandlePreferTrades(candles, candlesFromSamples(samples, step));
       } catch {
         /* keep trades / current price already collected */
       }
     }
   } else if (pair.kind === 'book') {
-    const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', 1));
+    const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', sampleAttempts));
     const mid = quote.mid;
-    const buckets = sampleTimes(interval, lastTime, opts?.before == null ? 12 : sampleCount);
-    const times = opts?.before == null ? buckets.flatMap((t) => [t, t + Math.floor(step / 2)]) : buckets;
+    const buckets = sampleTimes(interval, lastTime, firstPaint ? firstSamples : sampleCount);
     try {
-      const samples = await sampleBookPrices(network, pair, times, opts?.before == null ? 1 : 2, opts?.before == null ? Date.now() + 12_000 : Number.POSITIVE_INFINITY);
+      const samples = await sampleBookPrices(network, pair, buckets, sampleAttempts, sampleDeadline);
       candles = opts?.before == null ? candlesFromSamples(samples, step) : mergeSamples([], samples);
     } catch {
       candles = [];
@@ -396,7 +400,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
     throw new Error('Unexpected ledger pair kind');
   }
   candles = sortDedup(candles);
-  if (opts?.before === undefined && (pair.networkId === 'xrpl' || pair.networkId === 'xahau')) {
+  if (opts?.before === undefined && pair.kind !== 'book' && (pair.networkId === 'xrpl' || pair.networkId === 'xahau')) {
     try {
       const live = await fetchBookMid(network, { ...pair, kind: 'book' }, 'validated', 1);
       if (live.mid != null && live.mid > 0) appendLastPrice(candles, Math.floor(Date.now() / 1000 / bucketSeconds(interval)) * bucketSeconds(interval), live.mid);
@@ -574,8 +578,16 @@ function refsFromGeckoPools(networkId: string, query: string): Promise<DexPairRe
 }
 
 function matchesQuery(pair: DexPairRef, q: string): boolean {
-  const hay = `${pair.label} ${pair.id} ${pair.native} ${pair.base} ${pair.quote} ${pair.address ?? ''} ${pair.account ?? ''} ${pair.baseIssuer ?? ''} ${pair.quoteIssuer ?? ''}`.toLowerCase();
+  const hay = `${pair.label} ${pair.name ?? ''} ${pair.id} ${pair.native} ${pair.base} ${pair.quote} ${pair.address ?? ''} ${pair.account ?? ''} ${pair.baseIssuer ?? ''} ${pair.quoteIssuer ?? ''}`.toLowerCase();
   return hay.includes(q);
+}
+
+function mobileChart(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches;
+  } catch {
+    return false;
+  }
 }
 
 export async function searchDexSymbols(networkId: string, query: string): Promise<DexPairRef[]> {
@@ -609,6 +621,12 @@ export async function searchDexSymbols(networkId: string, query: string): Promis
   }
 
   let remote: DexPairRef[] = [];
+  if (networkId === 'xrpl') {
+    const all = await loadXrplTokenPairs();
+    const lower = q.toLowerCase();
+    remote = (lower ? all.filter((p) => matchesQuery(p, lower)) : all).slice(0, 400);
+    for (const pair of remote) rememberDexPair(pair);
+  }
   if (networkId === 'xahau') {
     const all = await loadXahauPairs();
     const lower = q.toLowerCase();
