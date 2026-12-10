@@ -375,6 +375,14 @@
             <h2 id="more-title" data-i18n="toolbar.more">More</h2>
             <button type="button" id="more-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
           </div>
+          <div id="xapp-more-legal">
+            <p data-i18n="xapp.affiliation">Swapwick is an independent app, not affiliated with XRPL Labs or Xaman.</p>
+            <div class="xapp-more-links">
+              <button type="button" id="xapp-support" data-xapp-legal="support" data-i18n="xapp.support">Support</button>
+              <button type="button" id="xapp-privacy" data-xapp-legal="privacy" data-i18n="xapp.privacy">Privacy</button>
+              <button type="button" id="xapp-terms" data-xapp-legal="terms" data-i18n="xapp.terms">Terms</button>
+            </div>
+          </div>
           <div id="more-body"></div>
           <a id="more-source" class="more-source" href="https://github.com/sellthenews/opencharts" target="_blank" rel="noopener noreferrer" data-i18n="toolbar.sourceCode">Source code (GitHub)</a>
         </div>
@@ -756,9 +764,6 @@
       </div>
       <iframe id="legal-overlay-frame" title="Policy"></iframe>
     </div>
-    <nav id="xapp-legal" aria-label="Policies">
-      <p><span data-i18n="xapp.affiliation">Swapwick is an independent app, not affiliated with XRPL Labs or Xaman.</span> <button type="button" id="xapp-support" data-i18n="xapp.support">Support</button> <button type="button" id="xapp-privacy" data-i18n="xapp.privacy">Privacy</button> <button type="button" id="xapp-terms" data-i18n="xapp.terms">Terms</button></p>
-    </nav>
     <nav id="xapp-tabs" aria-label="Sections">
       <button type="button" data-xapp-panel="trade" class="is-on" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3"/></svg><span data-i18n="dex.tabTrade">Trade</span></button>
       <button type="button" data-xapp-panel="chart" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 19V9M12 19V5M19 19v-7"/></svg><span data-i18n="nav.chart">Chart</span></button>

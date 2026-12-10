@@ -65,10 +65,9 @@ function clickControl(selector: string): void {
 
 function placeXappFrame(): void {
   const toolbar = document.querySelector<HTMLElement>('.toolbar');
-  const legal = document.querySelector<HTMLElement>('#xapp-legal');
   const tabs = document.querySelector<HTMLElement>('#xapp-tabs');
   const top = Math.ceil(toolbar?.getBoundingClientRect().height ?? 0);
-  const bottom = Math.ceil((legal?.getBoundingClientRect().height ?? 0) + (tabs?.getBoundingClientRect().height ?? 0));
+  const bottom = Math.ceil(tabs?.getBoundingClientRect().height ?? 0);
   const root = document.documentElement;
   if (top > 0) root.style.setProperty('--xapp-top', `${top}px`);
   if (bottom > 0) root.style.setProperty('--xapp-bottom', `${bottom}px`);
@@ -150,6 +149,8 @@ export function initXappChrome(): void {
   if (!xappActive()) return;
   const root = document.documentElement;
   root.classList.add('xapp');
+  const more = document.querySelector<HTMLElement>('#more-pop');
+  if (more) document.body.append(more);
   root.dataset.theme = 'swapwick';
   document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-panel]');
@@ -163,17 +164,15 @@ export function initXappChrome(): void {
   window.visualViewport?.addEventListener('resize', liftFocusedField);
   window.addEventListener('resize', placeXappFrame);
   setXappPanel(readXappPanel());
-  document.querySelector('#xapp-privacy')?.addEventListener('click', () => {
-    openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
-  });
-  document.querySelector('#xapp-terms')?.addEventListener('click', () => {
-    openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
-  });
   const support = 'https://x.com/swapwick';
-  const supportLink = document.querySelector<HTMLAnchorElement>('#settings-support');
-  if (supportLink) supportLink.href = support;
-  document.querySelector('#xapp-support')?.addEventListener('click', () => {
-    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(support));
+  document.addEventListener('click', (ev) => {
+    if (!xappActive()) return;
+    const hit = (ev.target as HTMLElement).closest<HTMLElement>('[data-xapp-legal]');
+    const kind = hit?.dataset.xappLegal;
+    if (!kind) return;
+    if (kind === 'privacy') openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
+    else if (kind === 'terms') openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
+    else if (kind === 'support') void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(support));
   });
   document.addEventListener(
     'click',

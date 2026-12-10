@@ -70,8 +70,7 @@ export async function connectWallet(): Promise<void> {
   try {
     await connectXaman();
     const account = xamanState().account;
-    if (!account) throw new Error('Xaman did not return an address');
-    remember(account, true);
+    if (account) remember(account, true);
   } finally {
     session.busy = false;
     emit();

@@ -324,6 +324,7 @@ export const messages: Record<string, string> = {
     'dex.requireAuth': 'wymaga zgody',
     'dex.reserve': 'rezerwa',
     'dex.reserveNote': 'Każda linia zaufania blokuje małą rezerwę, dopóki istnieje.',
+    'dex.lineReserve': '+{n} {code} rezerwy',
     'dex.review': 'Podgląd zlecenia',
     'dex.routeNote': 'Trasa przez {n} ścieżek w arkuszach i pulach',
     'dex.sell': 'Sprzedaj',

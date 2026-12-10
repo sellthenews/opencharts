@@ -806,8 +806,10 @@ button.interval.is-active:hover,
 }
 
 .watch-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 4px 0;
 }
 
@@ -4452,7 +4454,10 @@ html[data-mode="dex"] #sidebar {
   }
 
   html[data-mode="dex"] #watchlist {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
   }
 
   html[data-mode="dex"] .side-panels {
@@ -4758,7 +4763,9 @@ html[data-mode="dex"] .sym-source {
 .token-pill, .token-pill select { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #1f2937; background: #0b0f17; color: #fff; padding: 6px 10px; }
 .flip-btn { position: relative; align-self: center; z-index: 2; flex: 0 0 40px; width: 40px; height: 40px; margin: -32px 0; border-radius: 50%; border: 1px solid #1f2937; background: #0b0f17; color: #2dd4bf; }
 .trade-sum { margin-top: 10px; border: 1px solid #1f2937; border-radius: 14px; padding: 8px 12px; }
-.trade-sum div, .trade-sum dt { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: #cbd5e1; }
+.trade-sum:empty { display: none; }
+.trade-sum div, .trade-sum dt { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; color: #cbd5e1; }
+.trade-sum strong { margin-left: auto; text-align: right; color: var(--text); font-weight: 700; }
 .pay-chips { display: flex; gap: 6px; margin-top: 8px; }
 .pay-chips button { border-radius: 999px; border: 1px solid #1f2937; background: transparent; color: #fff; min-height: 28px; padding: 0 10px; }
 .pay-chips button.is-max { background: #14b8a6; color: #041311; border-color: #14b8a6; }
@@ -7661,7 +7668,7 @@ textarea,
 }
 
 #xapp-tabs,
-#xapp-legal {
+#xapp-more-legal {
   display: none;
 }
 
@@ -7712,47 +7719,54 @@ html.xapp[data-xapp-tab="swap"] #dex-panel {
   width: 100%;
 }
 
-html.xapp #xapp-legal {
+html.xapp #dex-foot,
+html.xapp .dex-custody,
+html.xapp #settings-privacy,
+html.xapp #settings-terms,
+html.xapp #settings-support {
+  display: none !important;
+}
+
+html.xapp:has(#more-pop:not([hidden])) .toolbar {
+  overflow: visible;
+}
+
+html.xapp #more-pop:not([hidden]) {
+  z-index: 200;
+}
+
+html.xapp #more-pop:not([hidden]) #xapp-more-legal {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px;
-  position: fixed;
-  z-index: 39;
-  left: 0;
-  right: 0;
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
   margin: 0;
-  padding: 0 8px;
-  height: 40px;
-  max-height: 40px;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
+  padding: 10px 12px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
   font-size: 13px;
-  line-height: 1.2;
+  line-height: 1.35;
 }
 
-html.xapp #xapp-legal p {
+html.xapp #xapp-more-legal p {
   margin: 0;
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 13px;
 }
 
-html.xapp #xapp-legal a,
-html.xapp #xapp-legal button {
+html.xapp .xapp-more-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+html.xapp #xapp-more-legal button {
   min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--accent);
-  background: transparent;
+  padding: 0 10px;
   border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
   font: inherit;
-  font-size: 16px;
-  padding: 0 4px;
+  font-size: 15px;
   cursor: pointer;
 }
 
@@ -7973,8 +7987,7 @@ html.xapp[data-xapp-tab="pnl"] #dex-panel {
 
   .phone-dock,
   #mobile-nav,
-  #xapp-tabs,
-  #xapp-legal {
+  #xapp-tabs {
     order: 5;
   }
 }
@@ -8094,40 +8107,8 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     display: none !important;
   }
 
-  html.xapp #xapp-legal {
-    display: flex !important;
-    flex-direction: column;
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-    z-index: 45;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    padding: 4px 8px;
-    background: var(--panel);
-    border: 0;
-    border-top: 1px solid var(--border);
-  }
-
-  html.xapp #xapp-legal p {
-    display: block;
-    position: static;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-    font-size: 13px;
-    line-height: 1.35;
-  }
-
   html.xapp #app {
-    padding-bottom: calc(56px + 2.8rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
   .wallet-pnl:not(.is-collapsed) {
@@ -8323,7 +8304,7 @@ html.xapp #lang-wrap {
 
 html.xapp {
   --xapp-top: calc(52px + env(safe-area-inset-top, 0px));
-  --xapp-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  --xapp-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 html.xapp,

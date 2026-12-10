@@ -12,7 +12,7 @@
 
 import { getStocksProxyUrl } from '../config';
 import { setXappOttLocale, t } from '../i18n';
-import { decodeXrplCurrency } from '../sources/ledger-tokens';
+import { CLASSIC_ADDRESS_RE, decodeXrplCurrency } from '../sources/ledger-tokens';
 import type { LedgerId, TxJson } from './tx';
 import { NATIVE } from './tx';
 import { xappActive } from './xapp';
@@ -32,6 +32,8 @@ export interface SignResult {
   /** Ledger engine code from the Xaman payload websocket, such as tesSUCCESS. */
   engineResult?: string;
   network?: string;
+  /** Classic address from a SignIn payload. */
+  account?: string;
 }
 
 function textField(value: unknown): string {
@@ -146,7 +148,8 @@ async function ensureSdk(): Promise<XummLike | null> {
   if (!w.Xumm) return null;
   sdk = new w.Xumm(key);
   const refresh = async () => {
-    state.account = (await sdk?.user.account) ?? null;
+    const live = (await sdk?.user.account) || null;
+    state.account = live || readSavedAccount();
     emit();
   };
   sdk.on('success', () => void refresh());
@@ -157,6 +160,7 @@ async function ensureSdk(): Promise<XummLike | null> {
     if (ledger) publishXappLedger(ledger);
   });
   sdk.on('logout', () => {
+    if (!inXapp()) forgetDesktopAccount();
     state.account = null;
     emit();
   });
@@ -230,7 +234,11 @@ export async function initXaman(): Promise<void> {
     return;
   }
   if (note) note.hidden = true;
-  if (inside || localStorage.getItem('opencharts:xaman-used') === '1') {
+  if (!inside) {
+    const saved = readSavedAccount();
+    if (saved) state.account = saved;
+  }
+  if (inside || localStorage.getItem('opencharts:xaman-used') === '1' || state.account) {
     try {
       const ready = await ensureSdk();
       if (inside && ready) {
@@ -299,9 +307,10 @@ export async function connectXaman(): Promise<void> {
       state.account = (await s.user.account) ?? null;
       return;
     }
-    await s.authorize();
-    localStorage.setItem('opencharts:xaman-used', '1');
-    state.account = (await s.user.account) ?? null;
+    cancelPendingXamanSign();
+    await Promise.resolve();
+    const result = await signWithXaman('xrpl', { TransactionType: 'SignIn' }, t('dex.connect'));
+    if (result.signed && result.account) rememberDesktopAccount(result.account);
   } finally {
     state.busy = false;
     emit();
@@ -309,6 +318,7 @@ export async function connectXaman(): Promise<void> {
 }
 
 const USER_TOKEN_KEY = 'opencharts:xaman-user-token';
+const ACCOUNT_KEY = 'opencharts:xaman-account';
 const IOC_FLAG = 0x00020000;
 const SELL_FLAG = 0x00080000;
 
@@ -362,6 +372,46 @@ export function forgetXamanDevice(): void {
     }
   }
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
+}
+
+function readSavedAccount(): string | null {
+  if (inXapp()) return null;
+  try {
+    const value = localStorage.getItem(ACCOUNT_KEY) ?? '';
+    return CLASSIC_ADDRESS_RE.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberDesktopAccount(account: string): void {
+  if (!CLASSIC_ADDRESS_RE.test(account)) return;
+  try {
+    localStorage.setItem('opencharts:xaman-used', '1');
+    localStorage.setItem(ACCOUNT_KEY, account);
+  } catch {
+    /* ignore */
+  }
+  state.account = account;
+}
+
+function forgetDesktopAccount(): void {
+  try {
+    localStorage.removeItem(ACCOUNT_KEY);
+    localStorage.removeItem('opencharts:xaman-used');
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Account named by a SignIn websocket message. */
+export function accountFromSignPayload(data: Record<string, unknown>, payload?: unknown): string {
+  const body = payload as { response?: { account?: unknown } } | undefined;
+  for (const value of [data.account, body?.response?.account]) {
+    const text = textField(value);
+    if (CLASSIC_ADDRESS_RE.test(text)) return text;
+  }
+  return '';
 }
 
 function readUserToken(): string {
@@ -461,6 +511,7 @@ export function describeSign(tx: TxJson, ledger: LedgerId): SignSummary {
   const detail = account ? `${network} · ${shortAccount(account)}` : network;
   const flags = Number(tx.Flags) || 0;
   let line = tx.TransactionType;
+  if (tx.TransactionType === 'SignIn') return { line: t('dex.connect'), detail: '' };
   if (tx.TransactionType === 'OfferCreate') {
     const gets = amountPhrase(shownAmount(tx.TakerGets, native));
     const pays = amountPhrase(shownAmount(tx.TakerPays, native));
@@ -487,7 +538,7 @@ export function xamanTypeRejected(err: unknown): boolean {
 
 export async function disconnectXaman(): Promise<void> {
   await sdk?.logout();
-  localStorage.removeItem('opencharts:xaman-used');
+  forgetDesktopAccount();
   state.account = null;
   emit();
 }
@@ -659,6 +710,12 @@ async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: stri
           const visual = signVisual(event.data);
           if (label && visual) paintSignStatus(label, visual);
           keepIssuedToken(event.payload, event.data.signed, event.data.expired);
+          if (tx.TransactionType === 'SignIn') {
+            if (event.data.expired === true || event.data.signed === false || event.data.reason === 'DECLINED') return { signed: false };
+            const account = accountFromSignPayload(event.data, event.payload);
+            if ((event.data.signed === true || event.data.reason === 'SIGNED') && account) return { signed: true, account };
+            return undefined;
+          }
           return signOutcomeFromPayloadEvent(event.data, event.payload);
         },
       ).then((sub) => {
@@ -686,7 +743,12 @@ async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: stri
         return sub.resolved as Promise<SignResult | undefined>;
       }).then((done) => {
         if (done === undefined || settled) return;
-        const result = { signed: Boolean(done.signed), txid: done.txid, engineResult: done.engineResult };
+        const result = {
+          signed: Boolean(done.signed),
+          txid: done.txid,
+          engineResult: done.engineResult,
+          account: typeof done.account === 'string' ? done.account : undefined,
+        };
         if (result.signed) hideSignCard();
         finish(result);
       }).catch((err: unknown) => {
