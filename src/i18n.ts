@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { LANDING } from './i18n-landing';
-import { MESSAGES } from './i18n-messages';
+import { landing as enLanding, messages as enMessages } from './i18n/packs/en';
 
 export const LANG_KEY = 'opencharts:lang';
 
@@ -47,6 +46,21 @@ const PREFIX: { prefix: string; id: LangId }[] = [
 
 let current: LangId = 'en';
 const listeners = new Set<() => void>();
+const messages: Record<string, Record<string, string>> = { en: enMessages };
+const landing: Record<string, Record<string, string>> = { en: enLanding };
+const packLoads = new Map<LangId, Promise<void>>();
+
+function loadPack(id: LangId): Promise<void> {
+  if (id === 'en' || messages[id]) return Promise.resolve();
+  const pending = packLoads.get(id);
+  if (pending) return pending;
+  const task = import(`./i18n/packs/${id}.ts`).then((pack: { messages: Record<string, string>; landing: Record<string, string> }) => {
+    messages[id] = pack.messages;
+    landing[id] = pack.landing;
+  });
+  packLoads.set(id, task);
+  return task;
+}
 
 export function isLangId(value: unknown): value is LangId {
   return typeof value === 'string' && LANG_SET.has(value);
@@ -86,9 +100,9 @@ export function isRtl(lang: LangId = current): boolean {
 }
 
 export function t(key: string, vars?: Record<string, string | number>): string {
-  const table = MESSAGES[current] ?? MESSAGES.en;
-  const landing = LANDING[current] ?? LANDING.en;
-  let text = table[key] ?? landing?.[key] ?? MESSAGES.en[key] ?? LANDING.en[key] ?? key;
+  const table = messages[current] ?? messages.en;
+  const land = landing[current] ?? landing.en;
+  let text = table?.[key] ?? land?.[key] ?? messages.en?.[key] ?? landing.en?.[key] ?? key;
   if (vars) {
     for (const [name, value] of Object.entries(vars)) text = text.replaceAll(`{${name}}`, String(value));
   }
@@ -221,8 +235,12 @@ export function setLang(id: LangId, persist = true): void {
       /* ignore */
     }
   }
-  applyDocument();
-  for (const cb of listeners) cb();
+  const apply = (): void => {
+    applyDocument();
+    for (const cb of listeners) cb();
+  };
+  if (messages[next]) apply();
+  else void loadPack(next).then(apply);
 }
 
 export function fillLangSelect(select: HTMLSelectElement | null = document.querySelector('#lang-select')): void {
@@ -233,6 +251,7 @@ export function fillLangSelect(select: HTMLSelectElement | null = document.query
 
 export function initLang(): LangId {
   current = loadLang();
+  if (current !== 'en') void loadPack(current).then(() => setLang(current, false));
   fillLangSelect();
   fillLangMenu();
   applyDocument();

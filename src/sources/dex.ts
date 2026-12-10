@@ -25,7 +25,9 @@ import {
   shouldStopAccountTxPaging,
   tradesFromAccountTx,
 } from './ledger-rpc';
-import { fetchGeckoOhlcv, fetchGeckoTicker, searchGeckoPools } from './geckoterminal';
+function geckoApi() {
+  return import('./geckoterminal');
+}
 import { changePct } from './http';
 import { intervalSeconds, sourceIntervalFor } from './intervals';
 import type { Candle, CandleQuery, DataSource, IntervalId, PairDef, PairId, Ticker } from './types';
@@ -422,6 +424,7 @@ async function fetchGtCandles(pair: DexPairRef, interval: IntervalId, opts?: Can
     const ratio = Math.max(1, Math.ceil((intervalSeconds(interval) ?? 86400) / Math.max(1, intervalSeconds(srcId) ?? 86400)));
     bars = Math.min(1000, (opts.limit + 1) * ratio);
   }
+  const { fetchGeckoOhlcv } = await geckoApi();
   let candles = await fetchGeckoOhlcv(pair.networkId, pair.address, srcId, opts?.before, bars);
   if (pair.invert) candles = invertCandles(candles);
   if (srcId !== interval) candles = aggregateCandles(candles, interval);
@@ -531,6 +534,7 @@ export const dex: DataSource = {
     }
     if (pair.address) {
       try {
+        const { fetchGeckoTicker } = await geckoApi();
         const ticker = await fetchGeckoTicker(pair.networkId, pair.address);
         if (pair.invert && ticker.last) ticker.last = 1 / ticker.last;
         return ticker;
@@ -539,7 +543,7 @@ export const dex: DataSource = {
       }
     }
     if (pair.kind === 'gt' && pair.address) {
-      return fetchGeckoTicker(pair.networkId, pair.address);
+      return (await geckoApi()).fetchGeckoTicker(pair.networkId, pair.address);
     }
     if (pair.kind === 'amm' && pair.account) {
       const snap = parseAmmInfo(
@@ -556,7 +560,7 @@ export const dex: DataSource = {
 };
 
 function refsFromGeckoPools(networkId: string, query: string): Promise<DexPairRef[]> {
-  return searchGeckoPools(networkId, query).then((pools) => {
+  return geckoApi().then(({ searchGeckoPools }) => searchGeckoPools(networkId, query)).then((pools) => {
     const refs = pools.map((p) => {
       const named = labelFromGtAddress(p.networkId || networkId, p.address);
       const ref: DexPairRef = {

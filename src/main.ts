@@ -11,7 +11,6 @@ import {
 import type { IChartApi, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweight-charts';
 import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions, themeChartPaint } from './chart-options';
 import { crosshairPaint } from './chart-look';
-import { onChartLook, openChartLook, refreshChartLookForm } from './chart-look-ui';
 import { THEME_KEY, THEME_NAMES, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
 import {
   buildChartView,
@@ -49,10 +48,7 @@ import { initChartMenu } from './chart-menu';
 import { askConfirm } from './confirm-dialog';
 import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
-import { initBackupUi } from './backup';
-import { initTemplatesUi } from './templates';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
-import { initToolRail } from './tool-rail';
 import { paintPhoneWheel } from './phone-wheel';
 import { loadLayout, saveLayout } from './layout';
 import { isKeptMarket } from './state-version';
@@ -77,7 +73,6 @@ import { initSideTabs } from './side-tabs';
 import { initLandingAsk } from './landing-ask';
 import { initVisits } from './visits';
 import { initDialogA11y } from './dialog-a11y';
-import { chartPngBlob, copyBlob, downloadBlob } from './snapshot';
 import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } from './timezone';
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
@@ -197,13 +192,7 @@ function setTheme(name: ThemeName): void {
   if (!isThemeName(name)) return;
   applyTheme(name);
   applyThemeToCharts();
-  refreshChartLookForm();
 }
-
-onChartLook(() => {
-  applyThemeToCharts();
-  refreshChartLookForm();
-});
 
 
 initLang();
@@ -222,7 +211,7 @@ const chartEl = document.querySelector<HTMLDivElement>('#chart')!;
 const wrapEl = document.querySelector<HTMLDivElement>('#chart-wrap')!;
 const overlayEl = document.querySelector<HTMLCanvasElement>('#draw-overlay')!;
 const importFile = document.querySelector<HTMLInputElement>('#import-file')!;
-let toolRail: ReturnType<typeof initToolRail> | null = null;
+let toolRail: { refreshHistory(): void; refreshActions(): void; setActive(tool: Tool): void } | null = null;
 
 let sourceId = DEFAULT_SOURCE;
 let pairId: PairId = DEFAULT_PAIR;
@@ -630,7 +619,6 @@ function setStatus(text: string, error = false): void {
   statusEl.classList.toggle('is-error', error);
 }
 
-initBackupUi({ setStatus });
 initChartGate();
 initSideTabs();
 initLandingAsk();
@@ -2231,7 +2219,6 @@ initChartMenu(
       return t === 'fib' || t === 'fibext';
     },
     openSettings: () => openFibSettings(),
-    openChartLook: () => openChartLook(),
     canRemove: () => drawings.getSelected() !== null,
     removeDrawing: () => {
       if (drawings.deleteSelected()) setStatus(t('status.removedDrawing'));
@@ -2445,7 +2432,8 @@ drawings.setOnEdit((d) => {
   else if (d.type === 'fibext') fibDialog.open(fibExtOptionsOf(d), 'fibext');
 });
 
-toolRail = initToolRail({
+void import('./tool-rail').then(({ initToolRail }) => {
+const rail = initToolRail({
   rail: document.querySelector('#tool-rail')!,
   flyout: document.querySelector('#rail-flyout')!,
   favBar: document.querySelector('#fav-bar')!,
@@ -2499,7 +2487,9 @@ toolRail = initToolRail({
   isLockedAll: () => drawings.areAllLocked(),
   isHidden: () => drawings.isHidden(),
 });
-toolRail.refreshHistory();
+toolRail = rail;
+rail.refreshHistory();
+});
 
 drawColor?.addEventListener('input', () => {
   if (drawColor) drawings.patchStyle({ color: drawColor.value });
@@ -2659,17 +2649,24 @@ if (compareBtn && comparePop && compareSearch && compareResults && compareList &
 }
 
 
-initTemplatesUi({
-  getIndicators: () => indicatorItems,
-  getPanes: () => paneStretches,
-  applyIndicators: (items, panes) => {
-    if (panes) paneStretches = panes;
-    persistIndicators(items);
-  },
-  getLineStyle: () => drawings.getDefaultStyle(),
-  setLineStyle: (style) => drawings.setDefaultStyle(style),
-  setStatus,
-});
+let settingsExtras = false;
+function mountSettingsExtras(): void {
+  if (settingsExtras) return;
+  settingsExtras = true;
+  void import('./backup').then(({ initBackupUi }) => initBackupUi({ setStatus }));
+  void import('./templates').then(({ initTemplatesUi }) => initTemplatesUi({
+    getIndicators: () => indicatorItems,
+    getPanes: () => paneStretches,
+    applyIndicators: (items, panes) => {
+      if (panes) paneStretches = panes;
+      persistIndicators(items);
+    },
+    getLineStyle: () => drawings.getDefaultStyle(),
+    setLineStyle: (style) => drawings.setDefaultStyle(style),
+    setStatus,
+  }));
+}
+document.querySelector('#settings-btn')?.addEventListener('click', () => mountSettingsExtras());
 
 function syncSymbolChrome(): void {
   const pre = document.querySelector<HTMLButtonElement>('#prepost-btn');
@@ -2714,6 +2711,7 @@ async function exportChartPng(mode: 'file' | 'copy'): Promise<void> {
   try {
     const vp = document.querySelector<HTMLCanvasElement>('#vp-overlay');
     const overlays = [overlayEl, vp].filter((c): c is HTMLCanvasElement => c instanceof HTMLCanvasElement);
+    const { chartPngBlob, copyBlob, downloadBlob } = await import('./snapshot');
     const blob = await chartPngBlob(chart, overlays);
     if (mode === 'file') {
       downloadBlob(blob, `opencharts-${pairId}-${intervalId}.png`);
