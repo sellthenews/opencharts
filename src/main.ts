@@ -1147,9 +1147,9 @@ function initSideSplit(): void {
     if (isPhoneLayout() || ev.button !== 0) return;
     ev.preventDefault();
     split.setPointerCapture(ev.pointerId);
+    const anchor = sidebar.getBoundingClientRect().right;
     const move = (e: PointerEvent): void => {
-      const right = body.getBoundingClientRect().right;
-      const width = right - e.clientX;
+      const width = anchor - e.clientX;
       apply(width);
       try {
         localStorage.setItem(SIDE_W_KEY, String(Math.round(Math.min(window.innerWidth * 0.6, Math.max(SIDE_MIN, width)))));
@@ -1972,7 +1972,10 @@ function readPreDex(): { sourceId?: string; pairId?: string } | null {
 function setDexMode(on: boolean, restore = true, reveal = false): void {
   document.documentElement.dataset.mode = on ? 'dex' : 'charts';
   localStorage.setItem(DEX_MODE_KEY, on ? 'dex' : 'charts');
-  if (dexPanelEl) dexPanelEl.hidden = !on;
+  if (dexPanelEl) {
+    const side = document.querySelector('#sidebar')?.getAttribute('data-side');
+    dexPanelEl.hidden = !on || (side != null && side !== 'trade');
+  }
   const sideTitle = document.querySelector<HTMLElement>('#sidebar-head h2');
   if (sideTitle) {
     sideTitle.dataset.i18n = on ? 'dex.mode' : 'toolbar.panel';

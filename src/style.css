@@ -7363,6 +7363,24 @@ textarea,
   border-radius: 14px;
 }
 
+.acct-card {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.acct-worth,
+.acct-gain,
+.acct-addr {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.acct-worth strong {
+  display: block;
+  font-size: 22px;
+}
+
 .acct-addr {
   background: transparent;
   border: 0;
@@ -7455,11 +7473,9 @@ textarea,
   color: var(--down);
 }
 
-.wallet-moves {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding: 8px 10px;
+.wallet-moves,
+.wallet-table {
+  display: none;
 }
 
 .wallet-moves h3 {
