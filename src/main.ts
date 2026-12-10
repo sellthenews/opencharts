@@ -83,7 +83,7 @@ import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
 import { initXappChrome, xappActive } from './dex/xapp';
 import { accountScope, setAccountScope } from './dex/account-scope';
-import { onXamanChange, onXappLedger } from './dex/xaman';
+import { onXamanChange, onXappLedger, currentXappLedger } from './dex/xaman';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -1715,6 +1715,11 @@ function startCandlePoll(): void {
   pollTimer = window.setInterval(() => void refreshOpenCandle(), POLL_MS);
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  void refreshOpenCandle();
+});
+
 sourceEl.addEventListener('change', () => {
   const prevKey = `${sourceId}:${pairId}`;
   sourceId = sourceEl.value;
@@ -1944,6 +1949,7 @@ const PRE_DEX_KEY = 'opencharts:pre-dex';
 const dexPanelEl = document.querySelector<HTMLElement>('#dex-panel');
 
 function dexLedger(): 'xrpl' | 'xahau' {
+  if (xappActive()) return currentXappLedger() ?? 'xrpl';
   return loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
 }
 

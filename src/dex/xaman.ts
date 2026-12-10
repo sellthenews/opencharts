@@ -34,6 +34,8 @@ export interface SignResult {
   network?: string;
   /** Classic address from a SignIn payload. */
   account?: string;
+  /** Why a sign request closed without a successful send. */
+  reason?: string;
 }
 
 function textField(value: unknown): string {
@@ -149,15 +151,18 @@ async function ensureSdk(): Promise<XummLike | null> {
   sdk = new w.Xumm(key);
   const refresh = async () => {
     const live = (await sdk?.user.account) || null;
-    state.account = live || readSavedAccount();
+    if (inXapp()) {
+      if (live) state.account = live;
+    } else {
+      state.account = live || readSavedAccount();
+    }
     emit();
   };
   sdk.on('success', () => void refresh());
   sdk.on('retrieved', () => void refresh());
   sdk.on('networkswitch', (...args: unknown[]) => {
     const data = (args[0] ?? {}) as Record<string, unknown>;
-    const ledger = ledgerFromXamanNetwork(data.networkType ?? data.network ?? data.nodetype, data.networkId ?? data.networkid);
-    if (ledger) publishXappLedger(ledger);
+    observeXamanNetwork(data.networkType ?? data.network ?? data.nodetype, data.networkId ?? data.networkid);
   });
   sdk.on('logout', () => {
     if (!inXapp()) forgetDesktopAccount();
@@ -195,18 +200,31 @@ export function accountFromXamanOtt(ott: XamanOtt | null | undefined): string | 
   return account || null;
 }
 
-/** The xApp OTT names the ledger. Xahau wins over a generic test network. */
-export function ledgerFromXamanNetwork(nodetype: unknown, networkId: unknown): 'xrpl' | 'xahau' | null {
-  const id = Number(networkId);
-  if (id === 21337) return 'xahau';
+/** The xApp OTT names the ledger. Testnet and Devnet are not treated as XRPL mainnet. */
+export type XamanNetworkKind = 'xrpl' | 'xahau' | 'testnet' | 'devnet';
+
+export function ledgerFromXamanNetwork(nodetype: unknown, networkId: unknown): XamanNetworkKind | null {
   const name = String(nodetype ?? '').toUpperCase();
-  if (name.includes('XAHAU')) return 'xahau';
-  if (name.includes('MAINNET') || name.includes('XRPL') || name.includes('TESTNET') || name.includes('DEVNET')) return 'xrpl';
+  if (name.includes('TESTNET')) return 'testnet';
+  if (name.includes('DEVNET')) return 'devnet';
+  const id = Number(networkId);
+  if (id === 21337 || name.includes('XAHAU')) return 'xahau';
+  if (name.includes('MAINNET') || name.includes('XRPL')) return 'xrpl';
   return null;
 }
 
 let xappLedger: 'xrpl' | 'xahau' | null = null;
+let xappBlocked: 'testnet' | 'devnet' | null = null;
 const ledgerListeners = new Set<(ledger: 'xrpl' | 'xahau') => void>();
+const blockListeners = new Set<(kind: 'testnet' | 'devnet' | null) => void>();
+
+export function currentXappLedger(): 'xrpl' | 'xahau' | null {
+  return xappLedger;
+}
+
+export function xappUnsupportedNetwork(): 'testnet' | 'devnet' | null {
+  return xappBlocked;
+}
 
 export function onXappLedger(fn: (ledger: 'xrpl' | 'xahau') => void): () => void {
   ledgerListeners.add(fn);
@@ -214,9 +232,30 @@ export function onXappLedger(fn: (ledger: 'xrpl' | 'xahau') => void): () => void
   return () => ledgerListeners.delete(fn);
 }
 
+export function onXappLedgerBlock(fn: (kind: 'testnet' | 'devnet' | null) => void): () => void {
+  blockListeners.add(fn);
+  fn(xappBlocked);
+  return () => blockListeners.delete(fn);
+}
+
 function publishXappLedger(ledger: 'xrpl' | 'xahau'): void {
   xappLedger = ledger;
+  xappBlocked = null;
   for (const fn of ledgerListeners) fn(ledger);
+  for (const fn of blockListeners) fn(null);
+}
+
+function observeXamanNetwork(nodetype: unknown, networkId: unknown): void {
+  const kind = ledgerFromXamanNetwork(nodetype, networkId);
+  if (kind === 'xrpl' || kind === 'xahau') {
+    publishXappLedger(kind);
+    return;
+  }
+  if (kind === 'testnet' || kind === 'devnet') {
+    xappLedger = null;
+    xappBlocked = kind;
+    for (const fn of blockListeners) fn(kind);
+  }
 }
 
 export async function initXaman(): Promise<void> {
@@ -242,13 +281,14 @@ export async function initXaman(): Promise<void> {
     try {
       const ready = await ensureSdk();
       if (inside && ready) {
-        const ott = await ready.environment?.ott?.catch(() => null) ?? null;
+        let ott = await ready.environment?.ott?.catch(() => null) ?? null;
+        if (!accountFromXamanOtt(ott)) ott = await ready.environment?.ott?.catch(() => null) ?? null;
         setXappOttLocale(textField(ott?.locale) || textField(ott?.language));
-        state.account = accountFromXamanOtt(ott);
+        const fromUser = (await ready.user.account) || '';
+        state.account = accountFromXamanOtt(ott) || (CLASSIC_ADDRESS_RE.test(fromUser) ? fromUser : null);
         const networkType = (await ready.user.networkType) ?? ott?.nodetype;
         const networkId = (await ready.user.networkId) ?? ott?.networkid;
-        const ledger = ledgerFromXamanNetwork(networkType, networkId);
-        if (ledger) publishXappLedger(ledger);
+        observeXamanNetwork(networkType, networkId);
         const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore ?? null;
         rememberXappUserStore(store);
         if (state.account && store) {
@@ -562,9 +602,35 @@ function keepIssuedToken(source: unknown, signed: unknown, expired: unknown): vo
   if (issued && signed !== false && expired !== true) storeUserToken(issued);
 }
 
+function forceNetworkOf(value: unknown, depth = 0): 'MAINNET' | 'XAHAU' | 'TESTNET' | 'DEVNET' | null {
+  if (value == null || depth > 3) return null;
+  if (typeof value === 'number') return value === 21337 ? 'XAHAU' : null;
+  if (typeof value === 'string') {
+    const name = value.toUpperCase();
+    if (name.includes('TESTNET')) return 'TESTNET';
+    if (name.includes('DEVNET')) return 'DEVNET';
+    if (name.includes('XAHAU')) return 'XAHAU';
+    if (name.includes('MAINNET')) return 'MAINNET';
+    return null;
+  }
+  if (typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  for (const key of ['network', 'networkType', 'network_type', 'nodetype', 'networkId', 'networkid']) {
+    const hit = forceNetworkOf(row[key], depth + 1);
+    if (hit) return hit;
+  }
+  if (row.payload) {
+    const hit = forceNetworkOf(row.payload, depth + 1);
+    if (hit) return hit;
+  }
+  if (row.response) return forceNetworkOf(row.response, depth + 1);
+  return null;
+}
+
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
 async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string, token = readUserToken()): Promise<SignResult> {
   if (!s.payload?.create || !s.xapp) throw new Error('Xaman xApp signing is not available');
+  const forced = ledger === 'xahau' ? 'XAHAU' : 'MAINNET';
   let created: { uuid?: string } | null;
   try {
     created = await s.payload.create({
@@ -581,7 +647,15 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
   }
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
+  let settled = false;
   const outcome = new Promise<SignResult>((resolve) => {
+    const finish = (result: SignResult) => {
+      if (settled) return;
+      settled = true;
+      s.off?.('payload', onPayload);
+      abortXappSign = null;
+      resolve(result);
+    };
     const onPayload = (...args: unknown[]) => {
       const data = (args[0] ?? {}) as Record<string, unknown>;
       if (typeof data.uuid === 'string' && data.uuid !== uuid) return;
@@ -589,20 +663,29 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
       keepIssuedToken(data.payload, data.signed, data.expired);
       const result = signOutcomeFromPayloadEvent(data);
       if (!result) return;
-      s.off?.('payload', onPayload);
-      abortXappSign = null;
-      resolve(result);
+      const seen = forceNetworkOf(data);
+      if (result.signed && seen && seen !== forced) finish({ signed: false, reason: 'network', network: seen });
+      else finish(result);
     };
     abortXappSign = () => {
-      abortXappSign = null;
-      s.off?.('payload', onPayload);
       void s.payload?.cancel?.(uuid).catch(() => undefined);
-      resolve({ signed: false });
+      finish({ signed: false });
     };
     s.on('payload', onPayload);
   });
-  await s.xapp.openSignRequest({ uuid });
-  return outcome;
+  const timeout = new Promise<SignResult>((resolve) => {
+    window.setTimeout(() => resolve({ signed: false, reason: 'timeout' }), 90_000);
+  });
+  const closed = s.xapp.openSignRequest({ uuid }).then(async () => {
+    const late = await Promise.race([
+      outcome,
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]);
+    return late ?? { signed: false };
+  });
+  const result = await Promise.race([outcome, timeout, closed]);
+  if (!settled) abortXappSign?.();
+  return result;
 }
 
 let abortDesktopSign: (() => void) | null = null;
