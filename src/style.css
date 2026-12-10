@@ -7424,7 +7424,6 @@ textarea,
 .acct-card,
 .hold-card {
   display: flex;
-  justify-content: space-between;
   gap: 12px;
   margin: 8px 0;
   padding: 12px;
@@ -7476,36 +7475,9 @@ textarea,
   font-size: 12px;
 }
 
-.ord-switch {
-  display: flex;
-  gap: 6px;
-  margin: 8px 0;
-}
-
-.ord-switch button {
-  flex: 1 1 0;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid #1f2937;
-  border-radius: 999px;
-  background: #121826;
-  color: #cbd5e1;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.ord-switch button.is-on {
-  background: #115e59;
-  color: #2dd4bf;
-  border-color: #14b8a6;
-}
-
 .ord-groups { container-type: inline-size; min-width: 0; }
 
-.ord-card,
-.ord-sheet,
-.ord-acc {
+.ord-sheet {
   margin: 8px 0;
   padding: 10px;
   background: #121826;
@@ -7514,52 +7486,24 @@ textarea,
   min-width: 0;
 }
 
-.ord-head,
-.ord-acc-sum {
+.ord-head {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.ord-head div,
-.ord-acc-copy {
+.ord-head div {
   min-width: 0;
   flex: 1;
 }
 
-.ord-head p,
-.ord-acc-copy span {
+.ord-head p {
   margin: 2px 0 0;
   color: #94a3b8;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-
-.ord-acc-sum {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.ord-chev { color: #2dd4bf; font-size: 14px; }
-
-.ord-lines { margin-top: 8px; }
-
-.ord-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 2px 8px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid #1f2937;
-}
-
-.ord-line strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: #cbd5e1; }
 
 .ord-get {
   display: flex;
@@ -7580,16 +7524,6 @@ textarea,
   font-weight: 800;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
-}
-
-.ord-meta {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0;
-  color: #94a3b8;
-  font-size: 11px;
 }
 
 .ord-side { font-size: 12px; font-weight: 800; }
@@ -7639,9 +7573,31 @@ textarea,
   .ord-tr .ord-get b { font-size: 20px; }
 }
 
+.hold-card {
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+}
+.hold-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.hold-main strong,
+.hold-main span,
+.hold-main p {
+  display: block;
+  text-align: left;
+}
 .hold-card p { margin: 4px 0; }
-.hold-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
-.hold-card { align-items: center; }
+.hold-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: auto;
+  text-align: right;
+}
 .hold-side span:first-child { font-size: 11px; font-weight: 700; }
 
 .wallet-pnl.is-collapsed {
