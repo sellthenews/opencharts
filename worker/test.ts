@@ -210,6 +210,42 @@ test('ledger RPC proxy only allows official read methods and official hosts', as
   assert.equal(forwarded.url, 'https://xahau.network/');
 });
 
+test('identical concurrent ledger RPC calls each return 200', async () => {
+  resetRateLimit();
+  let calls = 0;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const runtime = {
+    fetch: async () => {
+      calls += 1;
+      await gate;
+      return new Response(JSON.stringify({ result: { status: 'success', ledger_index: 1 } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  };
+  const post = () =>
+    new Request('https://opencharts-proxy.workers.dev/dex/rpc/xrpl', {
+      method: 'POST',
+      headers: { Origin: PAGES, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'ledger', params: [{ ledger_index: 'validated' }] }),
+    });
+  const pending = Promise.all([handleRequest(post(), runtime), handleRequest(post(), runtime), handleRequest(post(), runtime)]);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  release();
+  const results = await pending;
+  assert.equal(calls, 1);
+  for (const res of results) {
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { result?: { status?: string; ledger_index?: number } };
+    assert.equal(body.result?.status, 'success');
+    assert.equal(body.result?.ledger_index, 1);
+  }
+});
+
 test('ledger RPC fails over on 418, 429, 403 and a busy JSON body', async () => {
   resetRateLimit();
   const urls: string[] = [];
