@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { pinNativeFirst } from './dex/native-first';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { coinName } from './coin-names';
 import { onLangChange, t } from './i18n';
@@ -370,6 +371,13 @@ export function initSymbolSearch(opts: {
     const remoteDex = loaded && dexFor === q && dexNet === dexNetworkId() ? dexHits : [];
 
     visible = remoteDex.length ? mergeHits(remoteDex, local) : local;
+    const native = dexNetworkId() === 'xahau' ? 'XAH' : 'XRP';
+    visible = pinNativeFirst(visible, (item) => {
+      if (item.sourceId !== 'dex') return false;
+      const ref = lookupDexPair(item.id);
+      const base = ref?.base ?? item.base;
+      return !ref?.baseIssuer && base.toUpperCase() === native;
+    });
     if (active >= visible.length) active = 0;
     if (!visible.length) {
       opts.results.innerHTML = `<p class="sym-empty">${escapeHtml(items.length ? t('sym.noResults') : t('sym.loading'))}</p>`;

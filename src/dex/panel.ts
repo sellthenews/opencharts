@@ -42,6 +42,7 @@ import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type 
 import { computePnl, limitSellProfit, parseWalletTx, unrealizedFromHoldings, xrpPerTokenFromOffers, type CostLot, type LimitSell, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
 import { ensureWalletPnl, latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
+import { pinNativeFirst, isNativeCode } from './native-first';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
 import { verificationBadge, verifyToken } from './token-verification';
 
@@ -673,7 +674,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const list: Asset[] = [{ currency: NATIVE[ledger] }];
     for (const a of [base, quote]) if (!isNative(a, ledger)) list.push(a);
     if (account) for (const l of account.lines) if (l.value > 0 && !list.some((x) => x.issuer === l.issuer && x.currency === l.currency)) list.push({ currency: l.currency, issuer: l.issuer });
-    return list;
+    return pinNativeFirst(list, (asset) => isNativeCode(asset.currency, asset.issuer, NATIVE[ledger]));
   }
 
   function assetKey(a: Asset): string {
@@ -1357,9 +1358,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (b.xrp == null) return -1;
       return b.xrp - a.xrp || a.name.localeCompare(b.name);
     });
+    const ordered = pinNativeFirst(visible, (row) => isNativeCode(row.name, row.issuer, native));
     const pages = Math.max(1, Math.ceil(visible.length / holdPageSize));
     if (holdPage >= pages) holdPage = 0;
-    const slice = visible.slice(holdPage * holdPageSize, holdPage * holdPageSize + holdPageSize);
+    const slice = ordered.slice(holdPage * holdPageSize, holdPage * holdPageSize + holdPageSize);
     const cards = slice.map((row) => {
       const share = known > 0 && row.xrp != null ? (row.xrp / known) * 100 : 0;
       const pnlClass = row.pnl == null ? '' : row.pnl >= 0 ? 'up' : 'down';
