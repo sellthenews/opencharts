@@ -26,7 +26,33 @@ export interface XamanState {
 export interface SignResult {
   signed: boolean;
   txid?: string;
+  /** Ledger engine code from the Xaman payload websocket, such as tesSUCCESS. */
+  engineResult?: string;
   network?: string;
+}
+
+function textField(value: unknown): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : '';
+}
+
+/**
+ * Decide a sign request from one websocket message. A signed payload stays open
+ * until the message carries the engine result. Cancel, decline, and expiry close it.
+ * Nothing here fetches the payload again.
+ */
+export function signOutcomeFromPayloadEvent(
+  data: Record<string, unknown>,
+  payload?: { response?: { txid?: string | null; dispatched_result?: string | null } } | null,
+): SignResult | undefined {
+  const response = payload?.response;
+  const engine = textField(data.dispatched_result) || textField(response?.dispatched_result);
+  const txid = textField(data.txid) || textField(response?.txid) || undefined;
+  const reason = textField(data.reason);
+  const declined = data.signed === false || data.expired === true || reason === 'DECLINED';
+  if (declined) return { signed: false, txid, engineResult: engine || undefined };
+  const signed = data.signed === true || reason === 'SIGNED';
+  if (signed && engine) return { signed: true, txid, engineResult: engine };
+  return undefined;
 }
 
 interface XummLike {
@@ -241,23 +267,19 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
   }, true);
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
-  const outcome = new Promise<'SIGNED' | 'DECLINED'>((resolve) => {
+  const outcome = new Promise<SignResult>((resolve) => {
     const onPayload = (...args: unknown[]) => {
-      const data = (args[0] ?? {}) as { reason?: string; uuid?: string };
-      if (data.uuid && data.uuid !== uuid) return;
-      if (data.reason === 'SIGNED' || data.reason === 'DECLINED') {
-        s.off?.('payload', onPayload);
-        resolve(data.reason);
-      }
+      const data = (args[0] ?? {}) as Record<string, unknown>;
+      if (typeof data.uuid === 'string' && data.uuid !== uuid) return;
+      const result = signOutcomeFromPayloadEvent(data);
+      if (!result) return;
+      s.off?.('payload', onPayload);
+      resolve(result);
     };
     s.on('payload', onPayload);
   });
   await s.xapp.openSignRequest({ uuid });
-  const reason = await outcome;
-  if (reason !== 'SIGNED') return { signed: false };
-  const fetched = await s.payload.get?.(uuid);
-  const txid = fetched?.response?.txid ?? undefined;
-  return { signed: true, txid: txid || undefined };
+  return outcome;
 }
 
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
@@ -272,11 +294,14 @@ export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: s
       custom_meta: { instruction: instruction.slice(0, 280) },
     },
     (ev) => {
-      if (typeof ev.data.signed === 'boolean') return ev.data;
-      return undefined;
+      const event = ev as {
+        data: Record<string, unknown>;
+        payload?: { response?: { txid?: string | null; dispatched_result?: string | null } };
+      };
+      return signOutcomeFromPayloadEvent(event.data, event.payload);
     },
   );
   onOpen?.(sub.created.next.always, sub.created.refs.qr_png);
-  const done = (await sub.resolved) as { signed?: boolean; txid?: string } | undefined;
-  return { signed: Boolean(done?.signed), txid: done?.txid };
+  const done = (await sub.resolved) as SignResult | undefined;
+  return { signed: Boolean(done?.signed), txid: done?.txid, engineResult: done?.engineResult };
 }
