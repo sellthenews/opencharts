@@ -13,7 +13,7 @@ function readTab(): SideTab {
   } catch {
     /* ignore */
   }
-  return 'tokens';
+  return 'trade';
 }
 
 export function initSideTabs(): void {
