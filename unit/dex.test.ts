@@ -237,14 +237,14 @@ test('the browser race keeps the first good reply and drops a Worker 418', async
   }
 });
 
-test('a slow link asks the worker, then one public node', async () => {
+test('a slow link asks one public node, then the worker', async () => {
   const calls: string[] = [];
   setLedgerFetchForTests(async (input) => {
     const url = String(input);
     calls.push(url);
-    if (url.includes('workers.dev')) return new Response('no', { status: 503 });
-    if (url.includes('fallback.example')) {
-      return new Response(JSON.stringify({ result: { status: 'success', node: 'fallback' } }), {
+    if (url.includes('fallback.example')) return new Response('no', { status: 503 });
+    if (url.includes('workers.dev')) {
+      return new Response(JSON.stringify({ result: { status: 'success', node: 'worker' } }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -257,8 +257,9 @@ test('a slow link asks the worker, then one public node', async () => {
       { method: 'server_info', params: [{}] },
       'https://proxy.workers.dev/dex/rpc/xrpl',
     );
-    assert.equal((round.result as { node?: string } | null)?.node, 'fallback');
+    assert.equal((round.result as { node?: string } | null)?.node, 'worker');
     assert.equal(calls.some((url) => url.includes('other.example')), false);
+    assert.equal(calls.filter((url) => url.includes('fallback.example')).length, 1);
     assert.equal(calls.filter((url) => url.includes('workers.dev')).length, 1);
   } finally {
     setLedgerFetchForTests(null);
