@@ -14,6 +14,7 @@ import { rememberDexPair } from './sources/dex';
 import { loadXrplTokenPairs } from './dex/xrpl-tokens';
 import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
+import { DIRECTORY_ROW_PX, DIRECTORY_WINDOW, directoryWindow } from './watchlist-window';
 
 /** Liquid XRPL markets. Issuers checked against the account Domain or the publisher's xrp-ledger.toml. */
 const WATCH_ISSUERS = {
@@ -175,6 +176,7 @@ export class WatchlistPanel {
   private marketTab: 'all' | 'xrpl' | 'rwa' | 'xahau' = 'all';
   private xrplDirectory: DexPairRef[] | null = null;
   private xrplDirectoryLoading = false;
+  private dirRowPx = DIRECTORY_ROW_PX;
 
   constructor(
     private readonly root: HTMLElement,
@@ -200,6 +202,7 @@ export class WatchlistPanel {
     });
     document.addEventListener('click', () => this.hideMenu());
     this.render();
+    this.ensureXrplDirectory();
     window.addEventListener('opencharts:xrpl-tokens', () => {
       if (this.marketTab !== 'xrpl') return;
       this.xrplDirectory = null;
@@ -786,6 +789,8 @@ export class WatchlistPanel {
     hydrateAssetIcons(this.root);
     this.paintAssetStrip(list);
     this.paintPhoneAssets(list);
+    this.bindDirectoryScroll();
+    requestAnimationFrame(() => this.measureDirectoryRow());
   }
 
   private ensureXrplDirectory(): void {
@@ -799,22 +804,58 @@ export class WatchlistPanel {
     });
   }
 
-  private xrplDirectoryRows(): string {
-    this.ensureXrplDirectory();
-    const pairs = this.xrplDirectory;
-    if (!pairs?.length) return '';
-    return pairs
-      .map((pair) => {
-        const label = pair.label;
-        return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
+  private directoryRow(pair: DexPairRef): string {
+    const label = pair.label;
+    return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
       ${assetIconHtml('dex', pair.id, label)}
       <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>
       <span class="watch-ex">DEX</span>
       <span class="watch-last">—</span>
       <span class="watch-chg">—</span>
     </button>`;
-      })
-      .join('');
+  }
+
+  private xrplDirectoryRows(): string {
+    this.ensureXrplDirectory();
+    const pairs = this.xrplDirectory;
+    if (!pairs?.length) return '';
+    const body = this.root.querySelector('.watch-body');
+    const { start, end } = directoryWindow(pairs.length, body?.scrollTop ?? 0, this.dirRowPx);
+    const rows = pairs.slice(start, end).map((pair) => this.directoryRow(pair)).join('');
+    return `<div class="watch-dir" style="--dir-count:${pairs.length};--dir-row:${this.dirRowPx}px">
+      <div class="watch-dir-spacer"></div>
+      <div class="watch-dir-window" style="--dir-start:${start}">${rows}</div>
+    </div>`;
+  }
+
+  private bindDirectoryScroll(): void {
+    const body = this.root.querySelector<HTMLElement>('.watch-body');
+    if (!body || body.dataset.dirScroll === '1') return;
+    body.dataset.dirScroll = '1';
+    body.addEventListener('scroll', () => {
+      if (this.marketTab !== 'xrpl' || !this.xrplDirectory?.length) return;
+      const { start } = directoryWindow(this.xrplDirectory.length, body.scrollTop, this.dirRowPx);
+      const host = body.querySelector<HTMLElement>('.watch-dir-window');
+      if (!host || host.style.getPropertyValue('--dir-start') === String(start)) return;
+      const end = Math.min(this.xrplDirectory.length, start + DIRECTORY_WINDOW);
+      host.style.setProperty('--dir-start', String(start));
+      host.innerHTML = this.xrplDirectory.slice(start, end).map((pair) => this.directoryRow(pair)).join('');
+      hydrateAssetIcons(host);
+    });
+  }
+
+  private measureDirectoryRow(): void {
+    const row = this.root.querySelector<HTMLElement>('.watch-dir .watch-row');
+    if (!row) return;
+    const height = row.getBoundingClientRect().height;
+    if (height < 24 || Math.abs(height - this.dirRowPx) < 1) return;
+    this.dirRowPx = height;
+    const dir = this.root.querySelector<HTMLElement>('.watch-dir');
+    if (!dir) return;
+    dir.style.setProperty('--dir-row', `${height}px`);
+    const host = dir.querySelector<HTMLElement>('.watch-dir-window');
+    const start = Number(host?.style.getPropertyValue('--dir-start') || '0');
+    host?.style.setProperty('top', `${start * height}px`);
   }
 
   private paintPhoneChange(item: WatchItem, ticker: Ticker): void {
