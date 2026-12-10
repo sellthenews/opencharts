@@ -367,6 +367,7 @@ chart.applyOptions({ timeScale: { tickMarkFormatter: formatTimeTick, timeVisible
 
 let chartType: ChartTypeId = loadChartType();
 let lastChartView: ChartView | null = null;
+let lastCrosshair: { time: number; price: number } | null = null;
 let series: ISeriesApi<SeriesType> = createPriceSeries(chart, chartType);
 appEl.dataset.chartType = chartType;
 
@@ -2216,7 +2217,6 @@ chart.subscribeClick((param) => {
 
 let openFibSettings: () => void = () => {};
 
-let lastCrosshair: { time: number; price: number } | null = null;
 chart.subscribeCrosshairMove((param) => {
   if (param.time === undefined || !param.point) {
     lastCrosshair = null;
