@@ -86,9 +86,9 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   expect(chart).toBeTruthy();
   await page.mouse.click(chart!.x + chart!.width * 0.55, chart!.y + chart!.height * 0.62);
   await page.keyboard.press('Control+z');
-  await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(1);
+  await expect.poll(async () => page.locator('.ind-label[data-kind="rsi"]').count()).toBe(0);
   await page.keyboard.press('Control+y');
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(2);
+  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(1);
 });
 
 test('alerts: add, edit, delete, note, and screenshot', async ({ page }) => {

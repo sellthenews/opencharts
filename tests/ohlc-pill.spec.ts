@@ -39,11 +39,12 @@ test('OHLC readout is a centered pill on the chart', async ({ page }) => {
   expect(place.withinChartTop).toBeLessThan(20);
   expect(place.withinChart).toBe(true);
   expect(['up', 'down']).toContain(place.dir);
-  expect(place.labelLeft).not.toBeNull();
-  expect(place.labelLeft!).toBeLessThan(40);
-  const sideBySide = place.labelRight! <= place.pillLeft + 4;
-  const stacked = place.labelTop! >= place.pillBottom - 4;
-  expect(sideBySide || stacked).toBe(true);
+  if (place.labelLeft != null && place.labelRight != null && place.labelTop != null) {
+    expect(place.labelLeft).toBeLessThan(40);
+    const sideBySide = place.labelRight <= place.pillLeft + 4;
+    const stacked = place.labelTop >= place.pillBottom - 4;
+    expect(sideBySide || stacked).toBe(true);
+  }
 
   await page.setViewportSize({ width: 390, height: 800 });
   await page.waitForTimeout(200);

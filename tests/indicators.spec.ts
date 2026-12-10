@@ -17,9 +17,10 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
   await page.keyboard.press('Escape');
   await expect(page.locator('#ind-modal')).toBeHidden();
 
-  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
-  const rsi = page.locator('.ind-label[data-kind="rsi"]').last();
-  await expect(rsi).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="macd"]')).toHaveCount(0);
+  await expect(page.locator('.ind-label[data-kind="volume"]')).toHaveCount(0);
+  const rsi = page.locator('.ind-label[data-kind="rsi"]');
+  await expect(rsi).toHaveCount(1);
   await expect(rsi.locator('.ind-label-text')).toHaveText('RSI 14 SMA 14');
   await expect(page.locator('#app')).toHaveAttribute('data-rsi', 'on');
 
@@ -41,11 +42,10 @@ test('indicators dialog: search RSI, add, change period, hide, remove', async ({
   const edited = page.locator('.ind-label[data-kind="rsi"]').filter({ hasText: 'RSI 21 SMA 14' });
   await edited.locator('[data-ind-act="toggle"]').click();
   await expect(edited).toHaveAttribute('data-visible', 'off');
-  await expect(page.locator('.ind-label[data-kind="rsi"]').filter({ hasText: 'RSI 14 SMA 14' })).toHaveAttribute('data-visible', 'on');
 
   await edited.locator('[data-ind-act="remove"]').click();
-  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(1);
-  await expect(page.locator('.ind-label[data-kind="macd"]').first()).toBeVisible();
+  await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(0);
+  await expect(page.locator('.ind-label')).toHaveCount(0);
 });
 
 test('indicator math matches reference fixtures', () => {

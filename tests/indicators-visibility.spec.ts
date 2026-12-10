@@ -12,6 +12,13 @@ async function waitReady(page: Page): Promise<void> {
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
 }
 
+async function addIndicator(page: Page, kind: string): Promise<void> {
+  await page.locator('#ind-btn').click();
+  await page.locator('#ind-search').fill(kind);
+  await page.locator(`[data-ind-add="${kind}"]:not([data-ind-preset])`).click();
+  await page.keyboard.press('Escape');
+}
+
 async function clickEmptyPlot(page: Page): Promise<void> {
   const box = await page.locator('#chart-wrap').boundingBox();
   expect(box).toBeTruthy();
@@ -23,13 +30,12 @@ async function clickEmptyPlot(page: Page): Promise<void> {
 test('a click on an empty chart area does not hide indicators; the toolbar button does', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
+  await expect(page.locator('.ind-label')).toHaveCount(0);
+  await addIndicator(page, 'volume');
   await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
   await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
 
-  await page.locator('#ind-btn').click();
-  await page.locator('#ind-search').fill('RSI');
-  await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();
-  await page.keyboard.press('Escape');
+  await addIndicator(page, 'rsi');
   await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   await clickEmptyPlot(page);
@@ -101,6 +107,7 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
 test('volume settings can turn the moving average off; RSI divergences default to off', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
+  await addIndicator(page, 'volume');
 
   const volume = page.locator('.ind-label[data-kind="volume"]');
   await expect(volume).toBeVisible();
