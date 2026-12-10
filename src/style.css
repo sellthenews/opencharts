@@ -924,6 +924,22 @@ button.interval.is-active:hover,
   padding: 4px 0;
 }
 
+.watch-dir {
+  position: relative;
+  height: calc(var(--dir-count) * var(--dir-row, 48px));
+}
+
+.watch-dir-spacer {
+  height: 100%;
+}
+
+.watch-dir-window {
+  position: absolute;
+  top: calc(var(--dir-start) * var(--dir-row, 48px));
+  left: 0;
+  right: 0;
+}
+
 .watch-empty {
   margin: 12px 10px;
 }
