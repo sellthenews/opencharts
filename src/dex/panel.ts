@@ -4,6 +4,7 @@
 /** DEX side panel for the XRP Ledger and Xahau: book, depth, trade, swap, AMM and account. */
 
 import { t, onLangChange } from '../i18n';
+import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
 import { ledgerRpc } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
@@ -759,7 +760,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const worth = row.xrp == null ? '—' : `${fmt(row.xrp)} XRP`;
       const pnlText = row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} XRP`;
       const roiText = row.roi == null ? '' : `${row.roi >= 0 ? '+' : ''}${row.roi.toFixed(1)}%`;
+      const iconId = row.issuer ? `gt:${ledger}:${row.currency}.${row.issuer}_${NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP'}` : NATIVE[ledger];
       return `<article class="hold-card">
+        ${assetIconHtml('dex', iconId, row.name)}
         <div>
           <strong>${escapeHtml(row.name)}</strong>
           <span class="dex-muted">${escapeHtml(row.issuer ? short(row.issuer) : NATIVE[ledger])}</span>
@@ -797,7 +800,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return `<section class="acct-card">
       <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
       <p class="acct-worth">${escapeHtml(t('acct.worth'))}: <strong>${fmt(worth)} XRP</strong></p>
-      <p class="acct-gain ${pnlClass}">${escapeHtml(t('acct.totalPnl'))}: ${pnlText}</p>
+      <p class="acct-gain ${pnlClass}">${escapeHtml(t('acct.gain'))}: ${pnlText}</p>
     </section>`;
   }
 
@@ -903,6 +906,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const swapForm = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]');
       if (swapForm) paintSwapQuote(swapForm);
     }
+    if (tab === 'account') hydrateAssetIcons(body);
     parkPnl(tab === 'account' && acctTab === 'pnl' ? body.querySelector<HTMLElement>('#acct-pnl-slot') : null);
   }
 

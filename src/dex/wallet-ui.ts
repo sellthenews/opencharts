@@ -3,6 +3,7 @@
 
 import { LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
+import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
 import { t } from '../i18n';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
@@ -15,11 +16,13 @@ import {
   isClassicAddress,
   loadWalletTransactions,
   pairTrades,
+  slicePnlCurve,
   subscribe,
   type AssetRef,
+  type PnlCurvePoint,
+  type PnlRange,
   type ChartMark,
   type PnlReport,
-  type PnlTokenRow,
   type TradeFill,
 } from './wallet-pnl';
 
@@ -72,6 +75,15 @@ export function initWatchWallet(opts: {
   walletInput.value = '';
 
   let showMarks = localStorage.getItem(MARKS_KEY) !== 'off';
+  let pnlRange: PnlRange = '30d';
+  walletPanel.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-pnl-range]');
+    const next = btn?.dataset.pnlRange;
+    if (next !== '7d' && next !== '30d' && next !== '90d' && next !== 'all') return;
+    pnlRange = next;
+    const status = document.querySelector('#wallet-pnl-note');
+    render(status?.textContent ?? '');
+  });
   let fills: TradeFill[] = [];
   let engine: PnlReport | null = null;
   let subscription: { unsubscribe(): void } | null = null;
@@ -170,22 +182,35 @@ export function initWatchWallet(opts: {
       return;
     }
     const report = engine;
-    const kpi = (label: string, value: string, toneName = '') =>
-      `<div class="wallet-kpi ${toneName}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
-    const usd = report.totalPnlUsd == null ? '—' : `${signed(report.totalPnlUsd)} USD${report.usdEstimated ? ' est.' : ''}`;
-    kpis.innerHTML = [
-      kpi('Total PnL', `${signed(report.totalPnlXrp)} XRP`, tone(report.totalPnlXrp)),
-      kpi('Total PnL USD', usd, tone(report.totalPnlUsd ?? 0)),
-      kpi('Realized', `${signed(report.realizedXrp)} XRP`, tone(report.realizedXrp)),
-      kpi('Unrealized', `${signed(report.unrealizedXrp)} XRP`, tone(report.unrealizedXrp)),
-      kpi('Losses', `${fmt(report.totalLossesXrp)} XRP`, report.totalLossesXrp > 0 ? 'is-down' : ''),
-      kpi('Win rate', report.winRate == null ? '—' : `${(report.winRate * 100).toFixed(0)}%`),
-    ].join('');
-    best.innerHTML = rankLines(report.bestToken, report.bestTrade);
-    worst.innerHTML = rankLines(report.worstToken, report.worstTrade);
-    table.innerHTML = report.tokens.length
-      ? report.tokens.map((row) => tokenRow(row)).join('')
-      : '<tr><td class="wallet-muted">No tokens in the loaded history yet.</td></tr>';
+    const toneOf = (n: number) => (n >= 0 ? 'up' : 'down');
+    const ranges: PnlRange[] = ['7d', '30d', '90d', 'all'];
+    const chips = ranges.map((id) => `<button type="button" data-pnl-range="${id}" class="${id === pnlRange ? 'is-on' : ''}">${escapeHtml(t(id === 'all' ? 'acct.rangeAll' : `acct.range.${id}`))}</button>`).join('');
+    const tokens = [...report.tokens].sort((a, b) => (b.realizedXrp + b.unrealizedXrp) - (a.realizedXrp + a.unrealizedXrp));
+    const rows = tokens.map((row) => {
+      const pnl = row.realizedXrp + row.unrealizedXrp;
+      const code = /^[0-9A-Fa-f]{40}$/.test(row.currency) ? decodeXrplCurrency(row.currency) : row.currency;
+      const id = row.issuer ? `gt:xrpl:${row.currency}.${row.issuer}_XRP` : 'XRP';
+      return `<div class="pnl-token"><span class="pnl-token-name">${assetIconHtml('dex', id, code)}<strong>${escapeHtml(code)}</strong></span><strong class="${toneOf(pnl)}">${signed(pnl)} XRP</strong></div>`;
+    }).join('');
+    kpis.innerHTML = `<section class="pnl-card">
+      <p class="pnl-k">${escapeHtml(t('acct.totalPnl'))}</p>
+      <p class="pnl-total ${toneOf(report.totalPnlXrp)}">${signed(report.totalPnlXrp)} XRP</p>
+      <div class="pnl-split">
+        <div><span>${escapeHtml(t('acct.realized'))}</span><strong class="${toneOf(report.realizedXrp)}">${signed(report.realizedXrp)} XRP</strong></div>
+        <div><span>${escapeHtml(t('acct.unrealized'))}</span><strong class="${toneOf(report.unrealizedXrp)}">${signed(report.unrealizedXrp)} XRP</strong></div>
+      </div>
+      <p class="pnl-count">${escapeHtml(t('acct.txCount', { n: report.transactions }))}</p>
+      <canvas id="pnl-curve" class="pnl-curve" width="320" height="140"></canvas>
+      <div class="pnl-ranges">${chips}</div>
+      <h3>${escapeHtml(t('acct.byToken'))}</h3>
+      <div class="pnl-tokens">${rows || `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`}</div>
+    </section>`;
+    hydrateAssetIcons(kpis);
+    const canvas = kpis.querySelector<HTMLCanvasElement>('#pnl-curve');
+    if (canvas) drawPnlCurve(canvas, slicePnlCurve(report.curve ?? [], pnlRange, Math.floor(Date.now() / 1000)));
+    best.innerHTML = '';
+    worst.innerHTML = '';
+    table.innerHTML = '';
   }
 
   function showPanel(): void {
@@ -356,46 +381,62 @@ function fmt(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 
+function drawPnlCurve(canvas: HTMLCanvasElement, points: PnlCurvePoint[]): void {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 320;
+  const h = canvas.clientHeight || 140;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  if (!ctx || points.length < 2) return;
+  ctx.scale(dpr, dpr);
+  const values = points.map((point) => point.pnlXrp);
+  let lo = Math.min(0, ...values);
+  let hi = Math.max(0, ...values);
+  if (hi - lo < 1e-9) hi = lo + 1;
+  const pad = (hi - lo) * 0.12;
+  lo -= pad;
+  hi += pad;
+  const x = (time: number) => {
+    const a = points[0]!.time;
+    const b = points[points.length - 1]!.time;
+    return b === a ? w / 2 : 8 + ((time - a) / (b - a)) * (w - 16);
+  };
+  const y = (value: number) => 12 + ((hi - value) / (hi - lo)) * (h - 28);
+  ctx.beginPath();
+  points.forEach((point, i) => {
+    const px = x(point.time);
+    const py = y(point.pnlXrp);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.lineTo(x(points[points.length - 1]!.time), h - 16);
+  ctx.lineTo(x(points[0]!.time), h - 16);
+  ctx.closePath();
+  const fill = ctx.createLinearGradient(0, 12, 0, h);
+  fill.addColorStop(0, 'rgba(45, 212, 191, 0.35)');
+  fill.addColorStop(1, 'rgba(45, 212, 191, 0)');
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.beginPath();
+  points.forEach((point, i) => {
+    const px = x(point.time);
+    const py = y(point.pnlXrp);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  const end = points[points.length - 1]!;
+  ctx.fillStyle = '#2dd4bf';
+  ctx.beginPath();
+  ctx.arc(x(end.time), y(end.pnlXrp), 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function signed(n: number): string {
   const text = fmt(n);
   return n > 0 ? `+${text}` : text;
 }
 
-function tone(n: number): string {
-  if (n > 1e-12) return 'is-up';
-  if (n < -1e-12) return 'is-down';
-  return '';
-}
-
-function short(addr: string): string {
-  return addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;
-}
-
-function tokenName(row: PnlTokenRow): string {
-  const code = /^[0-9A-Fa-f]{40}$/.test(row.currency) ? decodeXrplCurrency(row.currency) : row.currency;
-  const flag = row.flags.includes('airdrop/transfer') ? ' · airdrop/transfer' : '';
-  return `${code}${flag}`;
-}
-
-function tokenRow(row: PnlTokenRow): string {
-  const pnl = row.realizedXrp + row.unrealizedXrp;
-  const roi = row.roiPct == null ? '—' : `${signed(row.roiPct)}%`;
-  return `<tr>
-    <td>${escapeHtml(tokenName(row))}<br><span class="wallet-muted">${escapeHtml(short(row.issuer))}</span></td>
-    <td>${fmt(row.bought)}</td>
-    <td>${fmt(row.sold)}</td>
-    <td>${row.avgBuy == null ? '—' : `${fmt(row.avgBuy)} XRP`}</td>
-    <td>${row.avgSell == null ? '—' : `${fmt(row.avgSell)} XRP`}</td>
-    <td>${fmt(row.remaining)}</td>
-    <td class="${tone(row.realizedXrp)}">${signed(row.realizedXrp)}</td>
-    <td class="${tone(row.unrealizedXrp)}">${signed(row.unrealizedXrp)}</td>
-    <td class="${tone(pnl)}">${escapeHtml(roi)}</td>
-  </tr>`;
-}
-
-function rankLines(token: PnlReport['bestToken'], trade: PnlReport['bestTrade']): string {
-  const bits: string[] = [];
-  if (token) bits.push(`<li class="${tone(token.pnlXrp)}">${escapeHtml(token.currency)} <strong>${escapeHtml(signed(token.pnlXrp))} XRP</strong></li>`);
-  if (trade) bits.push(`<li class="${tone(trade.pnlXrp)}">Trade ${escapeHtml(signed(trade.pnlXrp))} XRP</li>`);
-  return bits.length ? bits.join('') : '<li class="wallet-muted">None yet</li>';
-}

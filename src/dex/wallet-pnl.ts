@@ -628,6 +628,59 @@ export interface PnlReport {
   tokens: PnlTokenRow[];
   transactions: number;
   closedTrades: number;
+  /** Cumulative realized PnL after each close or fee. The last point adds current unrealized. */
+  curve: PnlCurvePoint[];
+}
+
+export interface PnlCurvePoint {
+  time: number;
+  pnlXrp: number;
+}
+
+export type PnlRange = '7d' | '30d' | '90d' | 'all';
+
+/** Running total of realized closes and orphan fees, then current unrealized on the last point. */
+export function cumulativePnl(
+  trades: readonly { time: number; pnlXrp: number }[],
+  fees: readonly { time: number; xrp: number }[],
+  unrealizedXrp: number,
+  nowSec: number,
+): PnlCurvePoint[] {
+  const events = [
+    ...trades.map((trade) => ({ time: trade.time, delta: trade.pnlXrp })),
+    ...fees.map((fee) => ({ time: fee.time, delta: -fee.xrp })),
+  ].filter((event) => event.time > 0 && Number.isFinite(event.delta));
+  events.sort((a, b) => a.time - b.time);
+  const points: PnlCurvePoint[] = [];
+  let sum = 0;
+  const start = events[0] ? events[0].time - 1 : nowSec;
+  points.push({ time: start, pnlXrp: 0 });
+  for (const event of events) {
+    sum += event.delta;
+    const last = points[points.length - 1]!;
+    if (last.time === event.time) last.pnlXrp = sum;
+    else points.push({ time: event.time, pnlXrp: sum });
+  }
+  const end = Math.max(nowSec, points[points.length - 1]?.time ?? nowSec);
+  const last = points[points.length - 1]!;
+  if (last.time === end) last.pnlXrp = sum + unrealizedXrp;
+  else points.push({ time: end, pnlXrp: sum + unrealizedXrp });
+  return points;
+}
+
+/** Change during the window. The value just before the window is the baseline. */
+export function slicePnlCurve(points: readonly PnlCurvePoint[], range: PnlRange, nowSec: number): PnlCurvePoint[] {
+  if (range === 'all' || !points.length) return points.map((point) => ({ ...point }));
+  const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
+  const from = nowSec - days * 86_400;
+  let base = 0;
+  for (const point of points) {
+    if (point.time < from) base = point.pnlXrp;
+    else break;
+  }
+  const shown = points.filter((point) => point.time >= from).map((point) => ({ time: point.time, pnlXrp: point.pnlXrp - base }));
+  if (!shown.length || shown[0]!.time > from) shown.unshift({ time: from, pnlXrp: 0 });
+  return shown;
 }
 
 export interface PnlProgress {
@@ -1432,6 +1485,12 @@ export function computePnl(input: ComputePnlInput): PnlReport {
     tokens: rows,
     transactions: input.txs.length,
     closedTrades: closes,
+    curve: cumulativePnl(
+      engine.trades.map((trade) => ({ time: trade.time, pnlXrp: trade.pnlXrp })),
+      engine.orphans,
+      unrealizedXrp,
+      Math.floor(Date.now() / 1000),
+    ),
   };
 }
 

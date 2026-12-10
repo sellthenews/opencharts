@@ -8,6 +8,8 @@ import { memoryTxCache, type HistoryCache } from '../src/dex/tx-cache.ts';
 import {
   assetKey,
   computePnl,
+  cumulativePnl,
+  slicePnlCurve,
   parseWalletTx,
   rlusdPerXrpFromAmmTx,
   rlusdPerXrpFromOffers,
@@ -778,4 +780,21 @@ test('a stale cache version is ignored', async () => {
   await streamPnl(ADDR, {}, { cache, rpc, discover: false });
   assert.equal(calls[0]?.ledger_index_min, -1);
   assert.equal(calls[0]?.forward, false);
+});
+
+test('cumulative pnl follows realized events and adds unrealized at the end', () => {
+  const points = cumulativePnl(
+    [{ time: 100, pnlXrp: 2 }, { time: 200, pnlXrp: -0.5 }],
+    [{ time: 150, xrp: 0.1 }],
+    1,
+    300,
+  );
+  assert.equal(points[0]?.pnlXrp, 0);
+  assert.equal(points.find((point) => point.time === 100)?.pnlXrp, 2);
+  assert.equal(points.find((point) => point.time === 150)?.pnlXrp, 1.9);
+  assert.equal(points.find((point) => point.time === 200)?.pnlXrp, 1.4);
+  assert.equal(points[points.length - 1]?.pnlXrp, 2.4);
+  const week = slicePnlCurve(points, '7d', 300);
+  assert.equal(week[0]?.pnlXrp, 0);
+  assert.equal(week[week.length - 1]?.time, 300);
 });
