@@ -1092,7 +1092,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     preview = { tx, summary, warn, orderType };
     signNote = '';
     render();
-    const scroller = document.querySelector<HTMLElement>('#sidebar');
+    const scroller = document.querySelector<HTMLElement>('#dex-panel');
     if (scroller && document.documentElement.classList.contains('xapp')) scroller.scrollTop = 0;
   }
 

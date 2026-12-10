@@ -74,9 +74,16 @@ function placeXappFrame(): void {
   if (bottom > 0) root.style.setProperty('--xapp-bottom', `${bottom}px`);
 }
 
+function activeScroller(panel: XappPanel): HTMLElement | null {
+  const sel = panel === 'chart' ? '.chart-column' : panel === 'tokens' || panel === 'stars' ? '#side-watch' : '#dex-panel';
+  return document.querySelector<HTMLElement>(sel);
+}
+
 function scrollXappTop(panel: XappPanel): void {
-  const scroller = document.querySelector<HTMLElement>(panel === 'chart' ? '.chart-column' : '#sidebar');
+  const scroller = activeScroller(panel);
   if (scroller) scroller.scrollTop = 0;
+  const workspace = document.querySelector<HTMLElement>('#workspace');
+  if (workspace) workspace.scrollTop = 0;
   window.scrollTo(0, 0);
 }
 

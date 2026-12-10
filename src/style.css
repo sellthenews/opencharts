@@ -8335,29 +8335,56 @@ html.xapp .toolbar {
   box-sizing: border-box;
 }
 
-html.xapp .chart-column,
+/* One scrollport per bottom tab. Everything else is out of the scroll. */
+html.xapp #workspace,
+html.xapp .workspace-body,
+html.xapp #app {
+  overflow: hidden !important;
+}
+
 html.xapp #app #sidebar {
+  display: block !important;
+  position: static !important;
+  overflow: visible !important;
+  height: 0 !important;
+  width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html.xapp #app .chart-column,
+html.xapp #app #dex-panel,
+html.xapp #app #side-watch,
+html.xapp #app #sidebar-head,
+html.xapp #app .side-tabs,
+html.xapp #app #side-draw,
+html.xapp #app #alerts-panel,
+html.xapp #app #wallet-pnl,
+html.xapp #app .site-foot {
   display: none !important;
 }
 
-html.xapp #app #sidebar {
-  pointer-events: none;
+html.xapp #app #sidebar > .side-panels:not(#dex-panel) {
+  display: block !important;
+  height: 0 !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
 }
 
-html.xapp #app #dex-panel,
-html.xapp #app #side-watch,
-html.xapp .chart-column {
-  pointer-events: auto;
-}
-
-html.xapp[data-xapp-tab="chart"] .chart-column,
-html.xapp[data-xapp-tab="trade"] #app #sidebar,
-html.xapp[data-xapp-tab="activity"] #app #sidebar,
-html.xapp[data-xapp-tab="tokens"] #app #sidebar,
-html.xapp[data-xapp-tab="stars"] #app #sidebar {
+html.xapp[data-xapp-tab="chart"] #app .chart-column,
+html.xapp[data-xapp-tab="trade"] #app #dex-panel,
+html.xapp[data-xapp-tab="activity"] #app #dex-panel,
+html.xapp[data-xapp-tab="tokens"] #app #sidebar #side-watch,
+html.xapp[data-xapp-tab="stars"] #app #sidebar #side-watch {
   display: flex !important;
   flex-direction: column;
-  position: fixed;
+  position: fixed !important;
   z-index: 30;
   left: 0;
   right: 0;
@@ -8365,57 +8392,30 @@ html.xapp[data-xapp-tab="stars"] #app #sidebar {
   bottom: var(--xapp-bottom);
   width: auto !important;
   max-width: 100% !important;
-  min-width: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
   margin: 0 !important;
-  overflow: auto;
+  padding: 0 0 12px !important;
+  overflow: auto !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   background: var(--bg);
   border: 0 !important;
   border-radius: 0 !important;
-  max-height: none !important;
-  height: auto !important;
-  min-height: 0 !important;
+  pointer-events: auto;
 }
 
-html.xapp #app #dex-panel {
-  display: none !important;
-}
-
-html.xapp[data-xapp-tab="trade"] #app #dex-panel,
-html.xapp[data-xapp-tab="activity"] #app #dex-panel {
+html.xapp[data-xapp-tab="tokens"] #app #watchlist,
+html.xapp[data-xapp-tab="stars"] #app #watchlist {
   display: flex !important;
-  position: relative !important;
-  overflow: visible !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  max-height: none !important;
-  margin: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
   flex: none;
-  padding-bottom: var(--xapp-bottom);
-  box-sizing: border-box;
-}
-
-html.xapp[data-xapp-tab="trade"] #app #sidebar > :not(#dex-panel),
-html.xapp[data-xapp-tab="activity"] #app #sidebar > :not(#dex-panel),
-html.xapp[data-xapp-tab="tokens"] #app #sidebar > :not(#side-watch),
-html.xapp[data-xapp-tab="stars"] #app #sidebar > :not(#side-watch) {
-  display: none !important;
-}
-
-html.xapp[data-xapp-tab="tokens"] #app #side-watch,
-html.xapp[data-xapp-tab="stars"] #app #side-watch {
-  display: flex !important;
-  flex-direction: column;
-  flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
-html.xapp[data-xapp-tab="chart"] #app #charts,
-html.xapp[data-xapp-tab="chart"] #app #chart-wrap {
+html.xapp[data-xapp-tab="chart"] #app .chart-column #charts,
+html.xapp[data-xapp-tab="chart"] #app .chart-column #chart-wrap {
   flex: 1 1 auto;
   height: 100% !important;
   min-height: 0 !important;

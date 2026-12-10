@@ -9,6 +9,7 @@ export const messages: Record<string, string> = {
     'dex.tabTrade': 'Сделка',
     'dex.sign': 'Подписать в Xaman',
     'xapp.reviewTx': 'Проверить сделку',
+    'dex.addToken': 'Добавить токен',
     'xapp.affiliation': 'Swapwick — независимое приложение и не связано с XRPL Labs или Xaman.',
     'xapp.independent': 'Swapwick независим и не связан с XRPL Labs или Xaman.',
     'xapp.support': 'Поддержка',
