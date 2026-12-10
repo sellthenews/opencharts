@@ -7759,8 +7759,6 @@ html.xapp #xapp-tabs button.is-active {
   color: var(--accent);
 }
 
-html.xapp[data-xapp-tab="chart"] #sidebar,
-html.xapp[data-xapp-tab="chart"] #dex-panel,
 html.xapp[data-xapp-tab="chart"] .wallet-pnl,
 html.xapp[data-xapp-tab="markets"] .chart-column,
 html.xapp[data-xapp-tab="markets"] #dex-panel,
@@ -7773,7 +7771,6 @@ html.xapp[data-xapp-tab="pnl"] .chart-column {
 }
 
 html.xapp[data-xapp-tab="markets"] #sidebar,
-html.xapp[data-xapp-tab="swap"] #sidebar,
 html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
   display: flex !important;
   position: fixed;
@@ -7786,5 +7783,58 @@ html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
   max-width: 100%;
   overflow: auto;
   overflow-x: hidden;
+  background: var(--panel);
+}
+
+/* The swap form is part of the chart layout: under the chart on a phone, in the sidebar on a desktop. */
+@media (max-width: 900px) {
+  #app:not(.phone-panel) #sidebar {
+    display: contents !important;
+  }
+
+  #app:not(.phone-panel) #sidebar > :not(#dex-panel) {
+    display: none !important;
+  }
+
+  #app:not(.phone-panel) #dex-panel {
+    display: flex !important;
+    order: 3;
+    width: 100%;
+    max-height: 46dvh;
+    overflow: auto;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  #workspace {
+    order: 1;
+  }
+
+  .site-foot {
+    order: 4;
+  }
+
+  .phone-dock,
+  #mobile-nav,
+  #xapp-tabs,
+  #xapp-legal {
+    order: 5;
+  }
+}
+
+html.xapp[data-xapp-tab="chart"] #sidebar {
+  display: contents !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #sidebar > :not(#dex-panel) {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #dex-panel {
+  display: flex !important;
+  width: 100%;
+  max-height: 46dvh;
+  overflow: auto;
+  border-top: 1px solid var(--border);
   background: var(--panel);
 }

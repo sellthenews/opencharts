@@ -67,10 +67,7 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   await mockLedgers(page);
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('#dex-panel')).toBeHidden();
-
-  await page.locator('#dex-btn').click();
-  await expect(page.locator('#dex-btn')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#dex-btn')).toHaveCount(0);
   await expect(page.locator('#dex-panel')).toBeVisible();
   await expect(page.locator('#watchlist')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue('dex');
@@ -130,8 +127,6 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   await page.locator('.dex-go').click();
   await expect(page.locator('.dex-preview pre')).toContainText('"NetworkID": 21337');
 
-  // Leaving DEX mode brings back the chart you had
-  await page.locator('#dex-btn').click();
-  await expect(page.locator('#dex-panel')).toBeHidden();
+  await expect(page.locator('#dex-panel')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue('dex');
 });

@@ -344,7 +344,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   const sampleCount = initialSampleCount(interval, opts?.before != null);
   const firstPaint = opts?.before == null;
   const mobile = firstPaint && mobileChart();
-  const firstSamples = mobile ? 6 : 10;
+  const firstSamples = 0;
   const sampleDeadline = firstPaint ? Date.now() + (mobile ? 2_000 : 4_500) : Number.POSITIVE_INFINITY;
   const sampleAttempts = mobile ? 1 : 2;
   let candles: Candle[] = [];
@@ -400,7 +400,7 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
     throw new Error('Unexpected ledger pair kind');
   }
   candles = sortDedup(candles);
-  if (opts?.before === undefined && pair.kind !== 'book' && (pair.networkId === 'xrpl' || pair.networkId === 'xahau')) {
+  if (!firstPaint && pair.kind !== 'book' && (pair.networkId === 'xrpl' || pair.networkId === 'xahau')) {
     try {
       const live = await fetchBookMid(network, { ...pair, kind: 'book' }, 'validated', 1);
       if (live.mid != null && live.mid > 0) appendLastPrice(candles, Math.floor(Date.now() / 1000 / bucketSeconds(interval)) * bucketSeconds(interval), live.mid);
