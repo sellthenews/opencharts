@@ -182,9 +182,14 @@ export function onLedgerRetry(fn: ((attempt: number) => void) | null): void {
 }
 
 function networkRpcUrls(network: DexNetwork, method?: string): string[] {
-  if (network.nodes?.length) return ledgerHttpUrls(network.id, method);
-  if (network.rpcs?.length) return [...network.rpcs];
-  return [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
+  const urls = network.nodes?.length
+    ? ledgerHttpUrls(network.id, method)
+    : network.rpcs?.length
+      ? [...network.rpcs]
+      : [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
+  // honeycluster and the Ripple :51234 ports do not send CORS, so the browser only wastes a preflight on them.
+  if (typeof window === 'undefined') return urls;
+  return urls.filter((url) => !/honeycluster\.io|ripple\.com:51234/i.test(url));
 }
 
 export async function ledgerRpc<T = Record<string, unknown>>(
