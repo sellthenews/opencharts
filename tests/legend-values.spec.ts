@@ -56,7 +56,7 @@ test('legend values follow the crosshair; screenshots of interval list and Fib',
   await page.screenshot({ path: SHOT1, fullPage: true });
 
   await page.locator('#interval-menu-btn').click();
-  await page.locator('.interval-favs [data-interval="4h"]').click();
+  await page.locator('#tf-chips [data-interval="4h"]').click();
   await waitReady(page);
   await expect
     .poll(async () => page.evaluate(() => window.__opencharts.getCandles().length), { timeout: 60_000 })

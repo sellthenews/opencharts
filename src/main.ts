@@ -170,7 +170,8 @@ initVisits();
 registerPwa();
 
 const appEl = document.querySelector<HTMLDivElement>('#app')!;
-appEl.dataset.sidebar = localStorage.getItem(SIDEBAR_KEY) !== 'off' ? 'on' : 'off';
+try { localStorage.removeItem(SIDEBAR_KEY); } catch { /* ignore */ }
+appEl.dataset.sidebar = 'on';
 const sourceEl = document.querySelector<HTMLSelectElement>('#source')!;
 const networkEl = document.querySelector<HTMLSelectElement>('#dex-network')!;
 const pairEl = document.querySelector<HTMLSelectElement>('#pair')!;
@@ -704,12 +705,6 @@ function applyCustomInterval(raw: string): void {
 
 function fillIntervals(): void {
   const menuWasOpen = document.querySelector<HTMLElement>('#interval-menu') ? !document.querySelector<HTMLElement>('#interval-menu')!.hidden : false;
-  const favHtml = intervalFavs
-    .map((id) => {
-      const active = id === intervalId ? ' is-active' : '';
-      return `<button type="button" class="interval${active}" data-interval="${escapeAttr(id)}">${escapeAttr(intervalLabel(id))}</button>`;
-    })
-    .join('');
   const groups: { id: 'minutes' | 'hours' | 'days'; label: string }[] = [
     { id: 'minutes', label: t('interval.minutes') },
     { id: 'hours', label: t('interval.hours') },
@@ -781,8 +776,7 @@ function fillIntervals(): void {
   document.querySelectorAll<HTMLButtonElement>('#tf-chips [data-interval]').forEach((btn) => {
     btn.classList.toggle('is-on', btn.dataset.interval === intervalId);
   });
-  intervalsEl.innerHTML = `<div class="interval-favs">${favHtml}</div>
-    <div class="interval-picker">
+  intervalsEl.innerHTML = `<div class="interval-picker">
       <button type="button" id="interval-menu-btn" class="interval-menu-btn" aria-expanded="${menuWasOpen ? 'true' : 'false'}" aria-haspopup="listbox" aria-controls="interval-menu" title="${escapeAttr(t('interval.list'))}" aria-label="${escapeAttr(t('interval.list'))}">${escapeAttr(intervalLabel(intervalId))} <span aria-hidden="true">▾</span></button>
       <div id="interval-menu" class="interval-menu" role="listbox" aria-label="${escapeAttr(t('interval.list'))}" ${menuWasOpen ? '' : 'hidden'}>
         ${rows}
@@ -1101,7 +1095,7 @@ function resizeCharts(): void {
 const PHONE_MQ = window.matchMedia('(max-width: 900px), (max-height: 500px) and (orientation: landscape)');
 const PORTRAIT_MQ = window.matchMedia('(max-width: 500px)');
 const NARROW_MQ = window.matchMedia('(max-width: 430px)');
-const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn', '#ind-visibility-btn'] as const;
+const MORE_ITEM_SELECTORS = ['#chart-type-wrap', '#candle-eta', '#ind-btn'] as const;
 const NARROW_MORE_SELECTORS = ['.connect-wallet'] as const;
 const moreHomes = new Map<string, Comment>();
 
@@ -1223,7 +1217,7 @@ function parkToolbarOverflow(): void {
 
 function sidebarIsOn(): boolean {
   if (isPhoneLayout()) return appEl.classList.contains('phone-panel');
-  return localStorage.getItem(SIDEBAR_KEY) !== 'off';
+  return true;
 }
 
 const TRADE_MQ = window.matchMedia('(max-width: 430px)');
@@ -1250,12 +1244,8 @@ function syncPhoneLayout(): void {
   parkToolbarOverflow();
   if (!isPhoneLayout()) {
     appEl.classList.remove('phone-panel');
-    appEl.dataset.sidebar = localStorage.getItem(SIDEBAR_KEY) !== 'off' ? 'on' : 'off';
-    const btn = document.querySelector<HTMLButtonElement>('#sidebar-btn');
-    if (btn) btn.setAttribute('aria-pressed', appEl.dataset.sidebar === 'on' ? 'true' : 'false');
-  } else {
-    const btn = document.querySelector<HTMLButtonElement>('#sidebar-btn');
-    if (btn) btn.setAttribute('aria-pressed', appEl.classList.contains('phone-panel') ? 'true' : 'false');
+    appEl.dataset.sidebar = 'on';
+    try { localStorage.removeItem(SIDEBAR_KEY); } catch { /* ignore */ }
   }
   resizeCharts();
 }
@@ -1265,22 +1255,12 @@ function setSidebar(on: boolean): void {
   if (view.logical && view.barSpacing > 0) lastGoodView = view;
   if (isPhoneLayout()) {
     appEl.classList.toggle('phone-panel', on);
-    const btn = document.querySelector<HTMLButtonElement>('#sidebar-btn');
-    if (btn) {
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      btn.title = on ? t('mobile.close') : t('toolbar.panelTitle');
-    }
     resizeCharts();
     return;
   }
   appEl.classList.remove('phone-panel');
-  localStorage.setItem(SIDEBAR_KEY, on ? 'on' : 'off');
-  appEl.dataset.sidebar = on ? 'on' : 'off';
-  const btn = document.querySelector<HTMLButtonElement>('#sidebar-btn');
-  if (btn) {
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.title = on ? 'Hide watchlist panel' : 'Show watchlist panel';
-  }
+  appEl.dataset.sidebar = 'on';
+  try { localStorage.removeItem(SIDEBAR_KEY); } catch { /* ignore */ }
   resizeCharts();
 }
 
@@ -2116,8 +2096,22 @@ indicatorHud = new IndicatorHud(
 
 syncPhoneLayout();
 if (!isPhoneLayout()) setSidebar(sidebarIsOn());
-document.querySelector('#sidebar-btn')?.addEventListener('click', () => setSidebar(!sidebarIsOn()));
 document.querySelector('#sidebar-close')?.addEventListener('click', () => setSidebar(false));
+document.querySelector('#watch-load-btn')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const menu = document.querySelector<HTMLElement>('#watch-load-menu');
+  const btn = ev.currentTarget as HTMLButtonElement;
+  if (!menu) return;
+  const open = menu.hidden;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+document.addEventListener('click', () => {
+  const menu = document.querySelector<HTMLElement>('#watch-load-menu');
+  const btn = document.querySelector<HTMLButtonElement>('#watch-load-btn');
+  if (menu) menu.hidden = true;
+  btn?.setAttribute('aria-expanded', 'false');
+});
 document.querySelector('#more-btn')?.addEventListener('click', (ev) => {
   ev.stopPropagation();
   const pop = document.querySelector<HTMLElement>('#more-pop');

@@ -11,8 +11,8 @@ test('stage 2 screenshot: XRP/USD 1D Kraken, RSI, Fib, watchlist', async ({ page
   await page.goto('/');
   await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#pair')).toHaveValue('amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
-  const dayBtn = page.locator('.interval-favs [data-interval="1D"]');
-  if (!(await dayBtn.evaluate((el) => el.classList.contains('is-active')))) {
+  const dayBtn = page.locator('#tf-chips [data-interval="1D"]');
+  if (!(await dayBtn.evaluate((el) => el.classList.contains('is-on')))) {
     await dayBtn.click();
   }
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });

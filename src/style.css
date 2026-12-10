@@ -2807,12 +2807,7 @@ html[dir="rtl"] #cursor-dot {
 }
 
 .interval-favs {
-  display: flex;
-  gap: 4px;
-  flex-wrap: nowrap;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  display: none;
 }
 
 .interval-picker {
@@ -4759,7 +4754,7 @@ html[data-mode="dex"] .sym-source {
 .pay-card { background: #121826; border: 1px solid #1f2937; border-radius: 16px; padding: 12px; }
 .pay-label, .pay-bal { color: #94a3b8; font-size: 12px; }
 .pay-row { display: flex; align-items: center; gap: 8px; }
-.pay-row input { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font-size: 28px; font-weight: 700; }
+.pay-row input { position: relative; z-index: 1; pointer-events: auto; flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font-size: 28px; font-weight: 700; }
 .token-pill, .token-pill select { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #1f2937; background: #0b0f17; color: #fff; padding: 6px 10px; }
 .flip-btn { position: relative; align-self: center; z-index: 2; flex: 0 0 40px; width: 40px; height: 40px; margin: -32px 0; border-radius: 50%; border: 1px solid #1f2937; background: #0b0f17; color: #2dd4bf; }
 .trade-sum { margin-top: 10px; border: 1px solid #1f2937; border-radius: 14px; padding: 8px 12px; }
@@ -7249,6 +7244,32 @@ textarea,
   border: 1px solid var(--border);
   padding: 4px 8px;
   min-width: 0;
+}
+
+.load-menu-wrap { position: relative; }
+#watch-load-btn.icon-btn { width: 34px; height: 34px; padding: 0; }
+#watch-load-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 180px;
+  padding: 4px;
+  background: #121826;
+  border: 1px solid #1f2937;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+}
+#watch-load-menu[hidden] { display: none; }
+#watch-load-menu button {
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  max-width: none;
 }
 
 #watch-wallet-demo {

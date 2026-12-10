@@ -8,10 +8,9 @@ test('interval dropdown, favorites, and older 4H history', async ({ page }) => {
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('#status')).not.toHaveClass(/is-error/);
 
-  for (const id of ['15m', '1h', '4h', '1D']) {
-    await expect(page.locator(`.interval-favs [data-interval="${id}"]`)).toHaveCount(1);
+  for (const id of ['15m', '1h', '4h', '1D', '1W']) {
+    await expect(page.locator(`#tf-chips [data-interval="${id}"]`)).toHaveCount(1);
   }
-  await expect(page.locator('.interval-favs [data-interval="1W"]')).toHaveCount(0);
 
   await page.locator('#interval-menu-btn').click();
   const menu = page.locator('#interval-menu');
@@ -23,15 +22,8 @@ test('interval dropdown, favorites, and older 4H history', async ({ page }) => {
   await expect(menu.locator('[data-pick-interval="1W"]')).toBeVisible();
   await expect(menu.locator('[data-fav="15m"]')).toHaveClass(/is-on/);
 
-  await menu.locator('[data-fav="1W"]').click();
-  await expect(page.locator('.interval-favs [data-interval="1W"]')).toHaveCount(1);
-  await expect(page.locator('#interval-menu')).toBeVisible();
-  await page.locator('#interval-menu-btn').click();
-  await expect(page.locator('#interval-menu')).toBeHidden();
-
-  const fourH = page.locator('.interval-favs [data-interval="4h"]');
-  await fourH.click();
-  await expect(fourH).toHaveClass(/is-active/);
+  await menu.locator('[data-pick-interval="4h"]').click();
+  await expect(page.locator('#tf-chips [data-interval="4h"]')).toHaveClass(/is-on/);
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('#status')).not.toHaveClass(/is-error/);
 

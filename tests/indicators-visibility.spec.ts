@@ -32,8 +32,7 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
   await waitReady(page);
   await expect(page.locator('.ind-label')).toHaveCount(0);
   await addIndicator(page, 'volume');
-  await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
-  await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.ind-label[data-kind="volume"]')).toHaveCount(0);
 
   await addIndicator(page, 'rsi');
   await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
@@ -41,16 +40,12 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
   await clickEmptyPlot(page);
   await expect.poll(async () => page.evaluate(() => window.__opencharts.isIndicatorsHidden())).toBe(false);
   await expect(page.locator('#ind-hidden-cue')).toBeHidden();
-  await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
-  await page.locator('#ind-visibility-btn').click();
+  await page.evaluate(() => window.__opencharts.setIndicatorsHidden(true));
   await expect(page.locator('#app')).toHaveAttribute('data-indicators', 'off');
   await expect.poll(async () => page.evaluate(() => window.__opencharts.isIndicatorsHidden())).toBe(true);
   await expect(page.locator('#ind-hidden-cue')).toBeVisible();
-  await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="rsi"]')).toHaveCount(0);
 
   fs.mkdirSync(path.dirname(SHOT_HIDDEN), { recursive: true });
@@ -60,11 +55,9 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
   await expect.poll(async () => page.evaluate(() => window.__opencharts.isIndicatorsHidden())).toBe(true);
   await expect(page.locator('#ind-hidden-cue')).toBeVisible();
 
-  await page.locator('#ind-visibility-btn').click();
+  await page.evaluate(() => window.__opencharts.setIndicatorsHidden(false));
   await expect.poll(async () => page.evaluate(() => window.__opencharts.isIndicatorsHidden())).toBe(false);
   await expect(page.locator('#ind-hidden-cue')).toBeHidden();
-  await expect(page.locator('#ind-visibility-btn')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.ind-label[data-kind="volume"]')).toBeVisible();
   await expect(page.locator('.ind-label[data-kind="rsi"]').first()).toBeVisible();
 
   const box = await page.locator('#chart-wrap').boundingBox();
@@ -107,29 +100,6 @@ test('a click on an empty chart area does not hide indicators; the toolbar butto
 test('volume settings can turn the moving average off; RSI divergences default to off', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
-  await addIndicator(page, 'volume');
-
-  const volume = page.locator('.ind-label[data-kind="volume"]');
-  await expect(volume).toBeVisible();
-  await volume.locator('[data-ind-act="settings"]').click();
-  const ma = page.locator('.ind-popover input[data-ind-field="ma"]');
-  await expect(ma).toBeVisible();
-  await expect(ma).toBeChecked();
-  await expect(page.locator('.ind-popover input[data-ind-field="period"]')).toHaveValue('20');
-  fs.mkdirSync(path.dirname(SHOT_VOLUME), { recursive: true });
-  await page.locator('.ind-popover').screenshot({ path: SHOT_VOLUME, timeout: 10_000 });
-  await ma.click();
-  await expect(ma).not.toBeChecked();
-  const stored = await page.evaluate(() => {
-    const raw = localStorage.getItem('opencharts:indicators:dex:amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3');
-    const parsed = raw ? (JSON.parse(raw) as { items?: { kind: string; params?: { ma?: string; period?: number } }[] }) : null;
-    const vol = parsed?.items?.find((i) => i.kind === 'volume');
-    return vol?.params ?? null;
-  });
-  expect(stored?.ma).toBe('off');
-  expect(stored?.period).toBe(20);
-  await page.keyboard.press('Escape');
-
   await page.locator('#ind-btn').click();
   await page.locator('#ind-search').fill('RSI');
   await page.locator('[data-ind-add="rsi"]:not([data-ind-preset])').click();

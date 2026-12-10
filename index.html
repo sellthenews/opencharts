@@ -224,7 +224,6 @@
           <span class="brand-name">Swapwick</span>
         </button>
         <span class="terminal-badge">XRPL • Xahau • RWA Terminal</span>
-        <button type="button" id="theme-quick" class="icon-btn" title="Theme" aria-label="Theme">◐</button>
         <span class="node-status" id="node-status" title="Ledger node"><span class="node-dot" aria-hidden="true"></span></span>
 
         <!-- The source and network are chosen from the symbol search now. These selects only hold that state. -->
@@ -256,8 +255,15 @@
             <span data-i18n="wallet.watch">Watch</span>
             <input id="watch-wallet-addr" name="watch-account" placeholder="r-address" autocomplete="off" spellcheck="false" autocapitalize="off" />
           </label>
-          <button type="submit" data-i18n="wallet.load">Load</button>
-          <button type="button" id="watch-wallet-demo" data-i18n="wallet.loadDemo">Load demo wallet</button>
+          <div class="load-menu-wrap">
+            <button type="button" id="watch-load-btn" class="icon-btn" title="Load" aria-label="Load" data-i18n-title="wallet.load" data-i18n-aria="wallet.load" aria-haspopup="menu" aria-expanded="false" aria-controls="watch-load-menu">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 7.5h6l2 2H21v9.5H3z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>
+            </button>
+            <div id="watch-load-menu" hidden role="menu">
+              <button type="submit" role="menuitem" data-i18n="wallet.load">Load</button>
+              <button type="button" role="menuitem" id="watch-wallet-demo" data-i18n="wallet.loadDemo">Load demo wallet</button>
+            </div>
+          </div>
           <button type="button" id="watch-wallet-marks" aria-pressed="true" title="Buy and sell markers" data-i18n="wallet.marks" data-i18n-title="wallet.marksTitle">B/S</button>
         </form>
 
@@ -288,14 +294,6 @@
           <span class="toolbar-label-full" data-i18n="toolbar.indicators">Indicators</span>
           <span class="toolbar-label-short" aria-hidden="true" data-i18n="toolbar.indicatorsShort">Ind</span>
         </button>
-        <button type="button" id="ind-visibility-btn" aria-pressed="false" title="Hide all indicators" data-i18n-title="ind.hideAllTitle" data-i18n-aria="ind.hideAllTitle" aria-label="Hide all indicators">
-          <span class="toolbar-label-full" data-i18n="ind.hideAll">Hide indicators</span>
-          <span class="toolbar-label-short" aria-hidden="true">
-            <svg class="eye-on" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3.2-5.5 8-5.5S18 10 18 10s-3.2 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.5"/></svg>
-            <svg class="eye-off" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3.2-5.5 8-5.5S18 10 18 10s-3.2 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.5"/><path d="M3 17 17 3"/></svg>
-          </span>
-        </button>
-        <button type="button" id="sidebar-btn" aria-pressed="true" title="Watchlist and alerts panel" data-i18n="toolbar.panel" data-i18n-title="toolbar.panelTitle">Panel</button>
         </div>
 
         <div class="toolbar-right">

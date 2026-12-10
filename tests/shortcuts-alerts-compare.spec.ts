@@ -58,7 +58,7 @@ test('shortcuts: Alt tools, interval, undo/redo', async ({ page }) => {
   await expect(page.locator('#interval-hint')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect.poll(async () => page.evaluate(() => window.__opencharts.getInterval())).toBe('4h');
-  await expect(page.locator('.interval-favs [data-interval="4h"]')).toHaveClass(/is-active/);
+  await expect(page.locator('#tf-chips [data-interval="4h"]')).toHaveClass(/is-on/);
 
   await page.evaluate(() => {
     window.__opencharts.importDrawings(
