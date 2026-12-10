@@ -166,8 +166,7 @@ export function initSymbolSearch(opts: {
     current = { sourceId, pairId };
     const label = formatPairLabel(sourceId, pairId);
     const meta = currentMeta(sourceId, pairId);
-    opts.pairBtn.textContent = label;
-    opts.pairBtn.title = `${label} · ${meta.name}`;
+    opts.pairBtn.dataset.pairLabel = label;
     if (opts.pairSrc) opts.pairSrc.textContent = meta.name;
     const mark = document.querySelector<HTMLElement>('#pair-verify');
     if (mark) {

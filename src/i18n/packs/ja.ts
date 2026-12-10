@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': '通貨ペア',
     'toolbar.network': 'ネットワーク',
     'toolbar.searchSymbol': '銘柄を検索（入力を開始）',
+    'toolbar.searchField': '銘柄を検索',
     'toolbar.interval': '時間足',
     'interval.minutes': '分',
     'interval.hours': '時間',

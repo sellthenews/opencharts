@@ -61,7 +61,7 @@ test('symbol modal: typing opens it, tabs, keyboard, recents', async ({ page }) 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expect(page.locator('#sym-modal')).toBeHidden();
-  await expect(page.locator('#pair-btn')).toHaveText(/SOLO/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /SOLO/i);
 
   // The pick shows up under recent searches; Esc closes.
   await page.locator('#pair-btn').click();

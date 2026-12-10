@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'nav.pnl': 'PnL',
     'toolbar.network': 'Network',
     'toolbar.searchSymbol': 'Search symbol (start typing)',
+    'toolbar.searchField': 'Search symbol',
     'toolbar.interval': 'Interval',
     'interval.minutes': 'Minutes',
     'interval.hours': 'Hours',

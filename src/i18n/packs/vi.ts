@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'Cặp',
     'toolbar.network': 'Mạng',
     'toolbar.searchSymbol': 'Tìm mã (bắt đầu nhập)',
+    'toolbar.searchField': 'Tìm mã',
     'toolbar.interval': 'Khung thời gian',
     'interval.minutes': 'Phút',
     'interval.hours': 'Giờ',

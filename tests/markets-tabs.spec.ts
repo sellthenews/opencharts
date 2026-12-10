@@ -11,9 +11,9 @@ test('the token list has no markets tabs, and a star pins without opening the ch
   await expect(page.locator('.watch-head')).toHaveCount(0);
   const star = page.locator('.watch-star').first();
   await expect(star).toBeVisible({ timeout: 20_000 });
-  const before = await page.locator('#pair-btn').innerText();
+  const before = await page.locator('#pair-btn').getAttribute('data-pair-label');
   await star.click();
-  await expect(page.locator('#pair-btn')).toHaveText(before);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', before ?? '');
   await expect(page.locator('.watch-dir-label').first()).toHaveText(/Starred|Oznaczone/i);
   await expect(star).toHaveAttribute('aria-pressed', 'true');
 });

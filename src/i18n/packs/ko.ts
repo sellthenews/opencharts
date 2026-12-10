@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': '페어',
     'toolbar.network': '네트워크',
     'toolbar.searchSymbol': '종목 검색 (입력 시작)',
+    'toolbar.searchField': '종목 검색',
     'toolbar.interval': '간격',
     'interval.minutes': '분',
     'interval.hours': '시간',

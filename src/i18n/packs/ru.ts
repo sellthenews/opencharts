@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'Пара',
     'toolbar.network': 'Сеть',
     'toolbar.searchSymbol': 'Поиск инструмента (начните вводить)',
+    'toolbar.searchField': 'Поиск инструмента',
     'toolbar.interval': 'Интервал',
     'interval.minutes': 'Минуты',
     'interval.hours': 'Часы',

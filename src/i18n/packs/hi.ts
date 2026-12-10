@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     'toolbar.pair': 'जोड़ी',
     'toolbar.network': 'नेटवर्क',
     'toolbar.searchSymbol': 'सिम्बल खोजें (टाइप करना शुरू करें)',
+    'toolbar.searchField': 'सिम्बल खोजें',
     'toolbar.interval': 'अंतराल',
     'interval.minutes': 'मिनट',
     'interval.hours': 'घंटे',

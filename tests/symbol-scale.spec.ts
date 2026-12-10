@@ -8,7 +8,7 @@ test('changing the symbol refits the price scale and the time window', async ({ 
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
 
   await page.evaluate(() => window.__opencharts.applySelection('dex', 'book:xahau:XAH:EVR.rEvernodee8dJLaFsujS6q1EiXvZYmHXr8'));
-  await expect(page.locator('#pair-btn')).toHaveText(/XAH\/EVR/i);
+  await expect(page.locator('#pair-btn')).toHaveAttribute('data-pair-label', /XAH\/EVR/i);
   await expect.poll(async () => page.evaluate(() => window.__opencharts.getCandles().at(-1)?.close ?? 0), { timeout: 45_000 }).toBeGreaterThan(0);
 
   const btc = await page.evaluate(() => {

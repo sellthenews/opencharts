@@ -1637,17 +1637,43 @@ button.interval.is-active:hover,
   border: 0;
 }
 
-#pair-btn {
-  font-weight: 700;
-  min-width: 0;
+#pair-btn.pair-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 9.5rem;
   max-width: 16rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-  letter-spacing: 0.01em;
-  border-radius: 8px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border-radius: 999px;
   padding: 6px 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--btn) 88%, transparent);
+}
+
+#pair-btn .pair-search-icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+#pair-btn.pair-search span {
+  display: inline !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+html.xapp #pair-btn.pair-search {
+  flex: 1 1 auto;
+  min-width: 8.75rem;
+  max-width: none;
 }
 
 #sym-modal {
@@ -5704,9 +5730,10 @@ select#pair[aria-hidden="true"] {
     gap: 2px;
   }
 
-  .toolbar #pair-btn {
-    min-width: 56px;
-    max-width: 28vw;
+  .toolbar #pair-btn.pair-search {
+    flex: 1 1 auto;
+    min-width: 8.75rem;
+    max-width: none;
   }
 
   .toolbar .interval-menu-btn,
@@ -7864,8 +7891,9 @@ html.xapp #live-status {
 }
 
 @media (max-width: 430px) {
-  #pair-btn {
-    min-width: 6.8rem;
+  #pair-btn.pair-search {
+    min-width: 8.75rem;
+    flex: 1 1 auto;
   }
 
   #chart-brand {

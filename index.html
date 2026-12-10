@@ -261,7 +261,10 @@
 
         <label class="field field-pair">
           <span class="visually-hidden" data-i18n="toolbar.pair">Pair</span>
-          <button type="button" id="pair-btn" title="Search symbol (start typing)" data-i18n-title="toolbar.searchSymbol">XRP/USD</button>
+          <button type="button" id="pair-btn" class="pair-search" title="Search symbol" aria-label="Search symbol" data-i18n-title="toolbar.searchField" data-i18n-aria="toolbar.searchField">
+            <svg class="pair-search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 16.5 20 20.5"/></svg>
+            <span data-i18n="toolbar.searchField">Search symbol</span>
+          </button>
           <span id="pair-src" class="pair-src" aria-hidden="true"></span>
           <span id="pair-verify" class="pair-verify"></span>
           <select id="pair" data-pair class="visually-hidden" tabindex="-1" aria-hidden="true"></select>
