@@ -6,15 +6,15 @@
 import { t, onLangChange } from '../i18n';
 import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
-import { ledgerRpc } from '../sources/ledger-rpc';
+import { ledgerRpc, parseAmmInfo } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
 import { lookupDexPair } from '../sources/dex';
-import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
+import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
 import { snapshotOrderBook } from './market-snapshot';
 import { priceDecimals } from '../ohlc-legend';
 import { afterCandleLoad } from '../sources/candle-priority';
-import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
+import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot, type OpenOffer } from './account';
 import { engineReason } from './result';
 import {
   NATIVE,
@@ -38,7 +38,9 @@ import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, NETWORK_FEE_DROPS, executionPrice, networkFeeLabel, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
-import { latestPnlReport, onPnlReport } from './wallet-ui';
+import { formatDistancePct, groupOrders, markWorth, ownedLots, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
+import { xrpPerTokenFromOffers } from './wallet-pnl';
+import { ensureWalletPnl, latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
 import { verificationBadge, verifyToken } from './token-verification';
@@ -801,8 +803,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     </form>${previewHtml()}`;
   }
 
-  let offersHtml = '';
   let historyHtml = '';
+  let liveOffers: OpenOffer[] = [];
+  let offersLoaded = false;
+  let offersErr = '';
+  let tokenPrices = new Map<string, number | null>();
+  let pricesReady = false;
+  let priceSeq = 0;
+  let pricedAddr = '';
+  let pnlPending = false;
 
   const ACCT_TABS: { id: AcctTab; key: string; icon: string }[] = [
     { id: 'tokens', key: 'acct.tokens', icon: '<circle cx="8" cy="8" r="5"/>' },
@@ -821,9 +830,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return `<div class="acct-pills" role="tablist">${buttons}</div>`;
   }
 
-  function tokenXrpPrice(currency: string, issuer?: string): number | null {
-    const name = decodeXrplCurrency(currency);
-    if (name === NATIVE[ledger] || name === 'XRP') return 1;
+  function chartTokenPrice(name: string, issuer?: string): number | null {
     if (!book) return null;
     const s = spread(book);
     const mid = s.bid != null && s.ask != null ? (s.bid + s.ask) / 2 : (s.ask ?? s.bid);
@@ -833,43 +840,246 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return null;
   }
 
+  /** XRP per token. Undefined means the book has not been read yet. */
+  function priceOf(currency: string, issuer = ''): number | null | undefined {
+    const name = decodeXrplCurrency(currency);
+    if (name === NATIVE[ledger] || name === 'XRP') return 1;
+    const key = `${name}.${issuer}`;
+    if (tokenPrices.has(key)) {
+      const px = tokenPrices.get(key);
+      return px != null && px > 0 ? px : null;
+    }
+    if (!pricesReady) {
+      const chart = chartTokenPrice(name, issuer);
+      if (chart != null) return chart;
+      return undefined;
+    }
+    return null;
+  }
+
+  function asOrder(offer: OpenOffer): OrderOffer {
+    return {
+      seq: offer.seq,
+      gives: { currency: offer.gets.currency, issuer: offer.gets.issuer ?? '', value: offer.gets.value },
+      receives: { currency: offer.pays.currency, issuer: offer.pays.issuer ?? '', value: offer.pays.value },
+    };
+  }
+
+  function requestPnl(addr: string): void {
+    if (ledger !== 'xrpl' || !CLASSIC_ADDRESS_RE.test(addr)) {
+      pnlPending = false;
+      return;
+    }
+    const report = latestPnlReport();
+    if (report && report.address === addr && report.historyComplete) {
+      pnlPending = false;
+      return;
+    }
+    pnlPending = true;
+    ensureWalletPnl(addr);
+  }
+
+  function gainText(): { text: string; cls: string } {
+    const report = latestPnlReport();
+    const addr = watchAddress();
+    if (!report || report.address !== addr || !report.historyComplete) {
+      return { text: pnlPending ? t('dex.loading') : '—', cls: '' };
+    }
+    const pnl = report.totalPnlXrp;
+    return { text: `${pnl >= 0 ? '+' : ''}${fmt(pnl)} XRP`, cls: pnl >= 0 ? 'up' : 'down' };
+  }
+
+  function tokenIcon(token: string, issuer: string): string {
+    if (!issuer) return assetIconHtml('dex', NATIVE[ledger], token);
+    const quote = NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP';
+    return assetIconHtml('dex', `gt:${ledger}:${encodeXrplCurrency(token)}.${issuer}_${quote}`, token);
+  }
+
+  function groupSummary(group: OrderGroup): string {
+    const bits = [t('acct.orderCount', { n: group.orders.length })];
+    if (group.sellAmount > 0) bits.push(`${t('dex.sell')} ${fmt(group.sellAmount)}`);
+    if (group.buyAmount > 0) bits.push(`${t('dex.buy')} ${fmt(group.buyAmount)}`);
+    bits.push(`${fmt(group.pricedXrp)} XRP`);
+    if (group.unpriced > 0) bits.push(t('acct.unpricedCount', { n: group.unpriced }));
+    return bits.join(' · ');
+  }
+
+  function orderFields(order: PricedOrder): { side: string; amount: string; price: string; total: string; receive: string; dist: string; distCls: string } {
+    const dist = order.distancePct == null ? '—' : formatDistancePct(order.distancePct);
+    const receive = order.side === 'buy'
+      ? `${fmt(order.amount)} ${order.token}`
+      : order.totalXrp == null ? '—' : `${fmt(order.totalXrp)} XRP`;
+    return {
+      side: t(order.side === 'buy' ? 'dex.buy' : 'dex.sell'),
+      amount: `${fmt(order.amount)} ${order.token}`,
+      price: order.priceXrp == null ? '—' : `${fmt(order.priceXrp, 8)} XRP`,
+      total: order.totalXrp == null ? '—' : `${fmt(order.totalXrp)} XRP`,
+      receive,
+      dist,
+      distCls: order.distancePct == null ? '' : order.distancePct >= 0 ? 'is-up' : 'is-down',
+    };
+  }
+
+  function receiveHtml(order: PricedOrder): string {
+    const f = orderFields(order);
+    return `<div class="ord-get"><span>${escapeHtml(t('acct.youGet'))}</span><b>${escapeHtml(f.receive)}</b></div>`;
+  }
+
+  function cancelBtn(seq: number): string {
+    return `<button type="button" class="dex-mini" data-cancel="${seq}">${escapeHtml(t('dex.cancel'))}</button>`;
+  }
+
+  function orderTableRow(order: PricedOrder): string {
+    const f = orderFields(order);
+    return `<div class="ord-tr" role="row">
+      <span class="ord-side is-${order.side}" role="cell">${escapeHtml(f.side)}</span>
+      ${receiveHtml(order)}
+      <span role="cell">${escapeHtml(f.amount)}</span>
+      <span role="cell">${escapeHtml(f.price)}</span>
+      <span role="cell">${escapeHtml(f.total)}</span>
+      <span class="ord-dist ${f.distCls}" role="cell" title="${escapeHtml(t('acct.vsMarket'))}">${escapeHtml(f.dist)}</span>
+      <span role="cell">${cancelBtn(order.seq)}</span>
+    </div>`;
+  }
+
+  function groupHead(group: OrderGroup): string {
+    return `<header class="ord-head">
+      ${tokenIcon(group.token, group.issuer)}
+      <div>
+        <strong>${escapeHtml(group.token)}</strong>
+        <span class="dex-muted">${escapeHtml(group.issuer ? short(group.issuer) : '')}</span>
+        <p>${escapeHtml(groupSummary(group))}</p>
+      </div>
+    </header>`;
+  }
+
+  function ordersSection(): string {
+    if (offersErr) return `<p class="dex-warn">${escapeHtml(offersErr)}</p>`;
+    if (!offersLoaded) return `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`;
+    if (!liveOffers.length) return `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`;
+    const native = NATIVE[ledger];
+    const groups = groupOrders(liveOffers.map(asOrder), (currency, issuer) => {
+      const px = priceOf(currency, issuer);
+      return typeof px === 'number' ? px : null;
+    }, native);
+    const bodyHtml = groups.map((group) => `<section class="ord-sheet">
+          ${groupHead(group)}
+          <div class="ord-table" role="table">
+            <div class="ord-tr ord-th" role="row">
+              <span role="columnheader"></span>
+              <span role="columnheader">${escapeHtml(t('acct.youGet'))}</span>
+              <span role="columnheader">${escapeHtml(t('dex.size'))}</span>
+              <span role="columnheader">${escapeHtml(t('dex.price'))}</span>
+              <span role="columnheader">${escapeHtml(t('dex.total'))}</span>
+              <span role="columnheader">${escapeHtml(t('acct.vsMarket'))}</span>
+              <span></span>
+            </div>
+            ${group.orders.map(orderTableRow).join('')}
+          </div>
+        </section>`).join('');
+    return `<div class="ord-groups" data-ord-layout="table">${bodyHtml}</div>`;
+  }
+
+  async function loadTokenPrices(seq: number): Promise<void> {
+    const net = getDexNetwork(ledger);
+    if (!net || !account) return;
+    const specs = new Map<string, { currency: string; issuer: string }>();
+    const add = (currency: string, issuer?: string): void => {
+      const name = decodeXrplCurrency(currency);
+      if (!issuer || name === NATIVE[ledger] || name === 'XRP') return;
+      const key = `${name}.${issuer}`;
+      if (!specs.has(key)) specs.set(key, { currency: name, issuer });
+    };
+    for (const line of account.lines) add(line.currency, line.issuer);
+    for (const offer of liveOffers) {
+      add(offer.gets.currency, offer.gets.issuer);
+      add(offer.pays.currency, offer.pays.issuer);
+    }
+    const native = NATIVE[ledger];
+    const xrp = { currency: native };
+    const list = [...specs.values()];
+    const priceSpec = async (spec: { currency: string; issuer: string }): Promise<void> => {
+      if (seq !== priceSeq) return;
+      const key = `${spec.currency}.${spec.issuer}`;
+      const iou = { currency: encodeXrplCurrency(spec.currency), issuer: spec.issuer };
+      let px: number | null = null;
+      try {
+        const [payXrp, payToken] = await Promise.all([
+          ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[0] }>(net, 'book_offers', {
+            taker_gets: iou,
+            taker_pays: xrp,
+            limit: 20,
+            ledger_index: 'validated',
+          }),
+          ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[1] }>(net, 'book_offers', {
+            taker_gets: xrp,
+            taker_pays: iou,
+            limit: 20,
+            ledger_index: 'validated',
+          }),
+        ]);
+        if (seq !== priceSeq) return;
+        const book = xrpPerTokenFromOffers(payXrp.offers ?? [], payToken.offers ?? [], spec.currency);
+        if (book != null && book > 0) px = book;
+      } catch {
+        /* The AMM spot below still prices a token whose book request failed. */
+      }
+      if (px == null && seq === priceSeq) {
+        try {
+          const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
+            asset: iou,
+            asset2: xrp,
+            ledger_index: 'validated',
+          });
+          if (seq !== priceSeq) return;
+          const snap = parseAmmInfo(info, native);
+          if (snap) {
+            const aName = decodeXrplCurrency(snap.amount.currency);
+            const bName = decodeXrplCurrency(snap.amount2.currency);
+            const aNative = aName === native || aName === 'XRP';
+            const bNative = bName === native || bName === 'XRP';
+            if (bNative && aName === spec.currency && snap.amount.value > 0) px = snap.amount2.value / snap.amount.value;
+            else if (aNative && bName === spec.currency && snap.amount2.value > 0) px = snap.amount.value / snap.amount2.value;
+          }
+        } catch {
+          /* Leave the token unpriced. */
+        }
+      }
+      if (seq === priceSeq) tokenPrices.set(key, px != null && px > 0 ? px : null);
+    };
+    for (let i = 0; i < list.length; i += 4) {
+      if (seq !== priceSeq) return;
+      await Promise.all(list.slice(i, i + 4).map((spec) => priceSpec(spec)));
+    }
+  }
+
   function holdingsTable(): string {
     if (!account) return '';
+    const native = NATIVE[ledger];
     type Row = { currency: string; issuer: string; name: string; amount: number; price: number | null; xrp: number | null; pnl: number | null; roi: number | null };
-    const rows: Row[] = [{
-      currency: NATIVE[ledger],
-      issuer: '',
-      name: NATIVE[ledger],
-      amount: account.native,
-      price: 1,
-      xrp: account.native,
-      pnl: null,
-      roi: null,
-    }];
-    for (const line of account.lines) {
-      const name = decodeXrplCurrency(line.currency);
-      const price = tokenXrpPrice(line.currency, line.issuer);
-      const hit = latestPnlReport()?.tokens.find((token) => token.currency === name && token.issuer === (line.issuer ?? ''));
-      rows.push({
-        currency: line.currency,
-        issuer: line.issuer ?? '',
-        name,
-        amount: line.value,
+    const rows: Row[] = ownedLots(native, account.native, account.lines, liveOffers.map(asOrder)).map((lot) => {
+      const px = priceOf(lot.currency, lot.issuer);
+      const price = typeof px === 'number' ? px : null;
+      const amount = lot.free + lot.locked;
+      const hit = latestPnlReport()?.tokens.find((token) => token.currency === lot.currency && token.issuer === lot.issuer);
+      return {
+        currency: lot.currency,
+        issuer: lot.issuer,
+        name: lot.currency,
+        amount,
         price,
-        xrp: price != null ? line.value * price : null,
+        xrp: price != null ? amount * price : null,
         pnl: hit ? hit.realizedXrp + hit.unrealizedXrp : null,
         roi: hit?.roiPct ?? null,
-      });
-    }
-    const visible = rows.filter((row) => !hideZero || row.amount !== 0);
+      };
+    });
+    const visible = rows.filter((row) => !hideZero || Math.abs(row.amount) > 1e-12);
     const known = visible.reduce((sum, row) => sum + (row.xrp ?? 0), 0);
-    const dir = holdDir === 'asc' ? 1 : -1;
     visible.sort((a, b) => {
-      const pick = (row: Row) => holdSort === 'token' ? row.name : holdSort === 'price' ? (row.price ?? -1) : holdSort === 'pnl' ? (row.pnl ?? -1e18) : holdSort === 'share' ? (row.xrp ?? -1) : (row.xrp ?? -1);
-      const av = pick(a);
-      const bv = pick(b);
-      if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv) * dir;
-      return ((av as number) - (bv as number)) * dir;
+      if (a.xrp == null && b.xrp == null) return a.name.localeCompare(b.name);
+      if (a.xrp == null) return 1;
+      if (b.xrp == null) return -1;
+      return b.xrp - a.xrp || a.name.localeCompare(b.name);
     });
     const pages = Math.max(1, Math.ceil(visible.length / holdPageSize));
     if (holdPage >= pages) holdPage = 0;
@@ -877,16 +1087,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const cards = slice.map((row) => {
       const share = known > 0 && row.xrp != null ? (row.xrp / known) * 100 : 0;
       const pnlClass = row.pnl == null ? '' : row.pnl >= 0 ? 'up' : 'down';
-      const key = row.issuer ? `${row.currency}.${row.issuer}` : row.currency;
+      const key = row.issuer ? `${encodeXrplCurrency(row.name)}.${row.issuer}` : row.currency;
       const worth = row.xrp == null ? '—' : `${fmt(row.xrp)} XRP`;
       const pnlText = row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} XRP`;
       const roiText = row.roi == null ? '' : `${row.roi >= 0 ? '+' : ''}${row.roi.toFixed(1)}%`;
-      const iconId = row.issuer ? `gt:${ledger}:${row.currency}.${row.issuer}_${NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP'}` : NATIVE[ledger];
+      const quote = native === 'XAH' ? 'XAH' : 'XRP';
+      const iconId = row.issuer ? `gt:${ledger}:${encodeXrplCurrency(row.name)}.${row.issuer}_${quote}` : native;
       return `<article class="hold-card">
         ${assetIconHtml('dex', iconId, row.name)}
-        <div>
+        <div class="hold-main">
           <strong>${escapeHtml(row.name)}</strong>
-          <span class="dex-muted">${escapeHtml(row.issuer ? short(row.issuer) : NATIVE[ledger])}</span>
+          <span class="dex-muted">${escapeHtml(row.issuer ? short(row.issuer) : native)}</span>
           <p>${escapeHtml(t('acct.worth'))}: ${worth}</p>
           <span class="dex-muted">${fmt(row.amount)} ${escapeHtml(row.name)}</span>
           <span class="hold-bar" title="${share.toFixed(1)}%"><i style="width:${Math.min(100, share)}%"></i></span>
@@ -909,19 +1120,19 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   function accountCard(): string {
     if (!account) return '';
-    let worth = account.native;
-    for (const line of account.lines) {
-      const price = tokenXrpPrice(line.currency, line.issuer);
-      if (price != null) worth += line.value * price;
-    }
-    const pnl = latestPnlReport()?.totalPnlXrp ?? null;
-    const pnlClass = pnl == null ? '' : pnl >= 0 ? 'up' : 'down';
-    const pnlText = pnl == null ? '—' : `${pnl >= 0 ? '+' : ''}${fmt(pnl)} XRP`;
+    const native = NATIVE[ledger];
+    const lots = ownedLots(native, account.native, account.lines, liveOffers.map(asOrder));
+    const worth = markWorth(lots, (currency, issuer) => priceOf(currency, issuer));
+    const gain = gainText();
+    const locked = lots.some((lot) => lot.locked > 0);
+    const unpriced = pricesReady ? worth.unpriced.map((lot) => lot.currency).join(', ') : '';
     const addr = watchAddress();
     return `<section class="acct-card">
       <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
-      <p class="acct-worth">${escapeHtml(t('acct.worth'))}: <strong>${fmt(worth)} XRP</strong></p>
-      <p class="acct-gain ${pnlClass}">${escapeHtml(t('acct.gain'))}: ${pnlText}</p>
+      <p class="acct-worth">${escapeHtml(t('acct.worth'))}: <strong>${fmt(worth.pricedXrp)} XRP</strong></p>
+      ${locked ? `<p class="acct-unpriced">${escapeHtml(t('acct.worthLocked'))}</p>` : ''}
+      ${unpriced ? `<p class="acct-unpriced">${escapeHtml(t('acct.unpriced', { tokens: unpriced }))}</p>` : ''}
+      <p class="acct-gain${gain.cls ? ` ${gain.cls}` : ''}">${escapeHtml(t('acct.gain'))}: ${escapeHtml(gain.text)}</p>
     </section>`;
   }
 
@@ -954,7 +1165,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     } else if (acctTab === 'nft') {
       section = `<p class="dex-muted">${escapeHtml(t('acct.noNft'))}</p>`;
     } else if (acctTab === 'orders') {
-      section = `<div data-dex-offers>${offersHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>`;
+      section = `<div data-dex-offers>${ordersSection()}</div>`;
     } else {
       section = `<div data-dex-history>${historyHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>`;
     }
@@ -981,17 +1192,21 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   async function loadOffersAndHistory(): Promise<void> {
     const addr = watchAddress();
+    const seq = ++priceSeq;
     if (!CLASSIC_ADDRESS_RE.test(addr) || !account?.exists) return;
     const [offers, history] = await Promise.allSettled([fetchOpenOffers(ledger, addr), fetchHistory(ledger, addr)]);
+    if (seq !== priceSeq) return;
     if (offers.status === 'fulfilled') {
-      offersHtml = offers.value.length
-        ? `<table class="dex-table"><tbody>${offers.value
-            .map(
-              (o) => `<tr><td>${escapeHtml(t('dex.give'))} ${fmt(o.gets.value)} ${escapeHtml(decodeXrplCurrency(o.gets.currency))}<br>${escapeHtml(t('dex.get'))} ${fmt(o.pays.value)} ${escapeHtml(decodeXrplCurrency(o.pays.currency))}</td><td><button type="button" class="dex-mini" data-cancel="${o.seq}">${escapeHtml(t('dex.cancel'))}</button></td></tr>`,
-            )
-            .join('')}</tbody></table>`
-        : `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`;
-    } else offersHtml = `<p class="dex-warn">${escapeHtml(String(offers.reason))}</p>`;
+      liveOffers = offers.value;
+      offersErr = '';
+      await loadTokenPrices(seq);
+      if (seq !== priceSeq) return;
+      pricesReady = true;
+      offersLoaded = true;
+    } else {
+      offersErr = String(offers.reason);
+      offersLoaded = true;
+    }
     if (history.status === 'fulfilled') {
       historyHtml = history.value.length
         ? `<table class="dex-table"><tbody>${history.value
@@ -1464,10 +1679,19 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   async function refreshAccount(): Promise<void> {
-    offersHtml = '';
+    const addr = watchAddress();
+    if (addr !== pricedAddr) {
+      tokenPrices.clear();
+      pricesReady = false;
+      pricedAddr = addr;
+    }
+    liveOffers = [];
+    offersLoaded = false;
+    offersErr = '';
     historyHtml = '';
     account = null;
     accountErr = '';
+    requestPnl(addr);
     if (tab === 'account') render();
     await loadAccount();
     render();
@@ -1715,8 +1939,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     holdPage = 0;
     render();
   });
-  onPnlReport(() => {
-    if (tab === 'account' && acctTab === 'tokens') render();
+  onPnlReport((report) => {
+    if (tab !== 'account') return;
+    if (report?.address === watchAddress() && report.historyComplete) pnlPending = false;
+    if (acctTab === 'tokens') {
+      render();
+      return;
+    }
+    const el = body.querySelector<HTMLElement>('.acct-gain');
+    if (!el) return;
+    const gain = gainText();
+    el.className = `acct-gain${gain.cls ? ` ${gain.cls}` : ''}`;
+    el.textContent = `${t('acct.gain')}: ${gain.text}`;
   });
   document.addEventListener('opencharts:show-pnl', () => {
     tab = 'account';

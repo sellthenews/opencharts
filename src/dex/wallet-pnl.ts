@@ -11,6 +11,7 @@ import { ledgerRpc } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, rippleToUnix, type LedgerAmount } from '../sources/dex-networks';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency } from '../sources/ledger-tokens';
 import { createXrplRpc, iterateAccountTx, type XrplRpc } from './xrpl-nodes';
+import { mergeHoldings } from './order-groups';
 import { defaultTxCache, mergeHistory, planHistoryFetch, PNL_CACHE_VERSION, type HistoryCache, type TxCacheStore } from './tx-cache';
 
 /** Public maker resting on the XRP/RLUSD book. Confirmed on the XRPScan API (active AccountRoot, OfferCreate history). Not a personal wallet. */
@@ -1592,6 +1593,25 @@ async function discoverMarket(
       }
       marker = res.marker;
     }
+    if (balances) {
+      const escrow: Holding[] = [];
+      let offerMarker: unknown;
+      for (let page = 0; page < 20; page++) {
+        const params: Record<string, unknown> = { account: address, ledger_index: 'validated', limit: 400 };
+        if (offerMarker) params.marker = offerMarker;
+        const book = await rpcQuiet<{ offers?: Array<{ taker_gets?: LedgerAmount; taker_gets_funded?: LedgerAmount }>; marker?: unknown }>(rpc, 'account_offers', params, signal);
+        if (!book) break;
+        for (const offer of book.offers ?? []) {
+          const gets = amountValue(offer.taker_gets_funded ?? offer.taker_gets, 'XRP');
+          if (!gets || gets.currency === 'XRP' || !(gets.value > 0)) continue;
+          escrow.push({ currency: decodeXrplCurrency(gets.currency), issuer: gets.issuer ?? '', qty: gets.value });
+        }
+        if (!book.marker) break;
+        offerMarker = book.marker;
+      }
+      // Tokens sold in resting offers are escrowed off the trust line. They are still owned.
+      balances = mergeHoldings(balances, escrow);
+    }
   }
 
   const ledger = await rpcQuiet<{ ledger_index?: number; ledger?: { ledger_index?: number } }>(rpc, 'ledger', { ledger_index: 'validated', transactions: false }, signal);
@@ -1649,7 +1669,7 @@ async function discoverMarket(
     historyComplete: true,
   });
   const have = mergedMarks(opts, marks);
-  const need = preview.tokens.filter((row) => row.remaining > 0 && !isRlusd(row) && have[assetKey(row)] == null).slice(0, 8);
+  const need = preview.tokens.filter((row) => row.remaining > 0 && !isRlusd(row) && have[assetKey(row)] == null).slice(0, 40);
   for (const row of need) {
     throwIfAborted(signal);
     const spec = { currency: encodeXrplCurrency(row.currency), issuer: row.issuer };
