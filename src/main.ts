@@ -1109,6 +1109,79 @@ function isPhoneLayout(): boolean {
   return PHONE_MQ.matches;
 }
 
+const SIDE_W_KEY = 'opencharts:sidebar-width';
+const SIDE_MIN = 280;
+
+function initSideSplit(): void {
+  const sidebar = document.querySelector<HTMLElement>('#sidebar');
+  const body = document.querySelector<HTMLElement>('.workspace-body');
+  if (!sidebar || !body || document.querySelector('#side-split')) return;
+  const split = document.createElement('div');
+  split.id = 'side-split';
+  split.setAttribute('role', 'separator');
+  split.setAttribute('aria-orientation', 'vertical');
+  split.tabIndex = 0;
+  split.setAttribute('aria-label', 'Resize panel');
+  sidebar.before(split);
+
+  const apply = (px: number | null): void => {
+    if (isPhoneLayout()) {
+      sidebar.style.removeProperty('--side-w');
+      return;
+    }
+    if (px == null || !Number.isFinite(px)) {
+      sidebar.style.removeProperty('--side-w');
+    } else {
+      const width = Math.round(Math.min(window.innerWidth * 0.6, Math.max(SIDE_MIN, px)));
+      sidebar.style.setProperty('--side-w', `${width}px`);
+    }
+    const wrap = document.querySelector<HTMLElement>('#chart-wrap');
+    if (wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0) chart.resize(wrap.clientWidth, wrap.clientHeight);
+    resizeCharts();
+  };
+
+  const saved = Number(localStorage.getItem(SIDE_W_KEY));
+  if (saved > 0) apply(saved);
+
+  split.addEventListener('pointerdown', (ev) => {
+    if (isPhoneLayout() || ev.button !== 0) return;
+    ev.preventDefault();
+    split.setPointerCapture(ev.pointerId);
+    const move = (e: PointerEvent): void => {
+      const right = body.getBoundingClientRect().right;
+      const width = right - e.clientX;
+      apply(width);
+      try {
+        localStorage.setItem(SIDE_W_KEY, String(Math.round(Math.min(window.innerWidth * 0.6, Math.max(SIDE_MIN, width)))));
+      } catch {
+        /* ignore */
+      }
+    };
+    const end = (e: PointerEvent): void => {
+      if (split.hasPointerCapture(e.pointerId)) split.releasePointerCapture(e.pointerId);
+      split.removeEventListener('pointermove', move);
+      split.removeEventListener('pointerup', end);
+      split.removeEventListener('pointercancel', end);
+    };
+    split.addEventListener('pointermove', move);
+    split.addEventListener('pointerup', end);
+    split.addEventListener('pointercancel', end);
+  });
+
+  split.addEventListener('dblclick', () => {
+    try {
+      localStorage.removeItem(SIDE_W_KEY);
+    } catch {
+      /* ignore */
+    }
+    apply(null);
+  });
+
+  PHONE_MQ.addEventListener('change', () => apply(Number(localStorage.getItem(SIDE_W_KEY)) || null));
+}
+
+initSideSplit();
+
 function isPortraitPhone(): boolean {
   return PORTRAIT_MQ.matches;
 }
