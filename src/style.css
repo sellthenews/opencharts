@@ -8152,3 +8152,17 @@ html.xapp .dex-seg button {
   min-height: 40px;
   align-items: center;
 }
+
+/* The xApp already has the wallet. These rules follow the More-sheet display
+   rules so a later display:flex cannot bring Connect or Disconnect back. */
+html.xapp .connect-wallet,
+html.xapp #more-body .connect-wallet,
+html.xapp #connect-wallet-btn,
+html.xapp #connect-wallet-out,
+html.xapp #connect-wallet-addr,
+html.xapp #more-body #connect-wallet-btn,
+html.xapp #more-body #connect-wallet-out,
+html.xapp #xaman-btn,
+html.xapp .xaman-btn {
+  display: none !important;
+}
