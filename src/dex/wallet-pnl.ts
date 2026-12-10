@@ -874,25 +874,26 @@ export function rlusdPerXrpFromOffers(payRlusd: readonly OfferLike[], payXrp: re
   return ask ?? bid;
 }
 
-/** Best bid/ask mid, in XRP per 1 token. `payXrp` is the book where the taker pays XRP (gets the token). */
-export function xrpPerTokenFromOffers(payXrp: readonly OfferLike[], payToken: readonly OfferLike[], currency: string): number | null {
+/** Best bid/ask mid, in quote units per 1 token. The quote defaults to XRP. Both sides make the mid; otherwise the bid, then the ask. */
+export function xrpPerTokenFromOffers(payXrp: readonly OfferLike[], payToken: readonly OfferLike[], currency: string, quote = 'XRP'): number | null {
   const code = decodeXrplCurrency(currency);
+  const quoteCode = decodeXrplCurrency(quote);
   let ask: number | null = null;
   for (const offer of payXrp) {
     const { gets, pays } = offerSides(offer);
-    if (!gets || !pays || decodeXrplCurrency(gets.currency) !== code || pays.currency !== 'XRP' || !(gets.value > 0)) continue;
+    if (!gets || !pays || decodeXrplCurrency(gets.currency) !== code || pays.currency !== quoteCode || !(gets.value > 0)) continue;
     const px = pays.value / gets.value;
     if (ask == null || px < ask) ask = px;
   }
   let bid: number | null = null;
   for (const offer of payToken) {
     const { gets, pays } = offerSides(offer);
-    if (!gets || !pays || gets.currency !== 'XRP' || decodeXrplCurrency(pays.currency) !== code || !(pays.value > 0)) continue;
+    if (!gets || !pays || gets.currency !== quoteCode || decodeXrplCurrency(pays.currency) !== code || !(pays.value > 0)) continue;
     const px = gets.value / pays.value;
     if (bid == null || px > bid) bid = px;
   }
   if (ask != null && bid != null) return (ask + bid) / 2;
-  return ask ?? bid;
+  return bid ?? ask;
 }
 
 /** Spot RLUSD/XRP from an AMM transaction's final reserves. */

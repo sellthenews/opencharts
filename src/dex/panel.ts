@@ -38,8 +38,8 @@ import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, NETWORK_FEE_DROPS, executionPrice, networkFeeLabel, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
-import { formatDistancePct, groupOrders, markWorth, ownedLots, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
-import { xrpPerTokenFromOffers } from './wallet-pnl';
+import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
+import { computePnl, parseWalletTx, xrpPerTokenFromOffers, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
 import { ensureWalletPnl, latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
@@ -842,7 +842,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   /** XRP per token. Undefined means the book has not been read yet. */
   function priceOf(currency: string, issuer = ''): number | null | undefined {
     const name = decodeXrplCurrency(currency);
-    if (name === NATIVE[ledger] || name === 'XRP') return 1;
+    if (name === NATIVE[ledger]) return 1;
     const key = `${name}.${issuer}`;
     if (tokenPrices.has(key)) {
       const px = tokenPrices.get(key);
@@ -864,9 +864,26 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     };
   }
 
+  let sidePnl: { ledger: LedgerId; address: string; txs: ParsedWalletTx[]; report: PnlReport | null } | null = null;
+  let sideSeq = 0;
+
+  function unit(): string {
+    return NATIVE[ledger];
+  }
+
+  function activeReport(): PnlReport | null {
+    const addr = watchAddress();
+    if (ledger === 'xrpl') {
+      const report = latestPnlReport();
+      return report && report.address === addr ? report : null;
+    }
+    return sidePnl && sidePnl.ledger === ledger && sidePnl.address === addr ? sidePnl.report : null;
+  }
+
   function requestPnl(addr: string): void {
     if (ledger !== 'xrpl' || !CLASSIC_ADDRESS_RE.test(addr)) {
       pnlPending = false;
+      if (ledger === 'xahau') void loadSidePnl(addr);
       return;
     }
     const report = latestPnlReport();
@@ -878,14 +895,95 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     ensureWalletPnl(addr);
   }
 
-  function gainText(): { text: string; cls: string } {
-    const report = latestPnlReport();
+  function profitFigures(): { realized: number | null; potential: number | null } {
+    const report = activeReport();
     const addr = watchAddress();
-    if (!report || report.address !== addr || !report.historyComplete) {
-      return { text: pnlPending ? t('dex.loading') : '—', cls: '' };
+    if (!report || report.address !== addr || !report.historyComplete) return { realized: null, potential: null };
+    if (!pricesReady) return { realized: report.realizedXrp, potential: null };
+    let unrealized = 0;
+    for (const token of report.tokens) {
+      if (!(Math.abs(token.remaining) > 1e-12)) continue;
+      if (Number.isFinite(token.unrealizedXrp)) unrealized += token.unrealizedXrp;
     }
-    const pnl = report.totalPnlXrp;
-    return { text: `${pnl >= 0 ? '+' : ''}${fmt(pnl)} XRP`, cls: pnl >= 0 ? 'up' : 'down' };
+    return { realized: report.realizedXrp, potential: report.realizedXrp + unrealized };
+  }
+
+  function signedXrp(n: number | null): { text: string; cls: string } {
+    const waiting = pnlPending || (ledger === 'xahau' && !activeReport());
+    if (n == null) return { text: waiting ? t('dex.loading') : '—', cls: '' };
+    return { text: `${n >= 0 ? '+' : ''}${fmt(n)} ${unit()}`, cls: n >= 0 ? 'up' : 'down' };
+  }
+
+  function portfolioXrp(): { value: number | null; unpriced: string[] } {
+    if (!account || !pricesReady) return { value: null, unpriced: [] };
+    let value = spendableNative(account.native, account.reserve);
+    const unpriced: string[] = [];
+    for (const line of account.lines) {
+      if (!(line.value > 1e-12)) continue;
+      const name = decodeXrplCurrency(line.currency);
+      const px = priceOf(name, line.issuer ?? '');
+      if (px == null || !Number.isFinite(px) || px < 0) {
+        unpriced.push(name);
+        continue;
+      }
+      value += line.value * px;
+    }
+    unpriced.sort((a, b) => a.localeCompare(b));
+    return { value, unpriced };
+  }
+
+  function sideBalances(): { currency: string; issuer: string; qty: number }[] {
+    if (!account) return [];
+    const rows: { currency: string; issuer: string; qty: number }[] = [];
+    for (const line of account.lines) {
+      if (!(line.value > 1e-12)) continue;
+      rows.push({ currency: decodeXrplCurrency(line.currency), issuer: line.issuer ?? '', qty: line.value });
+    }
+    return rows;
+  }
+
+  function sideMarks(): Record<string, number> {
+    const marks: Record<string, number> = {};
+    for (const [key, px] of tokenPrices) if (px != null && px > 0) marks[key] = px;
+    return marks;
+  }
+
+  async function loadSidePnl(addr: string): Promise<void> {
+    if (ledger !== 'xahau' || !CLASSIC_ADDRESS_RE.test(addr)) return;
+    const seq = ++sideSeq;
+    const net = getDexNetwork('xahau');
+    if (!net) return;
+    const txs: ParsedWalletTx[] = [];
+    let marker: unknown;
+    try {
+      for (let page = 0; page < 40; page++) {
+        if (seq !== sideSeq || ledger !== 'xahau') return;
+        const params: Record<string, unknown> = { account: addr, limit: 200, binary: false, forward: false };
+        if (marker) params.marker = marker;
+        const res = await ledgerRpc<{ transactions?: unknown[]; marker?: unknown }>(net, 'account_tx', params);
+        for (const raw of res.transactions ?? []) {
+          const parsed = parseWalletTx(raw, addr);
+          if (parsed) txs.push(parsed);
+        }
+        if (!res.marker) break;
+        marker = res.marker;
+      }
+    } catch {
+      if (seq === sideSeq) sidePnl = { ledger: 'xahau', address: addr, txs: [], report: null };
+      return;
+    }
+    if (seq !== sideSeq) return;
+    sidePnl = {
+      ledger: 'xahau',
+      address: addr,
+      txs,
+      report: computePnl({ address: addr, txs, marks: sideMarks(), balances: sideBalances(), historyComplete: true }),
+    };
+    if (tab === 'account' && ledger === 'xahau') {
+      const top = body.scrollTop;
+      render();
+      body.scrollTop = top;
+    }
   }
 
   function tokenIcon(token: string, issuer: string): string {
@@ -985,7 +1083,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const specs = new Map<string, { currency: string; issuer: string }>();
     const add = (currency: string, issuer?: string): void => {
       const name = decodeXrplCurrency(currency);
-      if (!issuer || name === NATIVE[ledger] || name === 'XRP') return;
+      if (!issuer || name === NATIVE[ledger]) return;
       const key = `${name}.${issuer}`;
       if (!specs.has(key)) specs.set(key, { currency: name, issuer });
     };
@@ -1006,41 +1104,37 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       body.scrollTop = top;
     };
-    const bookPrice = async (iou: { currency: string; issuer: string }, code: string): Promise<number | null> => {
-      const [payXrp, payToken] = await Promise.all([
-        ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[0] }>(net, 'book_offers', {
-          taker_gets: iou,
-          taker_pays: xrp,
+    type BookOffer = Parameters<typeof xrpPerTokenFromOffers>[0][number];
+    const bookMid = async (base: { currency: string; issuer: string }, quote: { currency: string }, code: string, quoteCode: string): Promise<number | null> => {
+      const [payQuote, payBase] = await Promise.all([
+        ledgerRpc<{ offers?: BookOffer[] }>(net, 'book_offers', {
+          taker_gets: base,
+          taker_pays: quote,
           limit: 20,
           ledger_index: 'validated',
         }),
-        ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[1] }>(net, 'book_offers', {
-          taker_gets: xrp,
-          taker_pays: iou,
+        ledgerRpc<{ offers?: BookOffer[] }>(net, 'book_offers', {
+          taker_gets: quote,
+          taker_pays: base,
           limit: 20,
           ledger_index: 'validated',
         }),
       ]);
-      const book = xrpPerTokenFromOffers(payXrp.offers ?? [], payToken.offers ?? [], code);
-      return book != null && book > 0 ? book : null;
+      const mid = xrpPerTokenFromOffers(payQuote.offers ?? [], payBase.offers ?? [], code, quoteCode);
+      return mid != null && mid > 0 ? mid : null;
     };
-    const ammPrice = async (iou: { currency: string; issuer: string }, code: string): Promise<number | null> => {
-      const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
-        asset: iou,
-        asset2: xrp,
-        ledger_index: 'validated',
-      });
+    const spot = (info: Record<string, unknown>, code: string, quoteCode: string): { px: number | null; amm: string | null } => {
       const snap = parseAmmInfo(info, native);
-      if (snap) {
-        const aName = decodeXrplCurrency(snap.amount.currency);
-        const bName = decodeXrplCurrency(snap.amount2.currency);
-        const aNative = aName === native || aName === 'XRP';
-        const bNative = bName === native || bName === 'XRP';
-        if (bNative && aName === code && snap.amount.value > 0) return snap.amount2.value / snap.amount.value;
-        if (aNative && bName === code && snap.amount2.value > 0) return snap.amount.value / snap.amount2.value;
-      }
-      const amm = (info.amm as { account?: string } | undefined)?.account;
-      if (!amm) return null;
+      const amm = (info.amm as { account?: string } | undefined)?.account ?? null;
+      if (!snap) return { px: null, amm };
+      const aName = decodeXrplCurrency(snap.amount.currency);
+      const bName = decodeXrplCurrency(snap.amount2.currency);
+      if (bName === quoteCode && aName === code && snap.amount.value > 0) return { px: snap.amount2.value / snap.amount.value, amm };
+      if (aName === quoteCode && bName === code && snap.amount2.value > 0) return { px: snap.amount.value / snap.amount2.value, amm };
+      return { px: null, amm };
+    };
+    const lastTrade = async (amm: string, quoteIsNative: boolean): Promise<number | null> => {
+      if (!quoteIsNative) return null;
       const hist = await ledgerRpc<{ transactions?: unknown[] }>(net, 'account_tx', {
         account: amm,
         limit: 20,
@@ -1050,6 +1144,52 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const last = trades.length ? trades[trades.length - 1] : null;
       return last && last.price > 0 ? 1 / last.price : null;
     };
+    const against = async (base: { currency: string; issuer: string }, quote: { currency: string; issuer?: string }, code: string, quoteCode: string, quoteIsNative: boolean): Promise<number | null> => {
+      try {
+        const mid = await bookMid(base, quote, code, quoteCode);
+        if (mid != null) return mid;
+      } catch {
+        /* The AMM and last trade still price a token whose book request failed. */
+      }
+      try {
+        const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
+          asset: base,
+          asset2: quote.issuer ? quote : { currency: quote.currency },
+          ledger_index: 'validated',
+        });
+        const found = spot(info, code, quoteCode);
+        if (found.px != null && found.px > 0) return found.px;
+        if (found.amm) {
+          const traded = await lastTrade(found.amm, quoteIsNative);
+          if (traded != null) return traded;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    };
+    const rlusd = { currency: encodeXrplCurrency('RLUSD'), issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
+    let rlusdXrp: number | null = null;
+    const rlusdInXrp = async (): Promise<number | null> => {
+      if (rlusdXrp != null) return rlusdXrp;
+      rlusdXrp = await against(rlusd, xrp, 'RLUSD', native, true);
+      return rlusdXrp;
+    };
+    const routed = async (iou: { currency: string; issuer: string }): Promise<number | null> => {
+      const addr = watchAddress();
+      if (!CLASSIC_ADDRESS_RE.test(addr)) return null;
+      const found = await ledgerRpc<{ alternatives?: Array<{ source_amount?: string | { value?: string } }> }>(net, 'ripple_path_find', {
+        source_account: addr,
+        destination_account: addr,
+        destination_amount: { currency: iou.currency, issuer: iou.issuer, value: '1' },
+        source_currencies: [{ currency: native }],
+        ledger_index: 'validated',
+      });
+      const raw = found.alternatives?.[0]?.source_amount;
+      if (raw == null) return null;
+      const drops = typeof raw === 'string' ? Number(raw) : Number(raw.value);
+      return Number.isFinite(drops) && drops > 0 ? drops / 1_000_000 : null;
+    };
     for (const spec of list) {
       if (seq !== priceSeq) return;
       const key = `${spec.currency}.${spec.issuer}`;
@@ -1057,23 +1197,42 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       let px: number | null = null;
       for (let attempt = 0; attempt < 3 && px == null && seq === priceSeq; attempt++) {
         try {
-          px = await bookPrice(iou, spec.currency);
+          px = await against(iou, xrp, spec.currency, native, true);
           if (px == null) break;
         } catch {
           await pause(400 * (attempt + 1));
         }
       }
-      if (px == null && seq === priceSeq) {
-        for (let attempt = 0; attempt < 2 && px == null && seq === priceSeq; attempt++) {
-          try {
-            px = await ammPrice(iou, spec.currency);
-            break;
-          } catch {
-            await pause(400 * (attempt + 1));
+      if (px == null && seq === priceSeq && native === 'XRP' && spec.currency !== 'RLUSD') {
+        try {
+          const bridge = await rlusdInXrp();
+          if (bridge != null && bridge > 0) {
+            const via = await against(iou, rlusd, spec.currency, 'RLUSD', false);
+            if (via != null && via > 0) px = via * bridge;
           }
+        } catch {
+          /* A path through other books is the last route. */
+        }
+      }
+      if (px == null && seq === priceSeq) {
+        try {
+          px = await routed(iou);
+        } catch {
+          px = null;
         }
       }
       showPrice(key, px);
+    }
+    if (seq === priceSeq && ledger === 'xahau' && sidePnl && sidePnl.address === watchAddress()) {
+      sidePnl = {
+        ...sidePnl,
+        report: computePnl({ address: sidePnl.address, txs: sidePnl.txs, marks: sideMarks(), balances: sideBalances(), historyComplete: true }),
+      };
+      if (tab === 'account') {
+        const top = body.scrollTop;
+        render();
+        body.scrollTop = top;
+      }
     }
   }
 
@@ -1081,22 +1240,35 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!account) return '';
     const native = NATIVE[ledger];
     type Row = { currency: string; issuer: string; name: string; amount: number; price: number | null; xrp: number | null; pnl: number | null; roi: number | null };
-    const rows: Row[] = ownedLots(native, account.native, account.lines, liveOffers.map(asOrder)).map((lot) => {
-      const px = priceOf(lot.currency, lot.issuer);
+    const rows: Row[] = [];
+    const spendable = spendableNative(account.native, account.reserve);
+    rows.push({
+      currency: native,
+      issuer: '',
+      name: native,
+      amount: spendable,
+      price: 1,
+      xrp: spendable,
+      pnl: null,
+      roi: null,
+    });
+    for (const line of account.lines) {
+      if (!(line.value > 1e-12)) continue;
+      const name = decodeXrplCurrency(line.currency);
+      const px = priceOf(name, line.issuer ?? '');
       const price = typeof px === 'number' ? px : null;
-      const amount = lot.free + lot.locked;
-      const hit = latestPnlReport()?.tokens.find((token) => token.currency === lot.currency && token.issuer === lot.issuer);
-      return {
-        currency: lot.currency,
-        issuer: lot.issuer,
-        name: lot.currency,
-        amount,
+      const hit = activeReport()?.tokens.find((token) => token.currency === name && token.issuer === (line.issuer ?? ''));
+      rows.push({
+        currency: name,
+        issuer: line.issuer ?? '',
+        name,
+        amount: line.value,
         price,
-        xrp: price != null ? amount * price : null,
+        xrp: price != null ? line.value * price : null,
         pnl: hit ? hit.realizedXrp + hit.unrealizedXrp : null,
         roi: hit?.roiPct ?? null,
-      };
-    });
+      });
+    }
     const visible = rows.filter((row) => !hideZero || Math.abs(row.amount) > 1e-12);
     const known = visible.reduce((sum, row) => sum + (row.xrp ?? 0), 0);
     visible.sort((a, b) => {
@@ -1112,8 +1284,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const share = known > 0 && row.xrp != null ? (row.xrp / known) * 100 : 0;
       const pnlClass = row.pnl == null ? '' : row.pnl >= 0 ? 'up' : 'down';
       const key = row.issuer ? `${encodeXrplCurrency(row.name)}.${row.issuer}` : row.currency;
-      const worth = row.xrp == null ? '—' : `${fmt(row.xrp)} XRP`;
-      const pnlText = row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} XRP`;
+      const worth = row.xrp == null ? '—' : `${fmt(row.xrp)} ${native}`;
+      const pnlText = row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} ${native}`;
       const roiText = row.roi == null ? '' : `${row.roi >= 0 ? '+' : ''}${row.roi.toFixed(1)}%`;
       const quote = native === 'XAH' ? 'XAH' : 'XRP';
       const iconId = row.issuer ? `gt:${ledger}:${encodeXrplCurrency(row.name)}.${row.issuer}_${quote}` : native;
@@ -1147,19 +1319,20 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   function accountCard(): string {
     if (!account) return '';
-    const native = NATIVE[ledger];
-    const lots = ownedLots(native, account.native, account.lines, liveOffers.map(asOrder));
-    const worth = markWorth(lots, (currency, issuer) => priceOf(currency, issuer));
-    const gain = gainText();
-    const locked = lots.some((lot) => lot.locked > 0);
-    const unpriced = pricesReady ? worth.unpriced.map((lot) => lot.currency).join(', ') : '';
+    const profits = profitFigures();
+    const realized = signedXrp(profits.realized);
+    const potential = signedXrp(profits.potential);
+    const portfolio = portfolioXrp();
+    const unpriced = pricesReady ? portfolio.unpriced.join(', ') : '';
     const addr = watchAddress();
+    const line = (stat: string, label: string, text: string, cls: string) =>
+      `<p class="acct-worth${cls ? ` ${cls}` : ''}" data-acct-stat="${stat}">${escapeHtml(label)}: <strong>${escapeHtml(text)}</strong></p>`;
     return `<section class="acct-card">
       <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
-      <p class="acct-worth">${escapeHtml(t('acct.worth'))}: <strong>${fmt(worth.pricedXrp)} XRP</strong></p>
-      ${locked ? `<p class="acct-unpriced">${escapeHtml(t('acct.worthLocked'))}</p>` : ''}
+      ${line('realized', t('acct.realizedProfit'), realized.text, realized.cls)}
+      ${line('potential', t('acct.potentialProfit'), potential.text, potential.cls)}
+      ${line('portfolio', t('acct.portfolio'), portfolio.value == null ? t('dex.loading') : `${fmt(portfolio.value)} ${unit()}`, '')}
       ${unpriced ? `<p class="acct-unpriced">${escapeHtml(t('acct.unpriced', { tokens: unpriced }))}</p>` : ''}
-      <p class="acct-gain${gain.cls ? ` ${gain.cls}` : ''}">${escapeHtml(t('acct.gain'))}: ${escapeHtml(gain.text)}</p>
     </section>`;
   }
 
@@ -1707,10 +1880,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   async function refreshAccount(): Promise<void> {
     const addr = watchAddress();
-    if (addr !== pricedAddr) {
+    const scope = `${ledger}:${addr}`;
+    if (scope !== pricedAddr) {
       tokenPrices.clear();
       pricesReady = false;
-      pricedAddr = addr;
+      pricedAddr = scope;
+      if (sidePnl && (sidePnl.address !== addr || sidePnl.ledger !== ledger)) sidePnl = null;
     }
     liveOffers = [];
     offersLoaded = false;
@@ -1973,11 +2148,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
-    const el = body.querySelector<HTMLElement>('.acct-gain');
-    if (!el) return;
-    const gain = gainText();
-    el.className = `acct-gain${gain.cls ? ` ${gain.cls}` : ''}`;
-    el.textContent = `${t('acct.gain')}: ${gain.text}`;
+    const profits = profitFigures();
+    const paint = (stat: string, label: string, figure: { text: string; cls: string }) => {
+      const el = body.querySelector<HTMLElement>(`[data-acct-stat="${stat}"]`);
+      if (!el) return;
+      el.className = `acct-worth${figure.cls ? ` ${figure.cls}` : ''}`;
+      el.innerHTML = `${escapeHtml(label)}: <strong>${escapeHtml(figure.text)}</strong>`;
+    };
+    paint('realized', t('acct.realizedProfit'), signedXrp(profits.realized));
+    paint('potential', t('acct.potentialProfit'), signedXrp(profits.potential));
   });
   document.addEventListener('opencharts:show-pnl', () => {
     tab = 'account';
