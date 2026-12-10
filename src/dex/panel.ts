@@ -149,6 +149,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   function paintXaman(): void {
+    if (xappActive()) {
+      xamanBtn.hidden = true;
+      return;
+    }
     const s = xamanState();
     xamanBtn.classList.toggle('is-connected', Boolean(s.account));
     if (!s.configured) {
@@ -436,7 +440,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const reserveBlocked = Boolean(account?.exists && spendableNative(account.native, account.reserve) + 1e-9 < reserveNeed);
     const signLabel = preview.tx.TransactionType === 'TrustSet'
       ? t('dex.addToken')
-      : !s.configured ? t('dex.xamanNotReady') : !s.account ? t('dex.connectFirst') : t('dex.sign');
+      : !s.configured ? t('dex.xamanNotReady') : !s.account ? (xappActive() ? t('dex.sign') : t('dex.connectFirst')) : t('dex.sign');
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => (l === 'Swapwick fee: 0% Free' ? '<li class="is-up">0% Free</li>' : `<li>${escapeHtml(l)}</li>`)).join('')}</ul>
@@ -1218,6 +1222,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   });
 
   xamanBtn.addEventListener('click', () => {
+    if (xappActive()) return;
     const s = xamanState();
     if (!s.configured) return;
     void (s.account ? disconnectXaman() : connectXaman()).catch((err) => {

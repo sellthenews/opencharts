@@ -1172,7 +1172,7 @@ function overflowSelectors(): string[] {
   if (!isPhoneLayout()) return [];
   const items = ['#candle-eta', ...MORE_ITEM_SELECTORS];
   if (!xappActive()) items.unshift('#watch-wallet');
-  if (isPortraitPhone() || NARROW_MQ.matches) items.push(...NARROW_MORE_SELECTORS);
+  if (!xappActive() && (isPortraitPhone() || NARROW_MQ.matches)) items.push(...NARROW_MORE_SELECTORS);
   return items;
 }
 

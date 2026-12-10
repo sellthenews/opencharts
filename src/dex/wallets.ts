@@ -97,6 +97,14 @@ export function initWalletMenu(): void {
   const addr = document.querySelector<HTMLElement>('#connect-wallet-addr');
   const out = document.querySelector<HTMLButtonElement>('#connect-wallet-out');
   if (!btn || !addr || !out) return;
+  if (inXapp()) {
+    btn.hidden = true;
+    out.hidden = true;
+    addr.hidden = true;
+    const wrap = btn.closest<HTMLElement>('.connect-wallet');
+    if (wrap) wrap.hidden = true;
+    return;
+  }
   const paint = (s: WalletSession) => {
     const on = Boolean(s.address);
     addr.textContent = on ? `Xaman ${s.address!.slice(0, 6)}…${s.address!.slice(-4)}` : '';
