@@ -369,11 +369,7 @@ function decodeCurrencyCode(code: string): string {
 const XRPL_TOKEN_LIMIT = 400;
 
 function tokenKey(currency: string, issuer: string): string {
-  return `${currency.toUpperCase()}:${issuer}`;
-}
-
-function isNativeXrp(side: { currency: string; issuer: string | null }): boolean {
-  return side.currency.toUpperCase() === 'XRP' && !side.issuer;
+  return `${decodeCurrencyCode(currency).toUpperCase()}:${issuer}`;
 }
 
 function parseXrplMeta(body: unknown): XrplTokenRow[] {
@@ -417,6 +413,34 @@ export function slimXrplTokens(body: unknown): XrplTokenRow[] {
   return out.slice(0, XRPL_TOKEN_LIMIT);
 }
 
+export interface TokenLiquidity {
+  currency: string;
+  issuer: string;
+  /** Both sides of the token's AMM liquidity, valued in XRP. */
+  ammXrp: number;
+  name: string | null;
+  volume: number;
+}
+
+/** One row from api.xrpl.to `/v1/tokens?sort=tvl`. `tvl` is both sides in XRP. */
+export function readTokenLiquidity(row: unknown): TokenLiquidity | null {
+  if (!row || typeof row !== 'object') return null;
+  const token = row as { currency?: unknown; issuer?: unknown; tvl?: unknown; name?: unknown; vol24hxrp?: unknown };
+  const currency = String(token.currency ?? '');
+  const issuer = String(token.issuer ?? '');
+  const ammXrp = Number(token.tvl);
+  if (!currency || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(issuer) || !(ammXrp > 0)) return null;
+  const name = token.name;
+  const volume = Number(token.vol24hxrp);
+  return {
+    currency,
+    issuer,
+    ammXrp,
+    name: typeof name === 'string' && name.trim() ? name.trim() : null,
+    volume: Number.isFinite(volume) ? volume : 0,
+  };
+}
+
 export function readAmmPool(row: unknown): AmmPoolSize | null {
   if (!row || typeof row !== 'object') return null;
   const pool = row as { ammAccount?: unknown; _id?: unknown; apy7d?: { liquidity?: unknown }; asset1?: { currency?: unknown; issuer?: unknown }; asset2?: { currency?: unknown; issuer?: unknown } };
@@ -433,30 +457,27 @@ export function readAmmPool(row: unknown): AmmPoolSize | null {
   return { id, xrp, asset1, asset2 };
 }
 
-/** Tokens with AMM liquidity first (sum of each token's pools, in XRP), then the rest by 24h volume. */
-export function rankXrplTokens(body: unknown, pools: AmmPoolSize[]): XrplTokenRow[] {
+/** Tokens with AMM liquidity first (`tvl` in XRP), then the rest by 24h volume. */
+export function rankXrplTokens(body: unknown, liquidity: TokenLiquidity[]): XrplTokenRow[] {
   const byKey = new Map<string, XrplTokenRow>();
   for (const row of parseXrplMeta(body)) byKey.set(tokenKey(row.currency, row.issuer), row);
-  const seen = new Set<string>();
-  for (const pool of pools) {
-    if (!pool.id || seen.has(pool.id) || !(pool.xrp > 0)) continue;
-    seen.add(pool.id);
-    for (const side of [pool.asset1, pool.asset2]) {
-      if (isNativeXrp(side) || !side.issuer || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(side.issuer)) continue;
-      const key = tokenKey(side.currency, side.issuer);
-      const hit = byKey.get(key);
-      if (hit) hit.ammXrp += pool.xrp;
-      else {
-        byKey.set(key, {
-          currency: side.currency,
-          issuer: side.issuer,
-          code: decodeCurrencyCode(side.currency),
-          name: null,
-          icon: null,
-          volume: 0,
-          ammXrp: pool.xrp,
-        });
-      }
+  for (const row of liquidity) {
+    if (!(row.ammXrp > 0) || !row.issuer) continue;
+    const key = tokenKey(row.currency, row.issuer);
+    const hit = byKey.get(key);
+    if (hit) {
+      hit.ammXrp = Math.max(hit.ammXrp, row.ammXrp);
+      if (!hit.name && row.name) hit.name = row.name;
+    } else {
+      byKey.set(key, {
+        currency: row.currency,
+        issuer: row.issuer,
+        code: decodeCurrencyCode(row.currency),
+        name: row.name,
+        icon: null,
+        volume: row.volume,
+        ammXrp: row.ammXrp,
+      });
     }
   }
   return [...byKey.values()].sort(compareTokens).slice(0, XRPL_TOKEN_LIMIT);
