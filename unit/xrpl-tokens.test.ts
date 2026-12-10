@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pairsFromXrplRows, sortXrplTokenRows, xrplListedIcon, type XrplTokenRow } from '../src/dex/xrpl-tokens';
+import { applyAmmRank, pairsFromXrplRows, sortXrplTokenRows, xrplListedIcon, type XrplTokenRow } from '../src/dex/xrpl-tokens';
 
 test('XRPL rows become XRP pairs sorted as given, with names and icons', () => {
   const rows: XrplTokenRow[] = [
@@ -28,4 +28,22 @@ test('AMM size outranks volume, and tokens without a pool stay in volume order',
     { currency: 'CORE', issuer: 'rcoreNywaoz2ZCQ8Lg2EbSLnGuRBmun6D', code: 'CORE', name: null, icon: null, volume: 20, ammXrp: 0 },
   ]);
   assert.deepEqual(rows.map((row) => row.code), ['PHNIX', 'RLUSD', 'SOLO', 'CORE']);
+});
+
+test('the published rank file outranks volume and fills a token the volume list missed', () => {
+  const rows = applyAmmRank(
+    [
+      { currency: 'SOLO', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', code: 'SOLO', name: null, icon: null, volume: 80, ammXrp: 0 },
+      { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', code: 'RLUSD', name: 'Ripple USD', icon: null, volume: 9, ammXrp: 0 },
+    ],
+    {
+      updatedAt: '2026-12-10T00:00:00.000Z',
+      tokens: [
+        { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', ammXrp: 100 },
+        { currency: '43525950544F0000000000000000000000000000', issuer: 'rRbiKwcueo6MchUpMFDce9XpDwHhRLPFo', ammXrp: 5000 },
+      ],
+    },
+  );
+  assert.deepEqual(rows.map((row) => row.code), ['CRYPTO', 'RLUSD', 'SOLO']);
+  assert.equal(rows[1]?.ammXrp, 100);
 });

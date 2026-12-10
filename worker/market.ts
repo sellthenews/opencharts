@@ -428,7 +428,7 @@ export function readTokenLiquidity(row: unknown): TokenLiquidity | null {
   const token = row as { currency?: unknown; issuer?: unknown; tvl?: unknown; name?: unknown; vol24hxrp?: unknown };
   const currency = String(token.currency ?? '');
   const issuer = String(token.issuer ?? '');
-  const ammXrp = Number(token.tvl);
+  const ammXrp = Number(token.tvl ?? (token as { ammXrp?: unknown }).ammXrp);
   if (!currency || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(issuer) || !(ammXrp > 0)) return null;
   const name = token.name;
   const volume = Number(token.vol24hxrp);

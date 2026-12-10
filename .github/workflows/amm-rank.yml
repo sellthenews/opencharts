@@ -1,0 +1,69 @@
+name: AMM rank
+
+on:
+  schedule:
+    - cron: '20 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build amm-rank.json
+        run: node scripts/build-amm-rank.mjs
+
+      - name: Commit the rank file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/amm-rank.json
+          if git diff --cached --quiet; then
+            echo "Rank file unchanged"
+          else
+            git commit -m "Update AMM rank"
+            git push
+          fi
+
+      - name: Download the current Pages site
+        id: site
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow pages.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$id" ] || [ "$id" = "null" ]; then
+            echo "No Pages artifact yet"
+            exit 1
+          fi
+          gh run download "$id" -n github-pages -D site
+          cp public/amm-rank.json site/amm-rank.json
+
+      - name: Upload Pages artifact
+        if: steps.site.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy Pages
+        if: steps.site.outcome == 'success'
+        id: deployment
+        uses: actions/deploy-pages@v4

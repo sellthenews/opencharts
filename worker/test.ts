@@ -1351,6 +1351,7 @@ test('XRPL token list ranks one TVL page ahead of volume and is cached', async (
     cache: memoryCache(),
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes('amm-rank.json')) return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
       if (url.includes('api.xrpl.to')) {
         ammCalls += 1;
         assert.match(url, /\/v1\/tokens\?/);
@@ -1367,6 +1368,7 @@ test('XRPL token list ranks one TVL page ahead of volume and is cached', async (
   const res = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('X-Swapwick-Amm'), 'ranked');
+  assert.equal(res.headers.get('X-Swapwick-Amm-Upstream'), '200');
   const body = await res.json() as { tokens: { issuer: string; code: string; volume: number; ammXrp: number }[] };
   assert.equal(body.tokens[0]?.code, 'PHNIX');
   assert.equal(body.tokens[0]?.ammXrp, 5000);
@@ -1394,6 +1396,7 @@ test('a failed AMM refresh keeps the last ranking instead of caching zeros', asy
     cache,
     fetch: async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes('amm-rank.json')) return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
       if (url.includes('api.xrpl.to')) {
         liquidityCalls += 1;
         if (failLiquidity) return new Response('{"error":"rate"}', { status: 429, headers: { 'Content-Type': 'application/json', 'retry-after': '0' } });
@@ -1425,4 +1428,27 @@ test('a failed AMM refresh keeps the last ranking instead of caching zeros', asy
   assert.ok(zeros.tokens.length > 0);
   assert.ok(zeros.tokens.every((row) => row.ammXrp === 0));
   assert.ok(![...store.keys()].some((key) => key.includes('/ranked')));
+});
+
+test('a blocked api.xrpl.to still ranks from the published file and reports the status', async () => {
+  const runtime = {
+    cache: memoryCache(),
+    fetch: async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('api.xrpl.to')) return new Response('blocked', { status: 403, headers: { 'Content-Type': 'text/plain' } });
+      if (url.includes('amm-rank.json')) {
+        return new Response(JSON.stringify({
+          updatedAt: '2026-12-10T00:00:00.000Z',
+          tokens: [{ currency: '43525950544F0000000000000000000000000000', issuer: 'rRbiKwcueo6MchUpMFDce9XpDwHhRLPFo', ammXrp: 5000000 }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(META_TOKENS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const res = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  assert.equal(res.headers.get('X-Swapwick-Amm'), 'ranked');
+  assert.equal(res.headers.get('X-Swapwick-Amm-Upstream'), '403');
+  const body = await res.json() as { tokens: { code: string; ammXrp: number }[] };
+  assert.equal(body.tokens[0]?.code, 'CRYPTO');
+  assert.equal(body.tokens[0]?.ammXrp, 5000000);
 });

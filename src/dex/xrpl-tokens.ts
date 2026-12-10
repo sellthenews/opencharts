@@ -16,7 +16,47 @@ export interface XrplTokenRow {
 }
 
 const TTL_MS = 6 * 60 * 60 * 1000;
-const STORAGE_KEY = 'opencharts:xrpl-tokens:v2';
+const STORAGE_KEY = 'opencharts:xrpl-tokens:v3';
+
+export interface AmmRankFile {
+  updatedAt?: string;
+  tokens?: Array<{ currency?: string; issuer?: string; ammXrp?: number }>;
+}
+
+function rankKey(currency: string, issuer: string): string {
+  return `${decodeXrplCurrency(currency).toUpperCase()}:${issuer}`;
+}
+
+/** Overlay the published AMM file. Tokens with a pool sort first; the rest stay in volume order. */
+export function applyAmmRank(rows: XrplTokenRow[], rank: unknown): XrplTokenRow[] {
+  const file = rank && typeof rank === 'object' ? (rank as AmmRankFile) : null;
+  const listed = Array.isArray(file?.tokens) ? file.tokens : Array.isArray(rank) ? (rank as AmmRankFile['tokens']) : [];
+  if (!listed?.length) return sortXrplTokenRows(rows).slice(0, 400);
+  const sizes = new Map<string, number>();
+  for (const row of listed) {
+    const currency = String(row?.currency ?? '');
+    const issuer = String(row?.issuer ?? '');
+    const ammXrp = Number(row?.ammXrp);
+    if (!currency || !issuer || !(ammXrp > 0)) continue;
+    const key = rankKey(currency, issuer);
+    sizes.set(key, Math.max(sizes.get(key) ?? 0, ammXrp));
+  }
+  const seen = new Set<string>();
+  const merged: XrplTokenRow[] = rows.map((row) => {
+    const key = rankKey(row.currency || row.code, row.issuer);
+    seen.add(key);
+    const ammXrp = sizes.get(key);
+    return ammXrp == null ? row : { ...row, ammXrp: Math.max(row.ammXrp, ammXrp) };
+  });
+  for (const [key, ammXrp] of sizes) {
+    if (seen.has(key)) continue;
+    const split = key.lastIndexOf(':');
+    const code = key.slice(0, split);
+    const issuer = key.slice(split + 1);
+    merged.push({ currency: code, issuer, code, name: null, icon: null, volume: 0, ammXrp });
+  }
+  return sortXrplTokenRows(merged).slice(0, 400);
+}
 
 let cache: { at: number; pairs: DexPairRef[] } | null = null;
 let inflight: Promise<DexPairRef[]> | null = null;
@@ -121,10 +161,22 @@ function rowsFromBody(body: unknown): XrplTokenRow[] {
 
 const XRPLMETA_TOKENS = 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
 
+async function fetchAmmRank(): Promise<unknown> {
+  try {
+    const url = new URL('./amm-rank.json', document.baseURI).href;
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 async function fetchRows(): Promise<XrplTokenRow[]> {
   const proxy = getStocksProxyUrl();
   const urls = proxy ? [`${proxy}/dex/xrpl/tokens`, XRPLMETA_TOKENS] : [XRPLMETA_TOKENS];
   let last = 'no token list';
+  let rows: XrplTokenRow[] = [];
   for (const url of urls) {
     try {
       const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
@@ -132,13 +184,14 @@ async function fetchRows(): Promise<XrplTokenRow[]> {
         last = `HTTP ${res.status}`;
         continue;
       }
-      const rows = rowsFromBody(await res.json());
-      if (rows.length) return rows;
+      rows = rowsFromBody(await res.json());
+      if (rows.length) break;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }
   }
-  throw new Error(last);
+  if (!rows.length) throw new Error(last);
+  return applyAmmRank(rows, await fetchAmmRank());
 }
 
 /** XRPL tokens, largest AMM pool first. Tokens with no pool follow, by 24h volume. Cached for six hours once AMM sizes are present. */

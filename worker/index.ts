@@ -365,6 +365,8 @@ function marketResponse(result: MarketResult, origin: string | null, clientCap?:
   if (fallback) headers.set('X-Swapwick-Fallback', fallback);
   const amm = res.headers.get('X-Swapwick-Amm');
   if (amm) headers.set('X-Swapwick-Amm', amm);
+  const ammUpstream = res.headers.get('X-Swapwick-Amm-Upstream');
+  if (ammUpstream) headers.set('X-Swapwick-Amm-Upstream', ammUpstream);
   headers.set('X-Swapwick-Cache', hit ? 'HIT' : 'MISS');
   applyCors(headers, origin, ctx);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
@@ -752,17 +754,14 @@ async function cachedXahauPairs(runtime: WorkerRuntime): Promise<MarketResult> {
   return { res: res.clone(), hit: false };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function tokenResponse(tokens: XrplTokenRow[], ttl: number, amm: 'ranked' | 'stale' | 'none'): Response {
+function tokenResponse(tokens: XrplTokenRow[], ttl: number, amm: 'ranked' | 'stale' | 'none', upstream: string): Response {
   return new Response(JSON.stringify({ updated: Math.floor(Date.now() / 1000), tokens }), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=${ttl}`,
       'X-Swapwick-Amm': amm,
+      'X-Swapwick-Amm-Upstream': upstream,
     },
   });
 }
@@ -783,41 +782,52 @@ async function readRankedTokens(runtime: WorkerRuntime): Promise<XrplTokenRow[] 
   }
 }
 
-/** One bulk TVL list. A 429/403/5xx is retried; a miss returns null so the last ranking can stay. */
-async function fetchTokenLiquidity(runtime: WorkerRuntime): Promise<TokenLiquidity[] | null> {
-  const f = runtime.fetch ?? fetch;
-  let wait = 200;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const res = await f(XRPLTO_TOKENS, { headers: { Accept: 'application/json', 'User-Agent': XRPLTO_UA } });
-      if (res.status === 429 || res.status === 403 || res.status >= 500) {
-        if (attempt < 3) {
-          await sleep(wait);
-          wait = Math.min(wait * 3, 1500);
-        }
-        continue;
-      }
-      if (!res.ok) return null;
-      const body = (await res.json()) as { tokens?: unknown };
-      if (!Array.isArray(body.tokens)) return null;
-      const sizes = body.tokens.map(readTokenLiquidity).filter((row): row is TokenLiquidity => row !== null);
-      return sizes.length ? sizes : null;
-    } catch {
-      if (attempt < 3) {
-        await sleep(wait);
-        wait = Math.min(wait * 3, 1500);
-      }
-    }
-  }
-  return null;
+function liquidityFromBody(body: unknown): TokenLiquidity[] {
+  const tokens = body && typeof body === 'object' ? (body as { tokens?: unknown }).tokens : null;
+  if (!Array.isArray(tokens)) return [];
+  return tokens.map(readTokenLiquidity).filter((row): row is TokenLiquidity => row !== null);
 }
 
-async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
+function staticRankUrls(env?: Env): string[] {
+  const origin = (env?.PAGES_ORIGIN ?? 'https://sellthenews.github.io/opencharts').trim().replace(/\/$/, '');
+  const urls = [`${origin}/amm-rank.json`];
+  if (!urls.includes('https://sellthenews.github.io/opencharts/amm-rank.json')) urls.push('https://sellthenews.github.io/opencharts/amm-rank.json');
+  return urls;
+}
+
+/** Published rank from GitHub Pages. api.xrpl.to is one attempt only; Workers are often blocked. */
+async function fetchTokenLiquidity(runtime: WorkerRuntime, env?: Env): Promise<{ sizes: TokenLiquidity[] | null; upstream: string }> {
+  const f = runtime.fetch ?? fetch;
+  let upstream = '0';
+  try {
+    const res = await f(XRPLTO_TOKENS, { headers: { Accept: 'application/json', 'User-Agent': XRPLTO_UA }, signal: AbortSignal.timeout(8000) });
+    upstream = String(res.status);
+    if (res.ok) {
+      const sizes = liquidityFromBody(await res.json());
+      if (sizes.length) return { sizes, upstream };
+    }
+  } catch {
+    upstream = '0';
+  }
+  for (const url of staticRankUrls(env)) {
+    try {
+      const res = await f(url, { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) continue;
+      const sizes = liquidityFromBody(await res.json());
+      if (sizes.length) return { sizes, upstream };
+    } catch {
+      /* try the next published copy */
+    }
+  }
+  return { sizes: null, upstream };
+}
+
+async function cachedXrplTokens(runtime: WorkerRuntime, env?: Env): Promise<MarketResult> {
   const hit = await cacheMatch(runtime, XRPL_TOKENS_KEY);
   if (hit) return { res: hit, hit: true };
   const res = await dedupe(XRPL_TOKENS_KEY, async () => {
     const body = await fetchJson(XRPLMETA_TOKENS, runtime);
-    const sizes = await fetchTokenLiquidity(runtime);
+    const { sizes, upstream } = await fetchTokenLiquidity(runtime, env);
     let tokens = rankXrplTokens(body, sizes ?? []);
     let amm: 'ranked' | 'stale' | 'none' = hasAmmSize(tokens) ? 'ranked' : 'none';
     if (amm === 'none') {
@@ -828,9 +838,9 @@ async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
       }
     }
     const ttl = amm === 'ranked' ? XRPL_TOKENS_TTL : amm === 'stale' ? XRPL_TOKENS_STALE_TTL : XRPL_TOKENS_RETRY_TTL;
-    const out = tokenResponse(tokens, ttl, amm);
+    const out = tokenResponse(tokens, ttl, amm, upstream);
     await cachePut(runtime, XRPL_TOKENS_KEY, out.clone());
-    if (amm === 'ranked') await cachePut(runtime, XRPL_TOKENS_GOOD_KEY, tokenResponse(tokens, XRPL_TOKENS_GOOD_TTL, 'ranked').clone());
+    if (amm === 'ranked') await cachePut(runtime, XRPL_TOKENS_GOOD_KEY, tokenResponse(tokens, XRPL_TOKENS_GOOD_TTL, 'ranked', upstream).clone());
     return out;
   });
   return { res: res.clone(), hit: false };
@@ -986,7 +996,7 @@ async function dispatch(request: Request, runtime: WorkerRuntime = {}, env?: Env
 
   if (url.pathname === '/dex/xrpl/tokens') {
     try {
-      return marketResponse(await cachedXrplTokens(runtime), origin, 600, ctx);
+      return marketResponse(await cachedXrplTokens(runtime, env), origin, 600, ctx);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return jsonError(502, `Proxy error: ${message}`, origin, ctx);
