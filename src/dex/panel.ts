@@ -916,16 +916,25 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return bits.join(' · ');
   }
 
-  function orderFields(order: PricedOrder): { side: string; amount: string; price: string; total: string; dist: string; distCls: string } {
+  function orderFields(order: PricedOrder): { side: string; amount: string; price: string; total: string; receive: string; dist: string; distCls: string } {
     const dist = order.distancePct == null ? '—' : formatDistancePct(order.distancePct);
+    const receive = order.side === 'buy'
+      ? `${fmt(order.amount)} ${order.token}`
+      : order.totalXrp == null ? '—' : `${fmt(order.totalXrp)} XRP`;
     return {
       side: t(order.side === 'buy' ? 'dex.buy' : 'dex.sell'),
       amount: `${fmt(order.amount)} ${order.token}`,
       price: order.priceXrp == null ? '—' : `${fmt(order.priceXrp, 8)} XRP`,
       total: order.totalXrp == null ? '—' : `${fmt(order.totalXrp)} XRP`,
+      receive,
       dist,
       distCls: order.distancePct == null ? '' : order.distancePct >= 0 ? 'is-up' : 'is-down',
     };
+  }
+
+  function receiveHtml(order: PricedOrder): string {
+    const f = orderFields(order);
+    return `<div class="ord-get"><span>${escapeHtml(t('acct.youGet'))}</span><b>${escapeHtml(f.receive)}</b></div>`;
   }
 
   function cancelBtn(seq: number): string {
@@ -936,12 +945,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const f = orderFields(order);
     return `<article class="ord-line">
       <span class="ord-side is-${order.side}">${escapeHtml(f.side)}</span>
-      <strong>${escapeHtml(f.amount)}</strong>
+      ${receiveHtml(order)}
       ${cancelBtn(order.seq)}
       <p class="ord-meta">
+        <span>${escapeHtml(t('dex.size'))} ${escapeHtml(f.amount)}</span>
         <span>${escapeHtml(t('dex.price'))} ${escapeHtml(f.price)}</span>
         <span>${escapeHtml(t('dex.total'))} ${escapeHtml(f.total)}</span>
-        <span class="ord-dist ${f.distCls}" title="${escapeHtml(t('acct.vsMarket'))}">${escapeHtml(f.dist)} ${escapeHtml(t('acct.vsMarket'))}</span>
+        <span class="ord-dist ${f.distCls}" title="${escapeHtml(t('acct.vsMarket'))}">${escapeHtml(f.dist)}</span>
       </p>
     </article>`;
   }
@@ -950,6 +960,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const f = orderFields(order);
     return `<div class="ord-tr" role="row">
       <span class="ord-side is-${order.side}" role="cell">${escapeHtml(f.side)}</span>
+      ${receiveHtml(order)}
       <span role="cell">${escapeHtml(f.amount)}</span>
       <span role="cell">${escapeHtml(f.price)}</span>
       <span role="cell">${escapeHtml(f.total)}</span>
@@ -998,6 +1009,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           <div class="ord-table" role="table">
             <div class="ord-tr ord-th" role="row">
               <span role="columnheader"></span>
+              <span role="columnheader">${escapeHtml(t('acct.youGet'))}</span>
               <span role="columnheader">${escapeHtml(t('dex.size'))}</span>
               <span role="columnheader">${escapeHtml(t('dex.price'))}</span>
               <span role="columnheader">${escapeHtml(t('dex.total'))}</span>

@@ -21,6 +21,7 @@ export const messages: Record<string, string> = {
     'acct.orderCards': '카드',
     'acct.orderTable': '표',
     'acct.orderList': '목록',
+    'acct.youGet': '받음',
     'acct.orderCount': '주문 {n}',
     'acct.vsMarket': '시장 대비',
     'acct.unpriced': '가격 없음: {tokens}',

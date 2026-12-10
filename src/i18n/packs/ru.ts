@@ -21,6 +21,7 @@ export const messages: Record<string, string> = {
     'acct.orderCards': 'Карточки',
     'acct.orderTable': 'Таблица',
     'acct.orderList': 'Список',
+    'acct.youGet': 'Получите',
     'acct.orderCount': '{n} заявок',
     'acct.vsMarket': 'от рынка',
     'acct.unpriced': 'Без цены: {tokens}',

@@ -21,6 +21,7 @@ export const messages: Record<string, string> = {
     'acct.orderCards': 'Thẻ',
     'acct.orderTable': 'Bảng',
     'acct.orderList': 'Danh sách',
+    'acct.youGet': 'Bạn nhận',
     'acct.orderCount': '{n} lệnh',
     'acct.vsMarket': 'so với thị trường',
     'acct.unpriced': 'Chưa có giá: {tokens}',

@@ -7559,7 +7559,28 @@ textarea,
   border-top: 1px solid #1f2937;
 }
 
-.ord-line strong { overflow-wrap: anywhere; }
+.ord-line strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+
+.ord-get {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+.ord-get span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #94a3b8;
+}
+.ord-get b {
+  color: #2dd4bf;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
 
 .ord-meta {
   grid-column: 1 / -1;
@@ -7567,13 +7588,14 @@ textarea,
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 0;
-  color: #cbd5e1;
-  font-size: 12px;
+  color: #94a3b8;
+  font-size: 11px;
 }
 
 .ord-side { font-size: 12px; font-weight: 800; }
 .ord-side.is-sell { color: #ef5350; }
 .ord-side.is-buy { color: #26a69a; }
+.ord-dist { font-size: 11px; font-weight: 500; }
 .ord-dist.is-up { color: #26a69a; }
 .ord-dist.is-down { color: #ef5350; }
 
@@ -7581,7 +7603,7 @@ textarea,
 
 .ord-tr {
   display: grid;
-  grid-template-columns: minmax(3.4rem, auto) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(3.2rem, auto) auto;
+  grid-template-columns: minmax(3.2rem, auto) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(2.6rem, auto) auto;
   gap: 2px 4px;
   align-items: center;
   padding: 5px 0;
@@ -7602,16 +7624,19 @@ textarea,
   .ord-tr {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
+      "receive receive receive"
       "side amount cancel"
       "price total dist";
   }
 
   .ord-tr > :nth-child(1) { grid-area: side; }
-  .ord-tr > :nth-child(2) { grid-area: amount; }
-  .ord-tr > :nth-child(3) { grid-area: price; }
-  .ord-tr > :nth-child(4) { grid-area: total; }
-  .ord-tr > :nth-child(5) { grid-area: dist; justify-self: end; }
-  .ord-tr > :nth-child(6) { grid-area: cancel; justify-self: end; }
+  .ord-tr > :nth-child(2) { grid-area: receive; }
+  .ord-tr > :nth-child(3) { grid-area: amount; }
+  .ord-tr > :nth-child(4) { grid-area: price; }
+  .ord-tr > :nth-child(5) { grid-area: total; }
+  .ord-tr > :nth-child(6) { grid-area: dist; justify-self: end; font-size: 10px; }
+  .ord-tr > :nth-child(7) { grid-area: cancel; justify-self: end; }
+  .ord-tr .ord-get b { font-size: 20px; }
 }
 
 .hold-card p { margin: 4px 0; }
