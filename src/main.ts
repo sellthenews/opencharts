@@ -26,7 +26,7 @@ import {
 import { createPriceSeries, writeBaselinePrice, writeSeriesData, writeSeriesUpdate, applyPriceSeriesTheme} from './chart-type-series';
 import { initChartTypeMenu, syncChartTypeChrome } from './chart-type-ui';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
-import { ohlcLegendHtml } from './ohlc-legend';
+import { formatOhlcPrice, ohlcLegendHtml } from './ohlc-legend';
 import { DrawingLayer } from './drawings';
 import { IndicatorHost } from './indicators/host';
 import type { PaneMap } from './indicators/host';
@@ -46,6 +46,7 @@ import type { Candle, IntervalId, PairId } from './sources';
 import { initSymbolSearch } from './symbol-search';
 import { initChartMenu } from './chart-menu';
 import { askConfirm } from './confirm-dialog';
+import { initBackupUi } from './backup';
 import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
@@ -399,6 +400,8 @@ let series: ISeriesApi<SeriesType> = createPriceSeries(chart, chartType);
 appEl.dataset.chartType = chartType;
 
 chart.subscribeCrosshairMove((param) => {
+  const legend = document.querySelector<HTMLElement>('#ohlc-legend');
+  if (legend) legend.dataset.touch = param.point && param.time !== undefined ? '1' : '0';
   if (!param.point || param.time === undefined) {
     showLastOhlc();
     return;
@@ -619,6 +622,7 @@ function setStatus(text: string, error = false): void {
   statusEl.classList.toggle('is-error', error);
 }
 
+initBackupUi({ setStatus });
 initChartGate();
 initSideTabs();
 initLandingAsk();
@@ -1194,7 +1198,26 @@ function sidebarIsOn(): boolean {
   return localStorage.getItem(SIDEBAR_KEY) !== 'off';
 }
 
+const TRADE_MQ = window.matchMedia('(max-width: 430px)');
+let tradeHome: Comment | null = null;
+
+function placeTradePanel(): void {
+  const panel = document.querySelector<HTMLElement>('#dex-panel');
+  const body = document.querySelector<HTMLElement>('.workspace-body');
+  if (!panel || !body) return;
+  if (!tradeHome) {
+    tradeHome = document.createComment('dex-home');
+    panel.parentElement?.insertBefore(tradeHome, panel);
+  }
+  if (TRADE_MQ.matches) {
+    if (panel.parentElement !== body) body.append(panel);
+  } else if (tradeHome.parentNode && panel.parentElement !== tradeHome.parentNode) {
+    tradeHome.parentNode.insertBefore(panel, tradeHome.nextSibling);
+  }
+}
+
 function syncPhoneLayout(): void {
+  placeTradePanel();
   document.documentElement.dataset.layout = isPhoneLayout() ? 'phone' : 'desktop';
   parkToolbarOverflow();
   if (!isPhoneLayout()) {
@@ -1252,6 +1275,22 @@ function showOhlc(bar: { open: number; high: number; low: number; close: number 
   const el = document.querySelector<HTMLElement>('#ohlc-legend');
   if (!el) return;
   const prev = index !== null && index > 0 ? lastCandles[index - 1]!.close : lastCandles.length > 1 ? lastCandles[lastCandles.length - 2]!.close : null;
+  const narrow = window.matchMedia('(max-width: 430px)').matches;
+  if (narrow) {
+    el.classList.add('is-compact');
+    const change = prev && prev !== 0 ? ((bar.close - prev) / prev) * 100 : null;
+    const dir = change === null ? (bar.close >= bar.open ? 'up' : 'down') : change >= 0 ? 'up' : 'down';
+    const pct = change === null ? '' : `${change >= 0 ? '+' : ''}${change.toFixed(2)}%`;
+    const chg = `<span class="ohlc-chg" data-dir="${dir}">${pct}</span>`;
+    if (el.dataset.touch === '1') {
+      el.innerHTML = `<span class="ohlc-line">O ${formatOhlcPrice(bar.open)} H ${formatOhlcPrice(bar.high)} L ${formatOhlcPrice(bar.low)} C ${formatOhlcPrice(bar.close)} ${chg}</span>`;
+    } else {
+      el.innerHTML = `<span class="ohlc-price">${formatOhlcPrice(bar.close)}</span>${chg}`;
+    }
+    el.hidden = false;
+    return;
+  }
+  el.classList.remove('is-compact');
   el.innerHTML = ohlcLegendHtml(bar, prev);
   el.hidden = false;
 }
@@ -1983,6 +2022,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') setMoreOpen(false);
 });
 PHONE_MQ.addEventListener('change', () => syncPhoneLayout());
+TRADE_MQ.addEventListener('change', () => syncPhoneLayout());
 PORTRAIT_MQ.addEventListener('change', () => syncPhoneLayout());
 NARROW_MQ.addEventListener('change', () => syncPhoneLayout());
 window.addEventListener('resize', () => resizeCharts());
@@ -2653,7 +2693,6 @@ let settingsExtras = false;
 function mountSettingsExtras(): void {
   if (settingsExtras) return;
   settingsExtras = true;
-  void import('./backup').then(({ initBackupUi }) => initBackupUi({ setStatus }));
   void import('./templates').then(({ initTemplatesUi }) => initTemplatesUi({
     getIndicators: () => indicatorItems,
     getPanes: () => paneStretches,
