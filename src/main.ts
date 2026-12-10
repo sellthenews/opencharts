@@ -2003,11 +2003,6 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
   if (!btn?.dataset.dock) return;
   setDock(btn.dataset.dock);
 });
-document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
-  const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-dock]');
-  if (!btn?.dataset.dock) return;
-  setDock(btn.dataset.dock);
-});
 
   onXappLedger((id) => {
     if (lookupDexPair(pairId)?.networkId === id) return;

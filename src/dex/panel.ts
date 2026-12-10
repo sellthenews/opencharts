@@ -154,7 +154,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let swapOrder: SwapOrderType = 'market';
   let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other' } | null = null;
   let signNote = '';
-  const ONE_SIGN = '1 signature. Xaman shows its own service fee in the sign screen.';
   let resumeSwap: HTMLFormElement | null = null;
   let bookPick: { price: number; side: 'buy' | 'sell' } | null = null;
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
@@ -1105,7 +1104,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           `${verb} ${fmt(size)} ${code(base)} limit`,
           `${t('dex.price')}: ${fmt(bookPick.price, 8)} ${code(quote)}`,
           networkFeeLabel(NETWORK_FEE_DROPS),
-          ONE_SIGN,
+          t('xapp.oneSign'),
         ],
         [],
         'limit',
@@ -1152,7 +1151,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           `${orderType === 'market' ? t('dex.worstPrice') : t('dex.price')}: ${fmt(price)} ${code(quote)}`,
           `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
           orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
-          ONE_SIGN,
+          t('xapp.oneSign'),
         ],
         warn,
         orderType,
@@ -1231,7 +1230,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           slippagePct: Math.round(slip * 1000) / 10,
           networkFee: netLabel,
           total: `${payText} + ${netLabel}`,
-        }).concat(ONE_SIGN),
+        }).concat(t('xapp.oneSign')),
         [],
         swapOrder,
       );
@@ -1262,7 +1261,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           `${t('dex.deposit')}: ${fmt(a)} ${code(base)} + ${fmt(b)} ${code(quote)}`,
           t('dex.ammNote'),
           networkFeeLabel(NETWORK_FEE_DROPS),
-          ONE_SIGN,
+          t('xapp.oneSign'),
         ],
         [],
         'amm',
@@ -1283,7 +1282,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
     const lp = num(form.querySelector('[name="lp"]'));
     const tx = lp > 0 ? buildAmmWithdraw(addr, base, quote, { lpTokens: lp, lpCurrency: amm.lpCurrency, lpIssuer: amm.lpIssuer }) : buildAmmWithdraw(addr, base, quote, { all: true });
-    setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), ONE_SIGN], [], 'other');
+    setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), t('xapp.oneSign')], [], 'other');
   }
 
   function txLink(hash: string): string {
@@ -1339,15 +1338,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           return;
         }
       }
-      signNote = `${escapeHtml(ONE_SIGN)}<br>${escapeHtml(t('dex.openXaman'))}`;
+      signNote = `${escapeHtml(t('xapp.oneSign'))}<br>${escapeHtml(t('dex.openXaman'))}`;
       render();
-      const openSign = (url: string) => {
-        signNote = `${escapeHtml(t('dex.openXaman'))} <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Xaman</a>`;
-        render();
-      };
       let res: Awaited<ReturnType<typeof signWithWallet>>;
       try {
-        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
+        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick');
       } catch (err) {
         const detail = err instanceof Error ? { name: err.name, message: err.message, stack: err.stack } : err;
         console.error('Xaman error', detail);
@@ -1547,21 +1542,21 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const cancel = el.closest<HTMLElement>('[data-cancel]');
     if (cancel) {
       const addr = requireAccount();
-      if (addr) setPreview(buildCancel(ledger, addr, Number(cancel.dataset.cancel)), [t('dex.cancelOrder', { n: cancel.dataset.cancel ?? '' }), ONE_SIGN]);
+      if (addr) setPreview(buildCancel(ledger, addr, Number(cancel.dataset.cancel)), [t('dex.cancelOrder', { n: cancel.dataset.cancel ?? '' }), t('xapp.oneSign')]);
       return;
     }
     const add = el.closest<HTMLElement>('[data-trust-add]');
     if (add) {
       const addr = requireAccount();
       const a = assetFromKey(add.dataset.trustAdd!);
-      if (addr) setPreview(buildTrustSet(ledger, addr, a, 1e15), [t('dex.addLine', { code: code(a) }), t('dex.reserveNote'), ONE_SIGN]);
+      if (addr) setPreview(buildTrustSet(ledger, addr, a, 1e15), [t('dex.addLine', { code: code(a) }), t('dex.reserveNote'), t('xapp.oneSign')]);
       return;
     }
     const rm = el.closest<HTMLElement>('[data-trust-remove]');
     if (rm) {
       const addr = requireAccount();
       const a = assetFromKey(rm.dataset.trustRemove!);
-      if (addr) setPreview(buildTrustSet(ledger, addr, a, 0), [t('dex.removeLine', { code: code(a) }), ONE_SIGN]);
+      if (addr) setPreview(buildTrustSet(ledger, addr, a, 0), [t('dex.removeLine', { code: code(a) }), t('xapp.oneSign')]);
     }
   });
 

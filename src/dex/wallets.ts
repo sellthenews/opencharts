@@ -5,7 +5,7 @@
  * Wallet session. Swapwick signs only with Xaman.
  */
 
-import { connectXaman, disconnectXaman, inXapp, onXamanChange, signWithXaman, xamanState } from './xaman';
+import { connectXaman, disconnectXaman, forgetXamanDevice, inXapp, onXamanChange, signWithXaman, xamanDeviceRemembered, xamanState } from './xaman';
 import type { LedgerId, TxJson } from './tx';
 import type { SignResult } from './xaman';
 
@@ -96,15 +96,20 @@ export function initWalletMenu(): void {
   const btn = document.querySelector<HTMLButtonElement>('#connect-wallet-btn');
   const addr = document.querySelector<HTMLElement>('#connect-wallet-addr');
   const out = document.querySelector<HTMLButtonElement>('#connect-wallet-out');
+  const forget = document.querySelector<HTMLButtonElement>('#xaman-forget');
   if (!btn || !addr || !out) return;
   if (inXapp()) {
     btn.hidden = true;
     out.hidden = true;
     addr.hidden = true;
+    if (forget) forget.hidden = true;
     const wrap = btn.closest<HTMLElement>('.connect-wallet');
     if (wrap) wrap.hidden = true;
     return;
   }
+  const paintForget = () => {
+    if (forget) forget.hidden = !xamanDeviceRemembered();
+  };
   const paint = (s: WalletSession) => {
     const on = Boolean(s.address);
     addr.textContent = on ? `Xaman ${s.address!.slice(0, 6)}…${s.address!.slice(-4)}` : '';
@@ -112,8 +117,10 @@ export function initWalletMenu(): void {
     out.hidden = !on;
     btn.hidden = on;
     btn.disabled = s.busy;
+    paintForget();
   };
   onWalletChange(paint);
+  window.addEventListener('opencharts:xaman-device', paintForget);
   btn.addEventListener('click', () => {
     void connectWallet().catch((err) => {
       addr.hidden = false;
@@ -121,4 +128,5 @@ export function initWalletMenu(): void {
     });
   });
   out.addEventListener('click', () => void disconnectWallet());
+  forget?.addEventListener('click', () => forgetXamanDevice());
 }

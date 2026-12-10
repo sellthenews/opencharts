@@ -5,8 +5,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accountFromXamanOtt, signOutcomeFromPayloadEvent, xamanTypeRejected } from '../src/dex/xaman.ts';
 import { detectXapp, xappTheme } from '../src/dex/xapp.ts';
+import { langFromLocale } from '../src/i18n.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
+
+test('an xApp locale uses a site language, and an unsupported tag stays English', () => {
+  assert.equal(langFromLocale('pl-PL'), 'pl');
+  assert.equal(langFromLocale('de'), 'de');
+  assert.equal(langFromLocale('zh_CN'), 'zh');
+  assert.equal(langFromLocale('pt-BR'), 'pt');
+  assert.equal(langFromLocale('fr-FR'), 'en');
+  assert.equal(langFromLocale(''), 'en');
+  assert.equal(langFromLocale(null), 'en');
+});
 
 test('xApp mode is the token, the launch query, or the Xaman user agent', () => {
   assert.equal(detectXapp(closed), false);
