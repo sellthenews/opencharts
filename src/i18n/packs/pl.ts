@@ -316,6 +316,8 @@ export const messages: Record<string, string> = {
     'acct.noPools': 'Brak tokenów LP na tym koncie.',
     'acct.noNft': 'Brak NFT na tym koncie.',
     'acct.hideZero': 'Ukryj zerowe salda',
+    'acct.worth': 'Wartość',
+    'acct.totalPnl': 'Zysk całkowity',
     'acct.holdings': 'Saldo',
     'acct.price': 'Cena / 24h',
     'acct.share': 'Portfel %',

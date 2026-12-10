@@ -7235,9 +7235,45 @@ textarea,
 }
 
 .acct-pills button.is-on {
-  background: color-mix(in srgb, var(--panel) 80%, #fff 12%);
-  box-shadow: inset 0 -2px 0 var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: #134e4a;
+  color: #2dd4bf;
+  box-shadow: inset 0 -2px 0 #14b8a6;
 }
+
+.acct-card,
+.hold-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 12px;
+  background: #121826;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+}
+
+.acct-addr {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+}
+
+.acct-worth {
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+
+.acct-gain.up,
+.hold-side.up { color: #22c55e; }
+.acct-gain.down,
+.hold-side.down { color: #ef4444; }
+
+.hold-card p { margin: 4px 0; }
+.hold-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.hold-side span:first-child { color: var(--muted); font-size: 11px; }
 
 .wallet-pnl.is-collapsed {
   max-height: none;
