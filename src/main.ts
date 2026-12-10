@@ -83,7 +83,7 @@ import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
 import { initXappChrome, xappActive } from './dex/xapp';
 import { accountScope, setAccountScope } from './dex/account-scope';
-import { onXamanChange, onXappLedger } from './dex/xaman';
+import { onXamanChange, onXappLedger, currentXappLedger } from './dex/xaman';
 import { installChangeTracking } from './sync';
 import { prepareApiBase } from './config';
 
@@ -167,7 +167,12 @@ function applyTheme(name: ThemeName): void {
 initLang();
 initIntro();
 initVisits();
-registerPwa();
+if (!xappActive()) registerPwa();
+else {
+  const later = (): void => { window.setTimeout(registerPwa, 1600); };
+  if (document.readyState === 'complete') later();
+  else window.addEventListener('load', later, { once: true });
+}
 
 const appEl = document.querySelector<HTMLDivElement>('#app')!;
 try { localStorage.removeItem(SIDEBAR_KEY); } catch { /* ignore */ }
@@ -1710,6 +1715,11 @@ function startCandlePoll(): void {
   pollTimer = window.setInterval(() => void refreshOpenCandle(), POLL_MS);
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  void refreshOpenCandle();
+});
+
 sourceEl.addEventListener('change', () => {
   const prevKey = `${sourceId}:${pairId}`;
   sourceId = sourceEl.value;
@@ -1939,6 +1949,7 @@ const PRE_DEX_KEY = 'opencharts:pre-dex';
 const dexPanelEl = document.querySelector<HTMLElement>('#dex-panel');
 
 function dexLedger(): 'xrpl' | 'xahau' {
+  if (xappActive()) return currentXappLedger() ?? 'xrpl';
   return loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
 }
 
@@ -2011,7 +2022,24 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
     const ref = defaultPairFor(id);
     if (ref) applySelection('dex', ref.id, true);
   });
-  void loadChart();
+  let chartStarted = false;
+  const startChart = (): void => {
+    if (chartStarted) return;
+    chartStarted = true;
+    void loadChart();
+  };
+  if (!xappActive() || document.documentElement.dataset.xappTab === 'chart') startChart();
+  else {
+    const onChartTab = (ev: Event): void => {
+      const target = ev.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest('[data-xapp-panel="chart"]')) return;
+      document.removeEventListener('click', onChartTab, true);
+      startChart();
+    };
+    document.addEventListener('click', onChartTab, true);
+    window.setTimeout(startChart, 1600);
+  }
   if (dexPanelEl) {
   dexPanel = initDexPanel(dexPanelEl, {
     onNetwork: (id) => {

@@ -5,6 +5,7 @@
  * Wallet session. Swapwick signs only with Xaman.
  */
 
+import { t } from '../i18n';
 import { connectXaman, disconnectXaman, forgetXamanDevice, inXapp, onXamanChange, signWithXaman, xamanDeviceRemembered, xamanState } from './xaman';
 import type { LedgerId, TxJson } from './tx';
 import type { SignResult } from './xaman';
@@ -48,9 +49,16 @@ function remember(address: string | null, fillWatch: boolean): void {
 
 function fillWatchWallet(address: string): void {
   const input = document.querySelector<HTMLInputElement>('#watch-wallet-addr');
-  if (!input) return;
+  const form = input?.form;
+  if (!input || !form) return;
   input.value = address;
-  input.form?.requestSubmit();
+  // The watch form is a GET form. Submitting it before its listener is attached
+  // navigates the xApp off ?xapp=1. Hold the address until that listener exists.
+  if (form.dataset.watchReady === '1') {
+    form.requestSubmit();
+    return;
+  }
+  form.dataset.pendingWatch = address;
 }
 
 let xappFilled = false;
@@ -86,8 +94,9 @@ export async function disconnectWallet(): Promise<void> {
 }
 
 export async function signWithWallet(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<WalletSignResult> {
-  if (!session.address) throw new Error('Connect Xaman first');
-  if (tx.Account && tx.Account !== session.address) tx.Account = session.address;
+  const address = session.address ?? (inXapp() ? xamanState().account : null);
+  if (!address) throw new Error(inXapp() ? t('xapp.accountMissing') : 'Connect Xaman first');
+  if (tx.Account && tx.Account !== address) tx.Account = address;
   return signWithXaman(ledger, tx, instruction, onOpen);
 }
 

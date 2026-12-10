@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
-import { LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
 import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
@@ -132,6 +131,14 @@ export function initWatchWallet(opts: {
     } catch {
       return;
     }
+    void import('lightweight-charts').then((lib) => paintMarks(series, lib.LineStyle, lib.createSeriesMarkers));
+  }
+
+  function paintMarks(
+    series: ISeriesApi<SeriesType>,
+    LineStyle: typeof import('lightweight-charts').LineStyle,
+    createSeriesMarkers: typeof import('lightweight-charts').createSeriesMarkers,
+  ): void {
     if (markerSeries !== series) {
       markers = createSeriesMarkers(series, []);
       markerSeries = series;
@@ -321,6 +328,13 @@ export function initWatchWallet(opts: {
     ev.preventDefault();
     void load(walletInput.value);
   });
+  walletForm.dataset.watchReady = '1';
+  const pendingWatch = walletForm.dataset.pendingWatch || '';
+  if (pendingWatch) {
+    delete walletForm.dataset.pendingWatch;
+    walletInput.value = pendingWatch;
+    void load(pendingWatch);
+  }
   demo?.addEventListener('click', () => {
     walletInput.value = DEMO_WHALE_WALLET;
     void load(DEMO_WHALE_WALLET);
