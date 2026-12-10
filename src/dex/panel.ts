@@ -604,8 +604,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         ${priceCard}
       </div>
       <div class="trade-sum" data-trade-sum></div>
-      <button type="submit" class="dex-sign-main">${escapeHtml(t('dex.sign'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main>${escapeHtml(t('dex.sign'))}</button>
       <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+      ${previewHtml()}
     </form>`;
   }
 
@@ -704,8 +705,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       <p class="dex-route" data-dex-quote></p>
       <div class="trade-sum" data-dex-fees></div>
       <label class="slip-edit">${escapeHtml(t('dex.slippage'))} <input name="slip" inputmode="decimal" value="0.5" /></label>
-      <button type="submit" class="dex-sign-main" data-dex-swap ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>
       <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+      ${previewHtml()}
     </form>`;
   }
 
@@ -1337,10 +1339,22 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!preview) return;
     if (preview.orderType !== 'other' && swapRiskBlocked()) return;
     const pending = preview;
-    const net = getDexNetwork(ledger)!;
+    const net = getDexNetwork(ledger);
+    signNote = escapeHtml(t('dex.openXaman'));
+    render();
     try {
-      const led = await ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' });
-      const idx = Number(led.ledger_index ?? led.ledger?.ledger_index);
+      let idx = NaN;
+      if (net) {
+        try {
+          const led = await Promise.race([
+            ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' }),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+          ]);
+          idx = Number(led?.ledger_index ?? led?.ledger?.ledger_index);
+        } catch {
+          idx = NaN;
+        }
+      }
       const single = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
       let tx = single;
       let feeLeft = pending.fee;
@@ -1442,6 +1456,22 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   root.addEventListener('click', (ev) => {
     const el = ev.target as HTMLElement;
+    const go = el.closest<HTMLButtonElement>('[data-sign-main]');
+    if (go) {
+      ev.preventDefault();
+      if (go.disabled) return;
+      const form = go.closest<HTMLFormElement>('form');
+      if (!form) return;
+      if (form.dataset.dexForm === 'trade') {
+        previewTrade(form);
+        if (preview) void sign();
+      } else if (form.dataset.dexForm === 'swap') {
+        void previewSwap(form).then(() => {
+          if (preview) void sign();
+        });
+      }
+      return;
+    }
     const net = el.closest<HTMLElement>('[data-dex-net]');
     if (net) {
       const id = net.dataset.dexNet as LedgerId;
