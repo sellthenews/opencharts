@@ -362,16 +362,20 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const bids = groupLevels(book.bids, 12);
     const max = Math.max(1, ...asks.map((l) => l.size), ...bids.map((l) => l.size));
     const row = (l: { price: number; size: number }, kind: 'ask' | 'bid') =>
-      `<button type="button" class="dex-lvl ${kind}" data-price="${l.price}" style="--w:${Math.round((l.size / max) * 100)}%"><span>${fmt(l.price)}</span><span>${fmt(l.size)}</span><span>${fmt(l.price * l.size)}</span></button>`;
+      `<button type="button" class="dex-lvl ${kind}" data-price="${l.price}" style="--w:${Math.round((l.size / max) * 100)}%"><span>${fmt(l.price)}</span><span>${fmt(l.size)}</span></button>`;
     const s = spread(book);
+    const pct = s.pct == null ? '—' : `${s.pct >= 0.1 ? s.pct.toFixed(1) : s.pct.toFixed(2)}%`;
     const empty = !book.asks.length && !book.bids.length ? `<p class="dex-muted">${escapeHtml(t('dex.emptyBook'))}</p>` : '';
-    return `<div class="dex-book">
-      <div class="dex-lvl head"><span>${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</span><span>${escapeHtml(t('dex.size'))} (${escapeHtml(code(base))})</span><span>${escapeHtml(t('dex.total'))}</span></div>
+    return `<section class="book-card">
+      <h3>${escapeHtml(t('dex.bookTitle'))}</h3>
+      <div class="dex-book">
+      <div class="dex-lvl head"><span>${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</span><span>${escapeHtml(t('dex.size'))} (${escapeHtml(code(base))})</span></div>
       ${asks.map((l) => row(l, 'ask')).join('')}
-      <div class="dex-spread">${escapeHtml(t('dex.spread'))}: ${s.pct != null ? `${s.pct.toFixed(3)}%` : '—'} · ${escapeHtml(t('dex.bid'))} ${fmt(s.bid)} · ${escapeHtml(t('dex.ask'))} ${fmt(s.ask)}</div>
+      <div class="dex-spread">${escapeHtml(t('dex.spread'))} <strong>${pct}</strong></div>
       ${bids.map((l) => row(l, 'bid')).join('')}
       ${empty}
-    </div>
+      </div>
+    </section>
     <form class="dex-trade" data-dex-form="book-limit">
       <p class="dex-muted">${bookPick ? `${bookPick.side === 'buy' ? escapeHtml(t('dex.buy')) : escapeHtml(t('dex.sell'))} 0% limit @ ${fmt(bookPick.price, 8)} ${escapeHtml(code(quote))}` : 'Pick a price in the book.'}</p>
       <label>Size <input name="size" inputmode="decimal" placeholder="${escapeHtml(code(base))}" /></label>

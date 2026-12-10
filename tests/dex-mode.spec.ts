@@ -76,7 +76,8 @@ test('DEX mode: XRPL/Xahau panel with book, trade preview, account, and Xaman di
   // Book and depth
   await expect(page.locator('.dex-lvl.ask')).toHaveCount(3, { timeout: 20_000 });
   await expect(page.locator('.dex-lvl.bid')).toHaveCount(3);
-  await expect(page.locator('#dex-depth')).toBeVisible();
+  await expect(page.locator('.book-card h3')).toBeVisible();
+  await expect(page.locator('.dex-spread')).toBeVisible();
 
   // Xaman: no key, so a clear disabled button
   const xaman = page.locator('#xaman-btn');
