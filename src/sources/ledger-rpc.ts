@@ -71,15 +71,17 @@ let scriptSlow: boolean | null = null;
 
 function scriptSaysSlow(): boolean {
   if (scriptSlow != null) return scriptSlow;
-  scriptSlow = false;
   if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return false;
+  let saw = false;
+  let slow = false;
   for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
     if (!/\/assets\/index-[^/?#]+\.js(?:\?|$)/.test(entry.name)) continue;
-    if (entry.duration > 450) {
-      scriptSlow = true;
-      break;
-    }
+    if (!(entry.duration > 0)) continue;
+    saw = true;
+    if (entry.duration > 450) slow = true;
   }
+  if (!saw) return false;
+  scriptSlow = slow;
   return scriptSlow;
 }
 
@@ -293,10 +295,10 @@ function nowMs(): number {
 }
 
 /** Browser path: xrpl.ws, xrplcluster, and the Worker proxy (it can reach honeycluster) run together. */
-export async function raceLedgerRound(urls: string[], payload: unknown, proxy: string | null): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+export async function raceLedgerRound(urls: string[], payload: unknown, proxy: string | null, timeoutMs = RPC_TIMEOUT_MS): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   const jobs: Array<Promise<LedgerAttempt>> = urls.map(async (url): Promise<LedgerAttempt> => {
     const started = nowMs();
-    const outcome = await callOfficialRpc(url, payload);
+    const outcome = await callOfficialRpc(url, payload, timeoutMs);
     if (outcome.ok) {
       noteLedgerRtt(elapsedMs(started));
       rememberWinner(url);
@@ -308,7 +310,7 @@ export async function raceLedgerRound(urls: string[], payload: unknown, proxy: s
     jobs.push((async () => {
       const started = nowMs();
       try {
-        const result = await callWorkerRpc(proxy, payload);
+        const result = await callWorkerRpc(proxy, payload, timeoutMs);
         noteLedgerRtt(elapsedMs(started));
         rememberWinner(proxy);
         return { ok: true, result };
@@ -373,7 +375,7 @@ async function browserLedgerRound(
       release = resolve;
     });
     try {
-      return await raceLedgerRound(urls, payload, proxy);
+      return await raceLedgerRound(urls, payload, proxy, FAST_NODE_TIMEOUT_MS);
     } finally {
       release();
       picking = null;
@@ -381,7 +383,7 @@ async function browserLedgerRound(
   }
   await picking;
   if (winnerUrl) return winnerThenOther(winnerUrl, [...urls, proxy], payload);
-  return raceLedgerRound(urls, payload, proxy);
+  return raceLedgerRound(urls, payload, proxy, FAST_NODE_TIMEOUT_MS);
 }
 
 async function callOne(

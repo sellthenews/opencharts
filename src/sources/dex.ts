@@ -183,7 +183,7 @@ async function sampleAmmPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : times.length;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
@@ -225,7 +225,7 @@ async function sampleBookPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : times.length;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
