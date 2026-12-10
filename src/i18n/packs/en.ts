@@ -304,6 +304,8 @@ export const messages: Record<string, string> = {
     'dex.tabSwap': 'Swap',
     'dex.tabTrade': 'Trade',
     'dex.to': 'Receive',
+    'dex.networkFee': 'Network fee',
+    'dex.swapwickFee': 'Swapwick fee',
     'dex.total': 'Total',
     'dex.trustlines': 'Trust lines',
     'dex.verified': 'verified',

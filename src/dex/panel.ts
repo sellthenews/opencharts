@@ -603,10 +603,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const notional = xrpNotional(from, pay, to, receive, unit);
     const fees = calcSwapFees(notional, 1, swapOrder);
     const feeText = `${fmt(fees.chargedXrp, 8)} XRP`;
-    const total = pay > 0 ? `${fmt(pay)} ${code(from)} + ${feeText} + ${NETWORK_FEE_DROPS} drops` : `— + ${feeText} + ${NETWORK_FEE_DROPS} drops`;
+    const net = networkFeeLabel(NETWORK_FEE_DROPS);
+    const total = pay > 0 ? `${fmt(pay)} ${code(from)} + ${feeText} + ${net}` : `— + ${feeText} + ${net}`;
     const feesEl = form.querySelector<HTMLElement>('[data-dex-fees]');
     if (feesEl) {
-      feesEl.innerHTML = `<dt>Network fee</dt><dd>${NETWORK_FEE_DROPS} drops</dd><dt>Swapwick fee</dt><dd>${escapeHtml(feeText)}</dd><dt>Total</dt><dd>${escapeHtml(total)}</dd>`;
+      feesEl.innerHTML = `<dt>${escapeHtml(t('dex.networkFee'))}</dt><dd>${escapeHtml(net)}</dd><dt>${escapeHtml(t('dex.swapwickFee'))}</dt><dd>${escapeHtml(feeText)}</dd><dt>${escapeHtml(t('dex.total'))}</dt><dd>${escapeHtml(total)}</dd>`;
     }
     const button = form.querySelector<HTMLButtonElement>('[data-dex-swap]');
     if (button) button.disabled = swapRiskBlocked(form);
@@ -922,6 +923,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const banner = feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd });
       const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(from)}`;
       const netLabel = networkFeeLabel(NETWORK_FEE_DROPS);
+      const feeAmount = fee ? `${fmt(fee.amount, 8)} ${fee.currency}` : '0 XRP';
       setPreview(
         tx,
         swapPreviewLines({
@@ -932,7 +934,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           slippagePct: Math.round(slip * 1000) / 10,
           networkFee: netLabel,
           feeLine: banner,
-          total: `${payText} + ${banner} + ${netLabel}`,
+          total: `${payText} + ${feeAmount} + ${netLabel}`,
         }).concat(referralLine(addr) ?? []),
         [],
         { fee, orderType: swapOrder, feeBanner: banner },

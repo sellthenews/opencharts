@@ -126,18 +126,23 @@ export function priceImpactPct(mid: number, average: number): number {
   return (Math.abs(average - mid) / mid) * 100;
 }
 
-/** 12 drops is 0.000012 XRP. Shown as ~0.000012 XRP, not as a raw drop count. */
-export function networkFeeLabel(drops: number): string {
-  const xrp = drops / 1_000_000;
-  return `~${xrp.toFixed(6)} XRP`;
+function trimAmount(n: number): string {
+  if (!Number.isFinite(n)) return '0';
+  return n.toFixed(6).replace(/\.?0+$/, '') || '0';
 }
 
-/** Limit orders are 0% Free. Market fees read as percent, token amount, and USD when known. */
+/** 12 drops is 0.000012 XRP. Both are written out so neither the count nor the XRP amount is a placeholder. */
+export function networkFeeLabel(drops: number): string {
+  const xrp = (drops / 1_000_000).toFixed(6);
+  return `${drops} drops (${xrp} XRP)`;
+}
+
+/** Limit orders are 0% Free. Market fees read as percent, then the amount in parentheses. */
 export function feeSummary(input: { bps: number; amount: number; currency: string; usd: number | null }): string {
   if (!(input.bps > 0) || !(input.amount > 0)) return '0% Free';
   const pct = (input.bps / 100).toFixed(2);
-  const usd = input.usd != null && Number.isFinite(input.usd) ? ` · ~$${input.usd.toFixed(2)}` : '';
-  return `${pct}% · ${input.amount} ${input.currency}${usd}`;
+  const usd = input.usd != null && Number.isFinite(input.usd) && input.usd > 0 ? `, about ${input.usd.toFixed(2)} USD` : '';
+  return `${pct}% (${trimAmount(input.amount)} ${input.currency}${usd})`;
 }
 
 export function swapPreviewLines(lines: {

@@ -55,11 +55,12 @@ export function xappActive(): boolean {
 }
 
 /**
- * Xaman submits arbitrary tx JSON (this app already sends AMM types the SDK list omits).
- * Batch is an XRPL mainnet amendment (BatchV1_1). Xahau stays on a second signature after the offer fills.
+ * A market swap with a fee would be one XRPL Batch. Xaman opens that payload and
+ * answers error 711 (transaction type not permitted; see the developer console).
+ * Sign the trade first, then the fee Payment. buildBatch stays for the shape tests.
  */
-export function batchSupported(kind: string | null, ledger: string): boolean {
-  return ledger === 'xrpl' && kind === 'xaman';
+export function batchSupported(_kind: string | null, _ledger: string): boolean {
+  return false;
 }
 
 function asInner(tx: TxJson, account: string): TxJson {
