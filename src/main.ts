@@ -9,9 +9,9 @@ import {
   createChart,
 } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, SeriesType, UTCTimestamp } from 'lightweight-charts';
-import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions, themeChartPaint } from './chart-options';
+import { formatTimeTick, interactionOptions, isMagnetModifier, themeChartOptions } from './chart-options';
 import { crosshairPaint } from './chart-look';
-import { THEME_KEY, THEME_NAMES, cssVar, isThemeName, loadTheme, setThemePickerOpen, themeColorMeta, themeLabelKey, type ThemeName } from './theme';
+import { THEME_KEY, cssVar, loadTheme, themeColorMeta, type ThemeName } from './theme';
 import {
   buildChartView,
   isChartTypeId,
@@ -23,7 +23,7 @@ import {
   type ChartTypeId,
   type ChartView,
 } from './chart-types';
-import { createPriceSeries, writeBaselinePrice, writeSeriesData, writeSeriesUpdate, applyPriceSeriesTheme} from './chart-type-series';
+import { createPriceSeries, writeBaselinePrice, writeSeriesData, writeSeriesUpdate } from './chart-type-series';
 import { initChartTypeMenu, syncChartTypeChrome } from './chart-type-ui';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
 import { formatOhlcPrice, ohlcLegendHtml, priceDecimals } from './ohlc-legend';
@@ -80,7 +80,7 @@ import { chartTimeZone, initChartTimeZone, isChartTimeZone, setChartTimeZone } f
 import { initDexPanel, type DexPanelApi } from './dex/panel';
 import { initWatchWallet, syncWalletChartNow } from './dex/wallet-ui';
 import { initWalletMenu } from './dex/wallets';
-import { initXappChrome, xappActive, xappTheme } from './dex/xapp';
+import { initXappChrome, xappActive } from './dex/xapp';
 import { accountScope, setAccountScope } from './dex/account-scope';
 import { onXamanChange } from './dex/xaman';
 import { installChangeTracking } from './sync';
@@ -152,51 +152,16 @@ const MAGNET_KEY = 'opencharts:magnet';
 const IND_HIDDEN_KEY = 'opencharts:indicators-hidden';
 type CursorMode = 'cross' | 'dot' | 'arrow';
 
-function initialTheme(): ThemeName {
-  if (xappActive()) {
-    const styled = xappTheme(new URLSearchParams(location.search).get('xAppStyle'));
-    if (styled && isThemeName(styled)) return styled;
-  }
-  return loadTheme();
-}
-
-let theme: ThemeName = initialTheme();
-
-function syncThemeButtons(): void {
-  document.querySelectorAll<HTMLButtonElement>('#theme-btns [data-theme]').forEach((btn) => {
-    const on = btn.dataset.theme === theme;
-    btn.classList.toggle('is-active', on);
-    btn.setAttribute('aria-selected', on ? 'true' : 'false');
-  });
-  const nameEl = document.querySelector('#theme-current-name');
-  if (nameEl) nameEl.textContent = t(themeLabelKey(theme));
-  const swatch = document.querySelector('#theme-current-swatch');
-  if (swatch) swatch.setAttribute('data-swatch', theme);
-}
+let theme: ThemeName = loadTheme();
 
 function applyTheme(name: ThemeName): void {
   theme = name;
   document.documentElement.dataset.theme = name;
   localStorage.setItem(THEME_KEY, name);
   persistLayout();
-  syncThemeButtons();
   const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (metaTheme) metaTheme.content = themeColorMeta(name);
 }
-
-function applyThemeToCharts(): void {
-  chart.applyOptions(themeChartPaint());
-  applyPriceSeriesTheme(series, chartType);
-  applyCursorAppearance();
-  miniCharts.forEach((m) => m?.setTheme());
-}
-
-function setTheme(name: ThemeName): void {
-  if (!isThemeName(name)) return;
-  applyTheme(name);
-  applyThemeToCharts();
-}
-
 
 initLang();
 initIntro();
@@ -247,10 +212,7 @@ if (savedLayout && isSavedLedgerPair(savedLayout.sourceId, savedLayout.pairId)) 
   sourceId = savedLayout.sourceId;
   pairId = savedLayout.pairId;
   intervalId = savedLayout.intervalId;
-  // opencharts:theme is the choice the user just made. The layout copy is only a fallback.
-  let explicit = '';
-  try { explicit = localStorage.getItem(THEME_KEY) ?? ''; } catch { /* ignore */ }
-  if (!isThemeName(explicit)) theme = savedLayout.theme;
+  theme = 'swapwick';
   if (savedLayout.paneCount === 2 || savedLayout.paneCount === 4) paneCount = savedLayout.paneCount;
   if (savedLayout.extras?.length) {
     extras = defaultExtras.map((e, i) => {
@@ -861,25 +823,6 @@ function isDexLedgerPair(src: string, pair: string): boolean {
   return ref?.networkId === 'xrpl' || ref?.networkId === 'xahau';
 }
 
-
-document.querySelector('#theme-toggle')?.addEventListener('click', (ev) => {
-  ev.stopPropagation();
-  const toggle = ev.currentTarget as HTMLButtonElement;
-  setThemePickerOpen(toggle.getAttribute('aria-expanded') !== 'true');
-});
-document.querySelector('#theme-quick')?.addEventListener('click', () => {
-  const index = THEME_NAMES.indexOf(theme);
-  const next = THEME_NAMES[(index + 1) % THEME_NAMES.length] ?? 'glass';
-  setTheme(next);
-});
-
-document.querySelector('#theme-btns')?.addEventListener('click', (ev) => {
-  ev.stopPropagation();
-  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-theme]');
-  if (!btn || !isThemeName(btn.dataset.theme)) return;
-  setTheme(btn.dataset.theme);
-  setThemePickerOpen(false);
-});
 
 function selectedAlertSpec(): { kind: PriceAlert['kind']; price: number; direction: PriceAlert['direction']; indicatorKind?: string } | null {
   const type = document.querySelector<HTMLSelectElement>('#alert-kind')?.value ?? 'price';
@@ -2340,10 +2283,9 @@ const drawPriceWrap = document.querySelector<HTMLElement>('#draw-price-wrap');
 const drawDelete = document.querySelector<HTMLButtonElement>('#draw-delete');
 
 function applyCursorAppearance(): void {
-  const light = theme === 'light';
   const look = crosshairPaint();
   const line = look.color;
-  const labelBg = cssVar('--btn', light ? '#4c525e' : '#2a2e39');
+  const labelBg = cssVar('--btn', '#1f2937');
   const magnetActive = magnetModifierHeld ? !magnetOn : magnetOn;
   const magnetMode = magnetActive ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal;
   const stroke = { labelBackgroundColor: labelBg, color: line, style: look.style, width: look.width };

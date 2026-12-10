@@ -134,13 +134,13 @@ function withOpacity(hex: string, opacity: number): string {
 
 function themeBits() {
   const light = isLightTheme();
-  const bg = cssVar('--chart-bg', light ? '#ffffff' : '#0e1116');
-  const text = cssVar('--chart-text', light ? '#131722' : '#b2b5be');
+  const bg = cssVar('--chart-bg', light ? '#ffffff' : '#0b0f17');
+  const text = cssVar('--chart-text', light ? '#131722' : '#e5e7eb');
   const grid = cssVar('--chart-grid', light ? 'rgba(19, 23, 34, 0.06)' : 'rgba(255, 255, 255, 0.04)');
-  const border = cssVar('--chart-border', light ? '#d1d4dc' : '#2a2e39');
+  const border = cssVar('--chart-border', light ? '#d1d4dc' : '#1f2937');
   const cross = light ? 'rgba(19, 23, 34, 0.35)' : 'rgba(209, 212, 220, 0.35)';
-  const up = cssVar('--up', '#26a69a');
-  const down = cssVar('--down', '#ef5350');
+  const up = cssVar('--up', '#2dd4bf');
+  const down = cssVar('--down', '#ef4444');
   return { bg, text, grid, border, cross, up, down, priceLine: '#787b86' };
 }
 
@@ -231,13 +231,13 @@ function lineColor(themeColor: string, hex: string | undefined, opacity: number 
 export function chartLookView(): ChartLookView {
   const theme = themeBits();
   const patch = loadChartLook();
-  const bg = splitColor(theme.bg, '#0e1116');
-  const grid = splitColor(theme.grid, '#2a2e39');
+  const bg = splitColor(theme.bg, '#0b0f17');
+  const grid = splitColor(theme.grid, '#1f2937');
   const cross = splitColor(theme.cross, '#d1d4dc');
-  const text = splitColor(theme.text, '#b2b5be');
-  const border = splitColor(theme.border, '#2a2e39');
-  const up = splitColor(theme.up, '#26a69a');
-  const down = splitColor(theme.down, '#ef5350');
+  const text = splitColor(theme.text, '#e5e7eb');
+  const border = splitColor(theme.border, '#1f2937');
+  const up = splitColor(theme.up, '#2dd4bf');
+  const down = splitColor(theme.down, '#ef4444');
   const price = splitColor(theme.priceLine, '#787b86');
   const bgHex = patch.bg ?? bg.hex;
   return {

@@ -75,7 +75,8 @@ export function sanitizeWatchJson(raw: string): string {
 
 export function sanitizeLayoutJson(raw: string): string {
   try {
-    const parsed = JSON.parse(raw) as { sourceId?: string; pairId?: string; extras?: { sourceId?: string; pairId?: string }[] };
+    const parsed = JSON.parse(raw) as { sourceId?: string; pairId?: string; theme?: string; extras?: { sourceId?: string; pairId?: string }[] };
+    parsed.theme = 'swapwick';
     const keepMain = isKeptMarket(String(parsed.sourceId ?? ''), String(parsed.pairId ?? ''));
     if (!keepMain) {
       parsed.sourceId = 'dex';
@@ -139,6 +140,8 @@ export function sanitizeSyncData(data: Record<string, string>): Record<string, s
       } catch {
         /* drop */
       }
+    } else if (key === 'opencharts:theme') {
+      out[key] = 'swapwick';
     } else if (key === NETWORK_KEY) {
       out[key] = value === 'xrpl' || value === 'xahau' ? value : 'xrpl';
     } else if (key.startsWith('opencharts:dex-pair:')) {

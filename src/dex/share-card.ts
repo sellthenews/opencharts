@@ -32,7 +32,7 @@ export function drawFlexCard(canvas: HTMLCanvasElement, card: FlexCard, logo: Ca
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.fillStyle = '#0b1426';
+  ctx.fillStyle = '#0b0f17';
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = 'rgba(255,255,255,0.09)';
   ctx.lineWidth = 2;

@@ -20,20 +20,9 @@ export interface XappGate {
   webview?: boolean;
 }
 
-/** Xaman's `xAppStyle` query, mapped onto Swapwick themes. Royal uses dark so text stays readable. */
-export function xappTheme(style: string | null | undefined): 'light' | 'dark' | 'dim' | null {
-  switch ((style ?? '').toUpperCase()) {
-    case 'LIGHT':
-      return 'light';
-    case 'DARK':
-      return 'dark';
-    case 'MOONLIGHT':
-      return 'dim';
-    case 'ROYAL':
-      return 'dark';
-    default:
-      return null;
-  }
+/** Xaman's `xAppStyle` is ignored. Swapwick has one theme. */
+export function xappTheme(_style: string | null | undefined): null {
+  return null;
 }
 
 /** True inside the Xaman xApp webview, the builder, or an explicit `?xapp=1` launch URL. */
@@ -118,7 +107,7 @@ export function initXappChrome(): void {
   if (!xappActive()) return;
   const root = document.documentElement;
   root.classList.add('xapp');
-  if (!root.dataset.theme) root.dataset.theme = 'dark';
+  root.dataset.theme = 'swapwick';
   root.dataset.xappTab = 'chart';
   root.dataset.dock = 'market';
   document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();

@@ -12,22 +12,9 @@ async function waitReady(page: import('@playwright/test').Page): Promise<void> {
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
 }
 
-async function useLightTheme(page: import('@playwright/test').Page): Promise<void> {
-  const theme = await page.locator('html').getAttribute('data-theme');
-  if (theme !== 'light') {
-    await page.locator('#settings-btn').click();
-    const list = page.locator('#theme-btns');
-    if (await list.isHidden()) await page.locator('#theme-toggle').click();
-    await page.locator('#theme-btns [data-theme="light"]').click();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  }
-}
-
 test('group menu, pick tool, favorites persist after drag and reload', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
-  await useLightTheme(page);
 
   await page.locator('[data-rail-caret="forecast"]').click();
   const flyout = page.locator('#rail-flyout');

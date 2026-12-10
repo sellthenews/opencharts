@@ -507,8 +507,8 @@ export interface ChartView {
   bars: Candle[];
 }
 
-const UP = '#26a69a';
-const DOWN = '#ef5350';
+const UP = '#2dd4bf';
+const DOWN = '#ef4444';
 
 function asLine(candles: Candle[]): { time: number; value: number }[] {
   return candles.map((c) => ({ time: c.time, value: c.close }));

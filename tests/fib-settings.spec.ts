@@ -32,7 +32,7 @@ async function openFibSettings(page: import('@playwright/test').Page): Promise<v
 test.fixme('Fib retracement: 24 levels, settings dialog, persist and Save as default', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'swapwick');
 
   await drawFib(page);
   const first = await page.evaluate(() => window.__opencharts.getDrawings().find((d) => d.type === 'fib'));

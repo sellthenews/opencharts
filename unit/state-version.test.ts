@@ -43,5 +43,5 @@ test('layout, recents, and synced gecko keys are cleared', () => {
   assert.equal('opencharts:symbols:yahoo' in synced, false);
   assert.equal('opencharts:candles:kraken:AAPL:1D' in synced, false);
   assert.equal(synced['opencharts:dex-network'], 'xrpl');
-  assert.equal(synced['opencharts:theme'], 'glass');
+  assert.equal(synced['opencharts:theme'], 'swapwick');
 });

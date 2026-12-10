@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 test('xApp is transparent, hides Connect, and shows policies', async ({ page }) => {
   await page.goto('/?xapp=1&xAppStyle=LIGHT');
   await expect(page.locator('html')).toHaveClass(/xapp/);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'swapwick');
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)').toBeTruthy();
 
@@ -58,7 +58,7 @@ test('xApp stays inside the screen at 360px', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const page = await ctx.newPage();
   await page.goto('/?xapp=1&xAppStyle=MOONLIGHT');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dim');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'swapwick');
   await expect(page.locator('#xapp-tabs button').first()).toBeVisible();
   const box = await page.locator('#xapp-tabs button').first().boundingBox();
   expect(box && box.height).toBeGreaterThanOrEqual(40);

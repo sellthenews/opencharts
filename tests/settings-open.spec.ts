@@ -18,17 +18,12 @@ test('settings opens on a desktop and a phone and the theme changes', async ({ p
 
   await openSettings(page);
   const desk = await page.locator('#settings-menu').boundingBox();
-  expect(desk && desk.height).toBeGreaterThan(200);
-  await page.locator('#theme-toggle').click();
-  await page.locator('#theme-btns [data-theme="terminal"]').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'terminal');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('opencharts:theme'))).toBe('terminal');
+  expect(desk && desk.height).toBeGreaterThan(120);
+  await expect(page.locator('#theme-toggle')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'swapwick');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openSettings(page);
   const phone = await page.locator('#settings-menu').boundingBox();
-  expect(phone && phone.height).toBeGreaterThan(400);
-  await page.locator('#theme-toggle').click();
-  await page.locator('#theme-btns [data-theme="glass"]').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'glass');
+  expect(phone && phone.height).toBeGreaterThan(200);
 });
