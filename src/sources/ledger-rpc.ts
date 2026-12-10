@@ -4,6 +4,7 @@
 import { getStocksProxyUrl } from '../config';
 import type { Candle } from './types';
 import { ledgerHttpUrls } from '../config/ledger-nodes';
+import { encodeXrplCurrency } from './ledger-tokens';
 import {
   DROPS,
   amountValue,
@@ -436,9 +437,10 @@ export function estimateLedgerIndex(currentIndex: number, currentClose: number, 
 }
 
 export function currencySpec(currency: string, issuer: string | undefined, native: string): Record<string, string> {
-  if (currency === native || currency === 'XRP' && native === 'XRP') return { currency: native };
-  if (!issuer) return { currency };
-  return { currency, issuer };
+  if (currency === native || (currency === 'XRP' && native === 'XRP')) return { currency: native };
+  const code = encodeXrplCurrency(currency);
+  if (!issuer) return { currency: code };
+  return { currency: code, issuer };
 }
 
 export { currencyCode };

@@ -4,6 +4,9 @@
 export const messages: Record<string, string> = {
     'toolbar.exchange': 'Exchange',
     'toolbar.pair': 'Pair',
+    'nav.chart': 'Chart',
+    'nav.markets': 'Markets',
+    'nav.pnl': 'PnL',
     'toolbar.network': 'Network',
     'toolbar.searchSymbol': 'Search symbol (start typing)',
     'toolbar.interval': 'Interval',
