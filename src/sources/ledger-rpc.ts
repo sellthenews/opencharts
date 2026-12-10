@@ -359,30 +359,13 @@ export async function proxyThenOneNode(
   }
 }
 
-let picking: Promise<void> | null = null;
-
-/** One in-flight race picks the winner. Later calls wait for it, then use that node only. */
+/** Fast links race every call. Each request stops at 700 ms; the attempts loop is the retry. */
 async function browserLedgerRound(
   urls: string[],
   payload: unknown,
   proxy: string | null,
 ): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   if (ledgerUsesSingleProxy()) return proxyThenOneNode(urls, payload, proxy);
-  if (winnerUrl) return winnerThenOther(winnerUrl, [...urls, proxy], payload);
-  if (!picking) {
-    let release = (): void => {};
-    picking = new Promise((resolve) => {
-      release = resolve;
-    });
-    try {
-      return await raceLedgerRound(urls, payload, proxy, FAST_NODE_TIMEOUT_MS);
-    } finally {
-      release();
-      picking = null;
-    }
-  }
-  await picking;
-  if (winnerUrl) return winnerThenOther(winnerUrl, [...urls, proxy], payload);
   return raceLedgerRound(urls, payload, proxy, FAST_NODE_TIMEOUT_MS);
 }
 

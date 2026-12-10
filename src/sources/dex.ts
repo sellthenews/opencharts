@@ -183,7 +183,7 @@ async function sampleAmmPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = ledgerUsesSingleProxy() ? 4 : times.length;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
@@ -225,7 +225,7 @@ async function sampleBookPrices(
   if (!times.length) return [];
   const current = await fetchValidatedLedger(network);
   const out: { time: number; price: number }[] = [];
-  const concurrency = ledgerUsesSingleProxy() ? 4 : times.length;
+  const concurrency = ledgerUsesSingleProxy() ? 4 : 8;
   let failedChunks = 0;
   for (let i = 0; i < times.length; i += concurrency) {
     if (Date.now() > deadline) break;
@@ -354,7 +354,24 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   if (pair.kind === 'amm' && pair.account) {
     const live = { ...pair };
     const slow = ledgerUsesSingleProxy();
-    if (!slow && opts?.before == null) {
+    if (slow && opts?.before == null) {
+      const buckets = sampleTimes(interval, lastTime, 4);
+      try {
+        const samples = await sampleAmmPrices(network, live, buckets, 1, sampleDeadline);
+        candles = candlesFromSamples(samples, step);
+      } catch {
+        candles = [];
+      }
+      if (!candles.length) {
+        try {
+          const info = await ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' }, { attempts: 1 });
+          const snap = parseAmmInfo(info, network.native);
+          if (snap && Number.isFinite(snap.price)) appendLastPrice(candles, lastTime, snap.price);
+        } catch {
+          /* the snapshot candle stays */
+        }
+      }
+    } else if (!slow && opts?.before == null) {
       const buckets = sampleTimes(interval, lastTime, initialSampleCount(interval, true));
       const [info, samples] = await Promise.all([
         ledgerRpc<Record<string, unknown>>(network, 'amm_info', { amm_account: live.account, ledger_index: 'validated' }, { attempts: 1 }).catch(() => null),
