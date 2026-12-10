@@ -631,6 +631,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     </div>`;
   }
 
+  function trustGate(assets: Asset[]): { html: string; blocked: boolean } {
+    if (!account?.exists) return { html: '', blocked: false };
+    const missing = missingTrust(assets);
+    if (!missing) return { html: '', blocked: false };
+    const html = `<div class="dex-note trust-need" role="status"><p>${escapeHtml(t('dex.noTrust', { code: code(missing) }))}</p><button type="button" class="dex-mini" data-trust-add="${escapeHtml(assetKey(missing))}">${escapeHtml(t('dex.addTrust'))}</button></div>`;
+    return { html, blocked: true };
+  }
+
   function tradeHtml(): string {
     const payAsset = side === 'buy' ? quote : base;
     const recvAsset = side === 'buy' ? base : quote;
@@ -639,7 +647,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const priceCard = orderType === 'limit'
       ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
       : '<input type="hidden" name="slip" value="0.5" />';
+    const gate = trustGate([base, quote]);
     return `<form class="trade-form" data-dex-form="trade" novalidate>
+      ${gate.html}
       <div class="trade-side"><button type="button" data-side="buy" class="${side === 'buy' ? 'is-on' : ''}">${escapeHtml(t('dex.buy'))} ${escapeHtml(code(base))}</button><button type="button" data-side="sell" class="${side === 'sell' ? 'is-on' : ''}">${escapeHtml(t('dex.sell'))} ${escapeHtml(code(base))}</button></div>
       <div class="trade-mode"><button type="button" data-otype="limit" class="${orderType === 'limit' ? 'is-on' : ''}">${escapeHtml(t('dex.limit'))}</button><button type="button" data-otype="market" class="${orderType === 'market' ? 'is-on' : ''}">${escapeHtml(t('dex.market'))}</button></div>
       <div class="pay-stack">
@@ -649,7 +659,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         ${priceCard}
       </div>
       <div class="trade-sum" data-trade-sum></div>
-      <button type="button" class="dex-sign-main" data-sign-main>${escapeHtml(t('xapp.reviewTx'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main ${gate.blocked ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
       ${custodyNote()}
       ${previewHtml()}
     </form>`;
@@ -721,7 +731,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const from = quote;
     const to = base;
     const chips = [25, 50, 100].map((n) => `<button type="button" data-chip="${n}" class="${n === 100 ? 'is-max' : ''}">${n === 100 ? 'MAX' : `${n}%`}</button>`).join('');
+    const gate = trustGate([from, to]);
     return `<form class="trade-form" data-dex-form="swap" novalidate>
+      ${gate.html}
       <div data-dex-risk>${swapRiskHtml(from, to)}</div>
       <div class="pay-stack">
         ${amountCard(t('dex.youPay'), 'pay', from, balanceOf(from), `<div class="pay-chips">${chips}</div>`, 'from', list)}
@@ -731,7 +743,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       <p class="dex-route" data-dex-quote></p>
       <div class="trade-sum" data-dex-fees></div>
       <label class="slip-edit">${escapeHtml(t('dex.slippage'))} <input name="slip" inputmode="decimal" value="0.5" /></label>
-      <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() || gate.blocked ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
       ${custodyNote()}
       ${previewHtml()}
     </form>`;
@@ -1646,6 +1658,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   async function previewTrade(form: HTMLFormElement): Promise<void> {
+    const missing = account ? missingTrust([base, quote]) : null;
+    if (missing) {
+      signNote = escapeHtml(t('dex.noTrust', { code: code(missing) }));
+      render();
+      return;
+    }
     const addr = requireAccount();
     if (!addr) return;
     if (unreadableAmount(form, orderType === 'limit' ? ['pay', 'price', 'receive'] : ['pay', 'receive'])) {
@@ -1703,6 +1721,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
     const from = assetFromKey(form.querySelector<HTMLSelectElement>('[name="from"]')!.value);
     const to = assetFromKey(form.querySelector<HTMLSelectElement>('[name="to"]')!.value);
+    const missing = account ? missingTrust([from, to]) : null;
+    if (missing) {
+      signNote = escapeHtml(t('dex.noTrust', { code: code(missing) }));
+      render();
+      return;
+    }
     const pay = num(form.querySelector('[name="pay"]'));
     const receive = num(form.querySelector('[name="receive"]'));
     const slipPct = num(form.querySelector('[name="slip"]'));
@@ -2164,6 +2188,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (swap && target.closest('select')) {
       refreshSwapRisk(swap);
       invalidatePreview();
+      render();
     }
   });
 
