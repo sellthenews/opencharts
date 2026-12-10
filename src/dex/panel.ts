@@ -6,7 +6,7 @@
 import { t, onLangChange } from '../i18n';
 import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
-import { ledgerRpc, parseAmmInfo } from '../sources/ledger-rpc';
+import { ledgerRpc, parseAmmInfo, tradesFromAccountTx } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
 import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
@@ -997,58 +997,83 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const native = NATIVE[ledger];
     const xrp = { currency: native };
     const list = [...specs.values()];
-    const priceSpec = async (spec: { currency: string; issuer: string }): Promise<void> => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const showPrice = (key: string, px: number | null): void => {
+      if (seq !== priceSeq) return;
+      tokenPrices.set(key, px != null && px > 0 ? px : null);
+      if (tab !== 'account') return;
+      const top = body.scrollTop;
+      render();
+      body.scrollTop = top;
+    };
+    const bookPrice = async (iou: { currency: string; issuer: string }, code: string): Promise<number | null> => {
+      const [payXrp, payToken] = await Promise.all([
+        ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[0] }>(net, 'book_offers', {
+          taker_gets: iou,
+          taker_pays: xrp,
+          limit: 20,
+          ledger_index: 'validated',
+        }),
+        ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[1] }>(net, 'book_offers', {
+          taker_gets: xrp,
+          taker_pays: iou,
+          limit: 20,
+          ledger_index: 'validated',
+        }),
+      ]);
+      const book = xrpPerTokenFromOffers(payXrp.offers ?? [], payToken.offers ?? [], code);
+      return book != null && book > 0 ? book : null;
+    };
+    const ammPrice = async (iou: { currency: string; issuer: string }, code: string): Promise<number | null> => {
+      const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
+        asset: iou,
+        asset2: xrp,
+        ledger_index: 'validated',
+      });
+      const snap = parseAmmInfo(info, native);
+      if (snap) {
+        const aName = decodeXrplCurrency(snap.amount.currency);
+        const bName = decodeXrplCurrency(snap.amount2.currency);
+        const aNative = aName === native || aName === 'XRP';
+        const bNative = bName === native || bName === 'XRP';
+        if (bNative && aName === code && snap.amount.value > 0) return snap.amount2.value / snap.amount.value;
+        if (aNative && bName === code && snap.amount2.value > 0) return snap.amount.value / snap.amount2.value;
+      }
+      const amm = (info.amm as { account?: string } | undefined)?.account;
+      if (!amm) return null;
+      const hist = await ledgerRpc<{ transactions?: unknown[] }>(net, 'account_tx', {
+        account: amm,
+        limit: 20,
+        forward: false,
+      });
+      const trades = tradesFromAccountTx(hist.transactions ?? [], amm, native);
+      const last = trades.length ? trades[trades.length - 1] : null;
+      return last && last.price > 0 ? 1 / last.price : null;
+    };
+    for (const spec of list) {
       if (seq !== priceSeq) return;
       const key = `${spec.currency}.${spec.issuer}`;
       const iou = { currency: encodeXrplCurrency(spec.currency), issuer: spec.issuer };
       let px: number | null = null;
-      try {
-        const [payXrp, payToken] = await Promise.all([
-          ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[0] }>(net, 'book_offers', {
-            taker_gets: iou,
-            taker_pays: xrp,
-            limit: 20,
-            ledger_index: 'validated',
-          }),
-          ledgerRpc<{ offers?: Parameters<typeof xrpPerTokenFromOffers>[1] }>(net, 'book_offers', {
-            taker_gets: xrp,
-            taker_pays: iou,
-            limit: 20,
-            ledger_index: 'validated',
-          }),
-        ]);
-        if (seq !== priceSeq) return;
-        const book = xrpPerTokenFromOffers(payXrp.offers ?? [], payToken.offers ?? [], spec.currency);
-        if (book != null && book > 0) px = book;
-      } catch {
-        /* The AMM spot below still prices a token whose book request failed. */
-      }
-      if (px == null && seq === priceSeq) {
+      for (let attempt = 0; attempt < 3 && px == null && seq === priceSeq; attempt++) {
         try {
-          const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
-            asset: iou,
-            asset2: xrp,
-            ledger_index: 'validated',
-          });
-          if (seq !== priceSeq) return;
-          const snap = parseAmmInfo(info, native);
-          if (snap) {
-            const aName = decodeXrplCurrency(snap.amount.currency);
-            const bName = decodeXrplCurrency(snap.amount2.currency);
-            const aNative = aName === native || aName === 'XRP';
-            const bNative = bName === native || bName === 'XRP';
-            if (bNative && aName === spec.currency && snap.amount.value > 0) px = snap.amount2.value / snap.amount.value;
-            else if (aNative && bName === spec.currency && snap.amount2.value > 0) px = snap.amount.value / snap.amount2.value;
-          }
+          px = await bookPrice(iou, spec.currency);
+          if (px == null) break;
         } catch {
-          /* Leave the token unpriced. */
+          await pause(400 * (attempt + 1));
         }
       }
-      if (seq === priceSeq) tokenPrices.set(key, px != null && px > 0 ? px : null);
-    };
-    for (let i = 0; i < list.length; i += 4) {
-      if (seq !== priceSeq) return;
-      await Promise.all(list.slice(i, i + 4).map((spec) => priceSpec(spec)));
+      if (px == null && seq === priceSeq) {
+        for (let attempt = 0; attempt < 2 && px == null && seq === priceSeq; attempt++) {
+          try {
+            px = await ammPrice(iou, spec.currency);
+            break;
+          } catch {
+            await pause(400 * (attempt + 1));
+          }
+        }
+      }
+      showPrice(key, px);
     }
   }
 
@@ -1217,6 +1242,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   function render(): void {
+    const keepScroll = tab === 'account' ? body.scrollTop : 0;
     paintStatic();
     let html = '';
     if (tab === 'book') html = bookHtml();
@@ -1232,6 +1258,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const kept = new Map<string, string>();
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => kept.set(`${el.form?.dataset.dexForm}:${el.name}`, el.value));
     body.innerHTML = html;
+    if (tab === 'account') body.scrollTop = keepScroll;
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => {
       if (!samePair && el.form?.dataset.dexForm === 'trade' && (el.name === 'pay' || el.name === 'receive' || el.name === 'price')) return;
       const v = kept.get(`${el.form?.dataset.dexForm}:${el.name}`);
