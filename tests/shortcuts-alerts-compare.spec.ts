@@ -120,19 +120,11 @@ test('alerts: add, edit, delete, note, and screenshot', async ({ page }) => {
   await expect(page.locator('.alert-item')).toHaveCount(0);
 });
 
-test('compare overlay persists percent legend', async ({ page }) => {
+test('compare is not in the DEX terminal', async ({ page }) => {
   await ready(page);
+  await expect(page.locator('#compare-btn')).toHaveCount(0);
   await page.locator('#settings-btn').click();
-  await page.locator('#compare-btn').click();
-  await expect(page.locator('#compare-pop')).toBeVisible();
-  await page.locator('#compare-search').fill('PHNIX');
-  await page.locator('[data-compare-add]').first().click();
-  await expect(page.locator('#compare-legend')).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('#compare-legend')).toContainText('PHNIX');
-  const keys = await page.evaluate(() => JSON.parse(localStorage.getItem('opencharts:compare') ?? '[]'));
-  expect(keys.some((k: { pairId: string }) => k.pairId.includes('PHNIX') || k.pairId.includes('50484E4958'))).toBeTruthy();
-
-  fs.mkdirSync('screenshots-test', { recursive: true });
-  await page.locator('body').click({ position: { x: 10, y: 10 } });
-  await page.screenshot({ path: path.resolve('screenshots-test/compare.png'), fullPage: true });
+  await expect(page.locator('#settings-home')).toHaveCount(0);
+  await expect(page.locator('#settings-privacy')).toBeVisible();
+  await expect(page.locator('#settings-terms')).toBeVisible();
 });

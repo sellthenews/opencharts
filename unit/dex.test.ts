@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { currencyCode, getDexNetwork, rippleToUnix, unixToRipple, amountValue, RIPPLE_EPOCH } from '../src/sources/dex-networks';
-import { aggregateTrades, bookQualityToPrice, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, retryDelayMs, setLedgerFetchForTests, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, retryDelayMs, setLedgerFetchForTests, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
 
@@ -142,6 +142,12 @@ test('GeckoTerminal pool, timeframe, and OHLCV helpers', () => {
   assert.equal(geckoTimeframe('13m'), null);
   const candles = candlesFromOhlcvList([[200, 1, 3, 0.5, 2, 9]], 0);
   assert.deepEqual(candles[0], { time: 200, open: 1, high: 3, low: 0.5, close: 2, volume: 9 });
+});
+
+test('non-standard currency codes are sent as 160-bit hex', () => {
+  assert.equal(currencySpec('PHNIX', 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', 'XRP').currency, '50484E4958000000000000000000000000000000');
+  assert.equal(currencySpec('USD', 'rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq', 'XRP').currency, 'USD');
+  assert.deepEqual(currencySpec('XRP', undefined, 'XRP'), { currency: 'XRP' });
 });
 
 test('tooBusy and Worker 418 are retryable; Worker is not used for a busy official node', () => {

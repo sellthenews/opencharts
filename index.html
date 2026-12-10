@@ -323,8 +323,6 @@
               <h2 data-i18n="toolbar.settings">Settings</h2>
               <button type="button" id="settings-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
             </div>
-            <button type="button" role="menuitem" id="settings-home" data-i18n="land.home">Home</button>
-            <div class="settings-sep" role="separator"></div>
             <div class="settings-theme" id="settings-theme">
               <button type="button" id="theme-toggle" class="settings-theme-toggle" aria-expanded="false" aria-controls="theme-btns">
                 <span class="settings-row-label" id="theme-label" data-i18n="toolbar.theme">Theme</span>
@@ -381,18 +379,6 @@
                 <button type="button" data-panes="1" class="is-active" title="One chart" data-i18n-title="toolbar.oneChart">1</button>
                 <button type="button" data-panes="2" title="Two charts" data-i18n-title="toolbar.twoCharts">2</button>
                 <button type="button" data-panes="4" title="Four charts" data-i18n-title="toolbar.fourCharts">4</button>
-              </div>
-            </div>
-            <div class="compare-wrap">
-              <button type="button" id="compare-btn" title="Compare symbols in percent" data-i18n="toolbar.compare" data-i18n-title="toolbar.compareTitle" aria-expanded="false" aria-controls="compare-pop">Compare</button>
-              <div id="compare-pop" role="dialog" aria-modal="true" aria-labelledby="compare-btn" hidden>
-                <div class="sheet-head">
-                  <h2 data-i18n="toolbar.compare">Compare</h2>
-                  <button type="button" id="compare-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
-                </div>
-                <input type="text" id="compare-search" placeholder="Add symbol" aria-label="Add symbol to compare" data-i18n-placeholder="toolbar.addSymbol" data-i18n-aria="toolbar.addSymbolCompare" autocomplete="off" />
-                <div id="compare-results" class="compare-results"></div>
-                <div id="compare-list" class="compare-list"></div>
               </div>
             </div>
             <span id="live-status" class="live-status settings-live" data-live="off" title="Prices refresh from the ledger" data-i18n-title="toolbar.liveTitle">Offline</span>
@@ -530,9 +516,9 @@
       </footer>
       </div>
       <nav id="mobile-nav" aria-label="Sections">
-        <button type="button" data-mobile-tab="chart" class="is-on" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l4-5 3 3 5-7 4 4"/></svg><span>Chart</span></button>
-        <button type="button" data-mobile-tab="markets" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7h14M5 12h14M5 17h14"/></svg><span>Markets</span></button>
-        <button type="button" data-mobile-tab="pnl" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l5-6 4 3 7-8"/></svg><span>PnL</span></button>
+        <button type="button" data-mobile-tab="chart" class="is-on" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l4-5 3 3 5-7 4 4"/></svg><span data-i18n="nav.chart">Chart</span></button>
+        <button type="button" data-mobile-tab="markets" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7h14M5 12h14M5 17h14"/></svg><span data-i18n="nav.markets">Markets</span></button>
+        <button type="button" data-mobile-tab="pnl" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l5-6 4 3 7-8"/></svg><span data-i18n="nav.pnl">PnL</span></button>
       </nav>
       <div id="phone-dock" class="phone-dock">
         <div id="phone-favs" class="phone-fav-row" hidden></div>
@@ -788,9 +774,9 @@
       <button type="button" id="xapp-close">Close</button>
     </nav>
     <nav id="xapp-tabs" aria-label="Sections">
-      <button type="button" data-xapp-tab="chart" aria-selected="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l4-5 3 3 5-7 4 4"/></svg><span>Chart</span></button>
-      <button type="button" data-xapp-tab="markets" aria-selected="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7h14M5 12h14M5 17h14"/></svg><span>Markets</span></button>
-      <button type="button" data-xapp-tab="pnl" aria-selected="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l5-6 4 3 7-8"/></svg><span>PnL</span></button>
+      <button type="button" data-xapp-tab="chart" aria-selected="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l4-5 3 3 5-7 4 4"/></svg><span data-i18n="nav.chart">Chart</span></button>
+      <button type="button" data-xapp-tab="markets" aria-selected="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7h14M5 12h14M5 17h14"/></svg><span data-i18n="nav.markets">Markets</span></button>
+      <button type="button" data-xapp-tab="pnl" aria-selected="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l5-6 4 3 7-8"/></svg><span data-i18n="nav.pnl">PnL</span></button>
     </nav>
   </body>
 </html>
