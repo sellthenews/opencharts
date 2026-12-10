@@ -16,7 +16,9 @@ import {
   CG_ONCHAIN_BASE,
   allowBurst,
   buildXahauPairs,
-  slimXrplTokens,
+  rankXrplTokens,
+  readAmmPool,
+  type AmmPoolSize,
   beyondDemoHistory,
   geckoPolicy,
   ledgerTtl,
@@ -702,8 +704,11 @@ async function peekRoute(route: MarketRoute, runtime: WorkerRuntime): Promise<Re
 
 const XAHAU_PAIRS_KEY = 'https://opencharts-proxy.cache/dex/xahau/pairs/v1';
 const XAHAU_PAIRS_TTL = 1800;
-const XRPL_TOKENS_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v1';
+const XRPL_TOKENS_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v2';
 const XRPL_TOKENS_TTL = 6 * 60 * 60;
+const XRPLMETA_TOKENS = 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
+const AMM_PAGE = 100;
+const AMM_PAGES = 12;
 
 async function fetchJson(url: string, runtime: WorkerRuntime): Promise<unknown> {
   const f = runtime.fetch ?? fetch;
@@ -740,15 +745,50 @@ async function cachedXahauPairs(runtime: WorkerRuntime): Promise<MarketResult> {
   return { res: res.clone(), hit: false };
 }
 
+async function fetchAmmPools(runtime: WorkerRuntime): Promise<{ pools: AmmPoolSize[]; complete: boolean }> {
+  const f = runtime.fetch ?? fetch;
+  const out: AmmPoolSize[] = [];
+  let complete = true;
+  for (let page = 0; page < AMM_PAGES; page++) {
+    const url = `https://api.xrpl.to/v1/amm?sort=liquidity&limit=${AMM_PAGE}&offset=${page * AMM_PAGE}`;
+    let body: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await f(url, { headers: { Accept: 'application/json', 'User-Agent': UA } });
+      if (res.status === 429 && attempt < 2) {
+        const waitSec = Number(res.headers.get('retry-after') || '2');
+        await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(waitSec, 1), 5) * 1000));
+        continue;
+      }
+      if (!res.ok) break;
+      body = await res.json();
+      break;
+    }
+    const pools = body && typeof body === 'object' ? (body as { pools?: unknown }).pools : null;
+    if (!Array.isArray(pools)) {
+      complete = false;
+      break;
+    }
+    if (pools.length === 0) break;
+    for (const row of pools) {
+      const sized = readAmmPool(row);
+      if (sized) out.push(sized);
+    }
+    if (pools.length < AMM_PAGE) break;
+  }
+  return { pools: out, complete };
+}
+
 async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
   const hit = await cacheMatch(runtime, XRPL_TOKENS_KEY);
   if (hit) return { res: hit, hit: true };
   const res = await dedupe(XRPL_TOKENS_KEY, async () => {
-    const body = await fetchJson('https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h', runtime);
-    const tokens = slimXrplTokens(body);
+    const body = await fetchJson(XRPLMETA_TOKENS, runtime);
+    const { pools, complete } = await fetchAmmPools(runtime);
+    const tokens = rankXrplTokens(body, pools);
+    const ttl = complete ? XRPL_TOKENS_TTL : 120;
     const out = new Response(JSON.stringify({ updated: Math.floor(Date.now() / 1000), tokens }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${XRPL_TOKENS_TTL}` },
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ttl}` },
     });
     await cachePut(runtime, XRPL_TOKENS_KEY, out.clone());
     return out;

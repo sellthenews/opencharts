@@ -344,6 +344,15 @@ export interface XrplTokenRow {
   name: string | null;
   icon: string | null;
   volume: number;
+  /** Sum of the token's AMM pools, both sides, valued in XRP. 0 when it has none. */
+  ammXrp: number;
+}
+
+export interface AmmPoolSize {
+  id: string;
+  xrp: number;
+  asset1: { currency: string; issuer: string | null };
+  asset2: { currency: string; issuer: string | null };
 }
 
 function decodeCurrencyCode(code: string): string {
@@ -357,8 +366,17 @@ function decodeCurrencyCode(code: string): string {
   return text && /^[A-Za-z0-9]{1,20}$/.test(text) ? text : code;
 }
 
-/** Keep the fields the token search needs, highest 24h volume first. */
-export function slimXrplTokens(body: unknown): XrplTokenRow[] {
+const XRPL_TOKEN_LIMIT = 400;
+
+function tokenKey(currency: string, issuer: string): string {
+  return `${currency.toUpperCase()}:${issuer}`;
+}
+
+function isNativeXrp(side: { currency: string; issuer: string | null }): boolean {
+  return side.currency.toUpperCase() === 'XRP' && !side.issuer;
+}
+
+function parseXrplMeta(body: unknown): XrplTokenRow[] {
   const tokens = body && typeof body === 'object' ? (body as { tokens?: unknown }).tokens : null;
   if (!Array.isArray(tokens)) return [];
   const out: XrplTokenRow[] = [];
@@ -378,8 +396,68 @@ export function slimXrplTokens(body: unknown): XrplTokenRow[] {
       name: typeof name === 'string' && name.trim() ? name.trim() : null,
       icon: typeof icon === 'string' && icon.startsWith('https://') ? icon : null,
       volume: Number.isFinite(volume) ? volume : 0,
+      ammXrp: 0,
     });
   }
-  out.sort((a, b) => b.volume - a.volume);
-  return out.slice(0, 400);
+  return out;
+}
+
+function compareTokens(a: XrplTokenRow, b: XrplTokenRow): number {
+  const aAmm = a.ammXrp > 0;
+  const bAmm = b.ammXrp > 0;
+  if (aAmm !== bAmm) return aAmm ? -1 : 1;
+  if (a.ammXrp !== b.ammXrp) return b.ammXrp - a.ammXrp;
+  return b.volume - a.volume || a.code.localeCompare(b.code);
+}
+
+/** Keep the fields the token search needs. Volume order is the fallback when AMM sizes are missing. */
+export function slimXrplTokens(body: unknown): XrplTokenRow[] {
+  const out = parseXrplMeta(body);
+  out.sort(compareTokens);
+  return out.slice(0, XRPL_TOKEN_LIMIT);
+}
+
+export function readAmmPool(row: unknown): AmmPoolSize | null {
+  if (!row || typeof row !== 'object') return null;
+  const pool = row as { ammAccount?: unknown; _id?: unknown; apy7d?: { liquidity?: unknown }; asset1?: { currency?: unknown; issuer?: unknown }; asset2?: { currency?: unknown; issuer?: unknown } };
+  const id = String(pool.ammAccount || pool._id || '');
+  const xrp = Number(pool.apy7d?.liquidity);
+  const side = (asset: { currency?: unknown; issuer?: unknown } | undefined) => {
+    const currency = String(asset?.currency ?? '');
+    const issuer = asset?.issuer && asset.issuer !== 'XRPL' ? String(asset.issuer) : null;
+    return { currency, issuer };
+  };
+  const asset1 = side(pool.asset1);
+  const asset2 = side(pool.asset2);
+  if (!id || !asset1.currency || !asset2.currency || !(xrp > 0)) return null;
+  return { id, xrp, asset1, asset2 };
+}
+
+/** Tokens with AMM liquidity first (sum of each token's pools, in XRP), then the rest by 24h volume. */
+export function rankXrplTokens(body: unknown, pools: AmmPoolSize[]): XrplTokenRow[] {
+  const byKey = new Map<string, XrplTokenRow>();
+  for (const row of parseXrplMeta(body)) byKey.set(tokenKey(row.currency, row.issuer), row);
+  const seen = new Set<string>();
+  for (const pool of pools) {
+    if (!pool.id || seen.has(pool.id) || !(pool.xrp > 0)) continue;
+    seen.add(pool.id);
+    for (const side of [pool.asset1, pool.asset2]) {
+      if (isNativeXrp(side) || !side.issuer || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(side.issuer)) continue;
+      const key = tokenKey(side.currency, side.issuer);
+      const hit = byKey.get(key);
+      if (hit) hit.ammXrp += pool.xrp;
+      else {
+        byKey.set(key, {
+          currency: side.currency,
+          issuer: side.issuer,
+          code: decodeCurrencyCode(side.currency),
+          name: null,
+          icon: null,
+          volume: 0,
+          ammXrp: pool.xrp,
+        });
+      }
+    }
+  }
+  return [...byKey.values()].sort(compareTokens).slice(0, XRPL_TOKEN_LIMIT);
 }

@@ -9,7 +9,9 @@ import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { formatPairLabel } from './sources';
-import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
+import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
+import { rememberDexPair } from './sources/dex';
+import { loadXrplTokenPairs } from './dex/xrpl-tokens';
 import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
 
@@ -171,6 +173,8 @@ export class WatchlistPanel {
   private menu: HTMLElement | null = null;
   private dragging: { kind: 'item' | 'section'; id: string; section?: string } | null = null;
   private marketTab: 'all' | 'xrpl' | 'rwa' | 'xahau' = 'all';
+  private xrplDirectory: DexPairRef[] | null = null;
+  private xrplDirectoryLoading = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -749,11 +753,12 @@ export class WatchlistPanel {
         </div>`;
       })
       .join('');
+    const directory = this.marketTab === 'xrpl' ? this.xrplDirectoryRows() : '';
     const rwaBody = `${this.rowHtml({ sourceId: 'dex', pairId: XRPL_DEFAULT_PAIR.id }, '')}<p class="mkt-more">More verified RWA coming</p>`;
     const xahauBody = CURATED_XAHAU_PAIRS.map((pair) => this.rowHtml({ sourceId: 'dex', pairId: pair.id }, '')).join('')
       || `<p class="watch-empty">${escapeHtml(XAHAU_DEFAULT_PAIR.label)}</p>`;
     const watchBody = `${loose || (!list.sections.length ? `<p class="watch-empty">${t('watch.empty')}</p>` : '')}<div class="watch-loose"></div>${sections}`;
-    const body = this.marketTab === 'rwa' ? rwaBody : this.marketTab === 'xahau' ? xahauBody : watchBody;
+    const body = this.marketTab === 'rwa' ? rwaBody : this.marketTab === 'xahau' ? xahauBody : this.marketTab === 'xrpl' ? (directory || watchBody) : watchBody;
     const tab = (id: typeof this.marketTab, label: string) =>
       `<button type="button" data-market-tab="${id}" class="${this.marketTab === id ? 'is-on' : ''}" aria-pressed="${this.marketTab === id ? 'true' : 'false'}">${label}</button>`;
     const marketTabs = `<div class="market-tabs" role="tablist">${tab('all', 'All')}${tab('xrpl', 'XRPL DEX')}${tab('rwa', 'Tokenized Stocks (RWA)')}${tab('xahau', 'Xahau')}</div>`;
@@ -775,6 +780,35 @@ export class WatchlistPanel {
     hydrateAssetIcons(this.root);
     this.paintAssetStrip(list);
     this.paintPhoneAssets(list);
+  }
+
+  private ensureXrplDirectory(): void {
+    if (this.xrplDirectory || this.xrplDirectoryLoading) return;
+    this.xrplDirectoryLoading = true;
+    void loadXrplTokenPairs().then((pairs) => {
+      for (const pair of pairs) rememberDexPair(pair);
+      this.xrplDirectory = pairs;
+      this.xrplDirectoryLoading = false;
+      if (this.marketTab === 'xrpl') this.render();
+    });
+  }
+
+  private xrplDirectoryRows(): string {
+    this.ensureXrplDirectory();
+    const pairs = this.xrplDirectory;
+    if (!pairs?.length) return '';
+    return pairs
+      .map((pair) => {
+        const label = pair.label;
+        return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
+      ${assetIconHtml('dex', pair.id, label)}
+      <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>
+      <span class="watch-ex">DEX</span>
+      <span class="watch-last">—</span>
+      <span class="watch-chg">—</span>
+    </button>`;
+      })
+      .join('');
   }
 
   private paintPhoneChange(item: WatchItem, ticker: Ticker): void {

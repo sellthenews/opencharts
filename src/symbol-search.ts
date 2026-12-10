@@ -17,6 +17,7 @@ import { searchDexSymbols } from './sources/dex';
 import { DEX_NETWORKS, loadDexNetworkId } from './sources/dex-networks';
 import { exchangeMeta, listingMeta } from './sources/exchange-meta';
 import { lookupDexPair } from './sources/dex';
+import { pairIdentityKey } from './sources/ledger-tokens';
 import { pairVerificationBadge } from './dex/token-verification';
 import { isKeptMarket } from './state-version';
 
@@ -236,17 +237,28 @@ export function initSymbolSearch(opts: {
   let dexFor = '';
   let dexNet = '';
 
-  function mergeHits(local: SymbolInfo[], remote: SymbolInfo[]): SymbolInfo[] {
-    const seen = new Set(local.map((s) => `${s.sourceId}:${s.id.toLowerCase()}`));
-    const extra: SymbolInfo[] = [];
-    for (const item of remote) {
-      const key = `${item.sourceId}:${item.id.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      extra.push(item);
-    }
-    const cap = remote.length > 20 ? 250 : 100;
-    return [...local, ...extra].slice(0, cap);
+  function marketKey(item: SymbolInfo): string {
+    const idKey = `${item.sourceId}:${item.id.toLowerCase()}`;
+    if (item.sourceId !== 'dex') return idKey;
+    const ref = lookupDexPair(item.id);
+    return ref ? pairIdentityKey(ref) : idKey;
+  }
+
+  function mergeHits(primary: SymbolInfo[], extra: SymbolInfo[]): SymbolInfo[] {
+    const seen = new Set<string>();
+    const out: SymbolInfo[] = [];
+    const add = (item: SymbolInfo) => {
+      const idKey = `${item.sourceId}:${item.id.toLowerCase()}`;
+      const market = marketKey(item);
+      if (seen.has(idKey) || seen.has(market)) return;
+      seen.add(idKey);
+      seen.add(market);
+      out.push(item);
+    };
+    for (const item of primary) add(item);
+    for (const item of extra) add(item);
+    const cap = primary.length > 20 ? 250 : 100;
+    return out.slice(0, cap);
   }
 
   function dexSearchEnabled(): boolean {
@@ -357,7 +369,7 @@ export function initSymbolSearch(opts: {
     const loaded = items.length > 0;
     const remoteDex = loaded && dexFor === q && dexNet === dexNetworkId() ? dexHits : [];
 
-    visible = mergeHits(local, remoteDex);
+    visible = remoteDex.length ? mergeHits(remoteDex, local) : local;
     if (active >= visible.length) active = 0;
     if (!visible.length) {
       opts.results.innerHTML = `<p class="sym-empty">${escapeHtml(items.length ? t('sym.noResults') : t('sym.loading'))}</p>`;
