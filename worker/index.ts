@@ -839,6 +839,7 @@ async function cachedXrplTokens(runtime: WorkerRuntime, env?: Env): Promise<Mark
     }
     const ttl = amm === 'ranked' ? XRPL_TOKENS_TTL : amm === 'stale' ? XRPL_TOKENS_STALE_TTL : XRPL_TOKENS_RETRY_TTL;
     const out = tokenResponse(tokens, ttl, amm, upstream);
+    if (amm === 'ranked') out.headers.set('Cache-Control', `public, max-age=${ttl}, stale-while-revalidate=86400`);
     await cachePut(runtime, XRPL_TOKENS_KEY, out.clone());
     if (amm === 'ranked') await cachePut(runtime, XRPL_TOKENS_GOOD_KEY, tokenResponse(tokens, XRPL_TOKENS_GOOD_TTL, 'ranked', upstream).clone());
     return out;
