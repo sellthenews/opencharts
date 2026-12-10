@@ -364,6 +364,7 @@ export const messages: Record<string, string> = {
     'acct.worth': 'Value',
     'acct.gain': 'Total profit',
     'acct.realizedProfit': 'Realized profit',
+    'acct.unrealizedProfit': 'Unrealized profit',
     'acct.potentialProfit': 'Potential profit',
     'acct.portfolio': 'Portfolio value',
     'acct.totalPnl': 'Total PnL',

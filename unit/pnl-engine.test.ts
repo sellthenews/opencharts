@@ -243,8 +243,63 @@ test('a payment that only sends tokens and XRP is not a sale', () => {
   const usd = row(report, 'USD');
   assert.equal(usd.remaining, 12);
   assert.equal(usd.realizedXrp, 0);
-  assert.equal(usd.unrealizedXrp, 12);
+  // 4 of the 6 returned tokens refill the away pool at the original cost. The other 2 are new.
+  assert.equal(usd.basisRestored, 4);
+  assert.equal(usd.basisQty, 10);
+  assert.equal(usd.giftQty, 2);
+  assert.equal(usd.basisPerUnit, 1);
+  assert.equal(usd.unrealizedXrp, 20);
   assert.equal(report.closedTrades, 0);
+});
+
+test('a plain transfer out and back carries the average cost', () => {
+  const round = computePnl({
+    address: ACCOUNT,
+    txs: [
+      fill({ ledger: 1, legs: [iou('USD', 10), xrp(-20)] }),
+      fill({ ledger: 2, type: 'Payment', legs: [iou('USD', -10)] }),
+      fill({ ledger: 3, type: 'Payment', legs: [iou('USD', 10)] }),
+    ],
+    marks: { [assetKey({ currency: 'USD', issuer: ISSUER })]: 3 },
+  });
+  const usd = row(round, 'USD');
+  assert.equal(usd.basisRestored, 10);
+  assert.equal(usd.basisQty, 10);
+  assert.equal(usd.giftQty, 0);
+  assert.equal(usd.basisPerUnit, 2);
+  assert.equal(usd.realizedXrp, 0);
+  assert.equal(usd.unrealizedXrp, 10);
+  assert.equal(usd.bought, 10);
+
+  const extra = computePnl({
+    address: ACCOUNT,
+    txs: [
+      fill({ ledger: 1, legs: [iou('USD', 10), xrp(-20)] }),
+      fill({ ledger: 2, type: 'Payment', legs: [iou('USD', -10)] }),
+      fill({ ledger: 3, type: 'Payment', legs: [iou('USD', 14)] }),
+      fill({ ledger: 4, legs: [iou('USD', -10), xrp(30)] }),
+    ],
+  });
+  const sold = row(extra, 'USD');
+  assert.equal(sold.basisRestored, 10);
+  // The sale takes the 4 gifted tokens first and does not book them. The other 6 use the restored cost of 2.
+  assert.equal(sold.realizedXrp, 6);
+  assert.equal(extra.closedTrades, 1);
+
+  const gifted = computePnl({
+    address: ACCOUNT,
+    txs: [
+      fill({ ledger: 1, type: 'Payment', legs: [iou('USD', 8)] }),
+      fill({ ledger: 2, type: 'Payment', legs: [iou('USD', -8)] }),
+      fill({ ledger: 3, type: 'Payment', legs: [iou('USD', 8)] }),
+    ],
+    marks: { [assetKey({ currency: 'USD', issuer: ISSUER })]: 4 },
+  });
+  const gift = row(gifted, 'USD');
+  assert.equal(gift.basisRestored, 0);
+  assert.equal(gift.basisQty, 0);
+  assert.equal(gift.giftQty, 8);
+  assert.equal(gift.unrealizedXrp, 0);
 });
 
 test('live balances override the reconstructed remainder', () => {

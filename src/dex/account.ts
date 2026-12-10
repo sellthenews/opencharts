@@ -117,16 +117,19 @@ export async function fetchAccount(ledger: LedgerId, account: string): Promise<A
 
 export async function fetchOpenOffers(ledger: LedgerId, account: string): Promise<OpenOffer[]> {
   const n = net(ledger);
-  const res = await ledgerRpc<{ offers?: Array<{ seq: number; flags: number; taker_gets: LedgerAmount; taker_pays: LedgerAmount }> }>(n, 'account_offers', {
-    account,
-    ledger_index: 'validated',
-    limit: 200,
-  });
   const out: OpenOffer[] = [];
-  for (const o of res.offers ?? []) {
-    const gets = amountValue(o.taker_gets, n.native);
-    const pays = amountValue(o.taker_pays, n.native);
-    if (gets && pays) out.push({ seq: o.seq, flags: o.flags, gets, pays });
+  let marker: unknown;
+  for (let page = 0; page < 25; page++) {
+    const params: Record<string, unknown> = { account, ledger_index: 'validated', limit: 400 };
+    if (marker != null) params.marker = marker;
+    const res = await ledgerRpc<{ offers?: Array<{ seq: number; flags: number; taker_gets: LedgerAmount; taker_pays: LedgerAmount }>; marker?: unknown }>(n, 'account_offers', params);
+    for (const o of res.offers ?? []) {
+      const gets = amountValue(o.taker_gets, n.native);
+      const pays = amountValue(o.taker_pays, n.native);
+      if (gets && pays) out.push({ seq: o.seq, flags: o.flags, gets, pays });
+    }
+    if (res.marker == null) break;
+    marker = res.marker;
   }
   return out;
 }
