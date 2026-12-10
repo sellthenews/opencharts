@@ -102,6 +102,21 @@ const TABS = ['chart', 'markets', 'pnl'] as const;
 type XappTab = (typeof TABS)[number];
 
 export function initXappChrome(): void {
+  document.querySelector('#legal-overlay-close')?.addEventListener('click', () => {
+    const root = document.querySelector<HTMLElement>('#legal-overlay');
+    const frame = document.querySelector<HTMLIFrameElement>('#legal-overlay-frame');
+    if (root) root.hidden = true;
+    if (frame) frame.src = 'about:blank';
+  });
+  for (const [id, title, href] of [
+    ['#settings-privacy', 'Privacy', './privacy.html'],
+    ['#settings-terms', 'Terms', './terms.html'],
+  ] as const) {
+    document.querySelector(id)?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      openLegalOverlay(title, new URL(href, location.href).href);
+    });
+  }
   if (!xappActive()) return;
   const root = document.documentElement;
   root.classList.add('xapp');
@@ -138,21 +153,6 @@ export function initXappChrome(): void {
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
   });
-  document.querySelector('#legal-overlay-close')?.addEventListener('click', () => {
-    const root = document.querySelector<HTMLElement>('#legal-overlay');
-    const frame = document.querySelector<HTMLIFrameElement>('#legal-overlay-frame');
-    if (root) root.hidden = true;
-    if (frame) frame.src = 'about:blank';
-  });
-  for (const [id, title, href] of [
-    ['#settings-privacy', 'Privacy', './privacy.html'],
-    ['#settings-terms', 'Terms', './terms.html'],
-  ] as const) {
-    document.querySelector(id)?.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      openLegalOverlay(title, new URL(href, location.href).href);
-    });
-  }
   document.addEventListener(
     'click',
     (ev) => {
