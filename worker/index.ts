@@ -17,8 +17,9 @@ import {
   allowBurst,
   buildXahauPairs,
   rankXrplTokens,
-  readAmmPool,
-  type AmmPoolSize,
+  readTokenLiquidity,
+  type TokenLiquidity,
+  type XrplTokenRow,
   beyondDemoHistory,
   geckoPolicy,
   ledgerTtl,
@@ -362,6 +363,8 @@ function marketResponse(result: MarketResult, origin: string | null, clientCap?:
   if (upstream) headers.set('X-Swapwick-Upstream', upstream);
   const fallback = res.headers.get('X-Swapwick-Fallback');
   if (fallback) headers.set('X-Swapwick-Fallback', fallback);
+  const amm = res.headers.get('X-Swapwick-Amm');
+  if (amm) headers.set('X-Swapwick-Amm', amm);
   headers.set('X-Swapwick-Cache', hit ? 'HIT' : 'MISS');
   applyCors(headers, origin, ctx);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
@@ -704,11 +707,15 @@ async function peekRoute(route: MarketRoute, runtime: WorkerRuntime): Promise<Re
 
 const XAHAU_PAIRS_KEY = 'https://opencharts-proxy.cache/dex/xahau/pairs/v1';
 const XAHAU_PAIRS_TTL = 1800;
-const XRPL_TOKENS_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v2';
+const XRPL_TOKENS_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v3';
+const XRPL_TOKENS_GOOD_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v3/ranked';
 const XRPL_TOKENS_TTL = 6 * 60 * 60;
+const XRPL_TOKENS_GOOD_TTL = 7 * 24 * 60 * 60;
+const XRPL_TOKENS_RETRY_TTL = 120;
+const XRPL_TOKENS_STALE_TTL = 300;
 const XRPLMETA_TOKENS = 'https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h';
-const AMM_PAGE = 100;
-const AMM_PAGES = 12;
+const XRPLTO_TOKENS = 'https://api.xrpl.to/v1/tokens?sort=tvl&limit=100&sortType=desc';
+const XRPLTO_UA = 'Swapwick/1.0 (+https://swapwick.com)';
 
 async function fetchJson(url: string, runtime: WorkerRuntime): Promise<unknown> {
   const f = runtime.fetch ?? fetch;
@@ -745,37 +752,64 @@ async function cachedXahauPairs(runtime: WorkerRuntime): Promise<MarketResult> {
   return { res: res.clone(), hit: false };
 }
 
-async function fetchAmmPools(runtime: WorkerRuntime): Promise<{ pools: AmmPoolSize[]; complete: boolean }> {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function tokenResponse(tokens: XrplTokenRow[], ttl: number, amm: 'ranked' | 'stale' | 'none'): Response {
+  return new Response(JSON.stringify({ updated: Math.floor(Date.now() / 1000), tokens }), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${ttl}`,
+      'X-Swapwick-Amm': amm,
+    },
+  });
+}
+
+function hasAmmSize(tokens: XrplTokenRow[]): boolean {
+  return tokens.some((row) => row.ammXrp > 0);
+}
+
+async function readRankedTokens(runtime: WorkerRuntime): Promise<XrplTokenRow[] | null> {
+  const hit = await cacheMatch(runtime, XRPL_TOKENS_GOOD_KEY);
+  if (!hit) return null;
+  try {
+    const body = (await hit.json()) as { tokens?: XrplTokenRow[] };
+    if (!Array.isArray(body.tokens) || !hasAmmSize(body.tokens)) return null;
+    return body.tokens;
+  } catch {
+    return null;
+  }
+}
+
+/** One bulk TVL list. A 429/403/5xx is retried; a miss returns null so the last ranking can stay. */
+async function fetchTokenLiquidity(runtime: WorkerRuntime): Promise<TokenLiquidity[] | null> {
   const f = runtime.fetch ?? fetch;
-  const out: AmmPoolSize[] = [];
-  let complete = true;
-  for (let page = 0; page < AMM_PAGES; page++) {
-    const url = `https://api.xrpl.to/v1/amm?sort=liquidity&limit=${AMM_PAGE}&offset=${page * AMM_PAGE}`;
-    let body: unknown = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await f(url, { headers: { Accept: 'application/json', 'User-Agent': UA } });
-      if (res.status === 429 && attempt < 2) {
-        const waitSec = Number(res.headers.get('retry-after') || '2');
-        await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(waitSec, 1), 5) * 1000));
+  let wait = 200;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await f(XRPLTO_TOKENS, { headers: { Accept: 'application/json', 'User-Agent': XRPLTO_UA } });
+      if (res.status === 429 || res.status === 403 || res.status >= 500) {
+        if (attempt < 3) {
+          await sleep(wait);
+          wait = Math.min(wait * 3, 1500);
+        }
         continue;
       }
-      if (!res.ok) break;
-      body = await res.json();
-      break;
+      if (!res.ok) return null;
+      const body = (await res.json()) as { tokens?: unknown };
+      if (!Array.isArray(body.tokens)) return null;
+      const sizes = body.tokens.map(readTokenLiquidity).filter((row): row is TokenLiquidity => row !== null);
+      return sizes.length ? sizes : null;
+    } catch {
+      if (attempt < 3) {
+        await sleep(wait);
+        wait = Math.min(wait * 3, 1500);
+      }
     }
-    const pools = body && typeof body === 'object' ? (body as { pools?: unknown }).pools : null;
-    if (!Array.isArray(pools)) {
-      complete = false;
-      break;
-    }
-    if (pools.length === 0) break;
-    for (const row of pools) {
-      const sized = readAmmPool(row);
-      if (sized) out.push(sized);
-    }
-    if (pools.length < AMM_PAGE) break;
   }
-  return { pools: out, complete };
+  return null;
 }
 
 async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
@@ -783,14 +817,20 @@ async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
   if (hit) return { res: hit, hit: true };
   const res = await dedupe(XRPL_TOKENS_KEY, async () => {
     const body = await fetchJson(XRPLMETA_TOKENS, runtime);
-    const { pools, complete } = await fetchAmmPools(runtime);
-    const tokens = rankXrplTokens(body, pools);
-    const ttl = complete ? XRPL_TOKENS_TTL : 120;
-    const out = new Response(JSON.stringify({ updated: Math.floor(Date.now() / 1000), tokens }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${ttl}` },
-    });
+    const sizes = await fetchTokenLiquidity(runtime);
+    let tokens = rankXrplTokens(body, sizes ?? []);
+    let amm: 'ranked' | 'stale' | 'none' = hasAmmSize(tokens) ? 'ranked' : 'none';
+    if (amm === 'none') {
+      const previous = await readRankedTokens(runtime);
+      if (previous) {
+        tokens = previous;
+        amm = 'stale';
+      }
+    }
+    const ttl = amm === 'ranked' ? XRPL_TOKENS_TTL : amm === 'stale' ? XRPL_TOKENS_STALE_TTL : XRPL_TOKENS_RETRY_TTL;
+    const out = tokenResponse(tokens, ttl, amm);
     await cachePut(runtime, XRPL_TOKENS_KEY, out.clone());
+    if (amm === 'ranked') await cachePut(runtime, XRPL_TOKENS_GOOD_KEY, tokenResponse(tokens, XRPL_TOKENS_GOOD_TTL, 'ranked').clone());
     return out;
   });
   return { res: res.clone(), hit: false };

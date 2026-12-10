@@ -1329,36 +1329,44 @@ test('swapwick.com outside /api can be shielded, and /api is the Worker', async 
   assert.match(api.headers.get('Content-Security-Policy') ?? '', /default-src 'none'/);
 });
 
-test('XRPL token list ranks AMM liquidity ahead of volume and is cached', async () => {
+const META_TOKENS = {
+  tokens: [
+    { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', meta: { token: { name: 'Phoenix', icon: 'https://s2.xrplmeta.org/icon/phnix.png' } }, metrics: { volume_24h: '10' } },
+    { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', meta: { token: { name: 'Ripple USD' } }, metrics: { volume_24h: '99' } },
+    { currency: '534F4C4F00000000000000000000000000000000', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', meta: { token: { name: 'Sologenic' } }, metrics: { volume_24h: '50' } },
+  ],
+};
+
+const TVL_TOKENS = {
+  tokens: [
+    { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', tvl: 5000, name: 'Phoenix', vol24hxrp: 1 },
+    { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', tvl: 10, name: 'Ripple USD', vol24hxrp: 99 },
+  ],
+};
+
+test('XRPL token list ranks one TVL page ahead of volume and is cached', async () => {
   let metaCalls = 0;
   let ammCalls = 0;
   const runtime = {
     cache: memoryCache(),
-    fetch: async (input: RequestInfo | URL) => {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('api.xrpl.to')) {
         ammCalls += 1;
-        const pools = url.includes('offset=0')
-          ? [
-              { ammAccount: 'rPhnixPoolxxxxxxxxxxxxxxxxxxxx', asset1: { currency: 'XRP', issuer: 'XRPL' }, asset2: { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN' }, apy7d: { liquidity: 5000 } },
-              { ammAccount: 'rRlusdPoolxxxxxxxxxxxxxxxxxxxx', asset1: { currency: 'XRP', issuer: 'XRPL' }, asset2: { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' }, apy7d: { liquidity: 10 } },
-            ]
-          : [];
-        return new Response(JSON.stringify({ pools }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        assert.match(url, /\/v1\/tokens\?/);
+        assert.match(url, /sort=tvl/);
+        assert.doesNotMatch(url, /offset=/);
+        assert.match(new Headers(init?.headers).get('user-agent') ?? '', /Swapwick\/1\.0/);
+        return new Response(JSON.stringify(TVL_TOKENS), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       assert.match(url, /s1\.xrplmeta\.org\/tokens/);
       metaCalls += 1;
-      return new Response(JSON.stringify({
-        tokens: [
-          { currency: '50484E4958000000000000000000000000000000', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', meta: { token: { name: 'Phoenix', icon: 'https://s2.xrplmeta.org/icon/phnix.png' } }, metrics: { volume_24h: '10' } },
-          { currency: '524C555344000000000000000000000000000000', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', meta: { token: { name: 'Ripple USD' } }, metrics: { volume_24h: '99' } },
-          { currency: '534F4C4F00000000000000000000000000000000', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', meta: { token: { name: 'Sologenic' } }, metrics: { volume_24h: '50' } },
-        ],
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(META_TOKENS), { status: 200, headers: { 'Content-Type': 'application/json' } });
     },
   };
   const res = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
   assert.equal(res.status, 200);
+  assert.equal(res.headers.get('X-Swapwick-Amm'), 'ranked');
   const body = await res.json() as { tokens: { issuer: string; code: string; volume: number; ammXrp: number }[] };
   assert.equal(body.tokens[0]?.code, 'PHNIX');
   assert.equal(body.tokens[0]?.ammXrp, 5000);
@@ -1370,4 +1378,51 @@ test('XRPL token list ranks AMM liquidity ahead of volume and is cached', async 
   assert.equal(again.headers.get('X-Swapwick-Cache'), 'HIT');
   assert.equal(metaCalls, 1);
   assert.equal(ammCalls, 1);
+});
+
+test('a failed AMM refresh keeps the last ranking instead of caching zeros', async () => {
+  const store = new Map<string, Response>();
+  const cache = {
+    match: async (r: Request) => store.get(String(r.url))?.clone(),
+    put: async (r: Request, res: Response) => {
+      store.set(String(r.url), res.clone());
+    },
+  } as unknown as Cache;
+  let failLiquidity = false;
+  let liquidityCalls = 0;
+  const runtime = {
+    cache,
+    fetch: async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('api.xrpl.to')) {
+        liquidityCalls += 1;
+        if (failLiquidity) return new Response('{"error":"rate"}', { status: 429, headers: { 'Content-Type': 'application/json', 'retry-after': '0' } });
+        return new Response(JSON.stringify(TVL_TOKENS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(META_TOKENS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  };
+  const first = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  const ranked = await first.json() as { tokens: { code: string; ammXrp: number }[] };
+  assert.equal(ranked.tokens[0]?.ammXrp, 5000);
+  for (const key of [...store.keys()]) if (!key.includes('/ranked')) store.delete(key);
+  failLiquidity = true;
+  const before = liquidityCalls;
+  const second = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  assert.equal(second.headers.get('X-Swapwick-Amm'), 'stale');
+  assert.match(second.headers.get('Cache-Control') ?? '', /max-age=300/);
+  const kept = await second.json() as { tokens: { code: string; ammXrp: number }[] };
+  assert.equal(kept.tokens[0]?.code, 'PHNIX');
+  assert.equal(kept.tokens[0]?.ammXrp, 5000);
+  assert.ok(kept.tokens.some((row) => row.ammXrp > 0));
+  assert.ok(liquidityCalls > before);
+
+  store.clear();
+  const cold = await handleRequest(req('/dex/xrpl/tokens', { origin: PAGES }), runtime);
+  assert.equal(cold.headers.get('X-Swapwick-Amm'), 'none');
+  assert.match(cold.headers.get('Cache-Control') ?? '', /max-age=120/);
+  const zeros = await cold.json() as { tokens: { ammXrp: number }[] };
+  assert.ok(zeros.tokens.length > 0);
+  assert.ok(zeros.tokens.every((row) => row.ammXrp === 0));
+  assert.ok(![...store.keys()].some((key) => key.includes('/ranked')));
 });
