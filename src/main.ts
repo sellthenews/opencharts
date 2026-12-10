@@ -1931,33 +1931,31 @@ function setDexMode(on: boolean, restore = true, reveal = false): void {
   resizeCharts();
 }
 
-function setMobileTab(tab: string): void {
-  document.querySelectorAll<HTMLButtonElement>('#mobile-nav [data-mobile-tab]').forEach((btn) => {
-    const on = btn.dataset.mobileTab === tab;
+function setDock(id: string): void {
+  document.documentElement.dataset.dock = id;
+  document.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((btn) => {
+    const on = btn.dataset.dock === id;
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  const pnl = document.querySelector<HTMLElement>('#wallet-pnl');
-  const pnlBody = document.querySelector<HTMLElement>('#wallet-pnl-body');
-  if (tab !== 'pnl') {
-    pnl?.classList.add('is-collapsed');
-    if (pnlBody) pnlBody.hidden = true;
-  }
-  if (tab === 'chart') {
-    if (sidebarIsOn()) setSidebar(false);
+  if (id === 'market' || id === 'stars') {
+    document.dispatchEvent(new CustomEvent('opencharts:list-mode', { detail: id === 'stars' ? 'stars' : 'all' }));
+    if (!sidebarIsOn()) setSidebar(true);
     return;
   }
-  document.dispatchEvent(new CustomEvent('opencharts:show-pnl'));
-  if (!sidebarIsOn()) setSidebar(true);
-  pnl?.classList.remove('is-collapsed');
-  if (pnlBody) pnlBody.hidden = false;
-  document.querySelector('#wallet-pnl-toggle')?.setAttribute('aria-expanded', 'true');
+  document.dispatchEvent(new CustomEvent('opencharts:show-account', { detail: id === 'activity' ? 'history' : 'tokens' }));
+  if (sidebarIsOn()) setSidebar(false);
 }
 
 document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
-  const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-mobile-tab]');
-  if (!btn?.dataset.mobileTab) return;
-  setMobileTab(btn.dataset.mobileTab);
+  const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-dock]');
+  if (!btn?.dataset.dock) return;
+  setDock(btn.dataset.dock);
+});
+document.querySelector('#xapp-tabs')?.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-dock]');
+  if (!btn?.dataset.dock) return;
+  setDock(btn.dataset.dock);
 });
 
   void loadChart();

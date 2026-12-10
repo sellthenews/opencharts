@@ -99,9 +99,6 @@ function openLegalOverlay(title: string, href: string): void {
   root.hidden = false;
 }
 
-const TABS = ['chart', 'pnl'] as const;
-type XappTab = (typeof TABS)[number];
-
 export function initXappChrome(): void {
   document.querySelector('#legal-overlay-close')?.addEventListener('click', () => {
     const root = document.querySelector<HTMLElement>('#legal-overlay');
@@ -123,22 +120,7 @@ export function initXappChrome(): void {
   root.classList.add('xapp');
   if (!root.dataset.theme) root.dataset.theme = 'dark';
   root.dataset.xappTab = 'chart';
-  const nav = document.querySelector<HTMLElement>('#xapp-tabs');
-  const paint = (tab: XappTab) => {
-    root.dataset.xappTab = tab;
-    nav?.querySelectorAll<HTMLButtonElement>('[data-xapp-tab]').forEach((btn) => {
-      const on = btn.dataset.xappTab === tab;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    if (tab === 'pnl') document.dispatchEvent(new CustomEvent('opencharts:show-pnl'));
-  };
-  nav?.addEventListener('click', (ev) => {
-    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-tab]');
-    const tab = btn?.dataset.xappTab;
-    if (tab === 'chart' || tab === 'pnl') paint(tab);
-  });
-  paint('chart');
+  root.dataset.dock = 'market';
   document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
