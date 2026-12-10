@@ -7464,8 +7464,10 @@ textarea,
   font-size: 18px;
 }
 
+.acct-worth.up,
 .acct-gain.up,
 .hold-side.up { color: #22c55e; }
+.acct-worth.down,
 .acct-gain.down,
 .hold-side.down { color: #ef4444; }
 
