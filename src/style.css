@@ -8083,6 +8083,10 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     margin-left: 8px;
   }
 
+  html.xapp #ohlc-legend.is-compact {
+    top: 42px;
+  }
+
   #ind-labels,
   .site-foot,
   .wallet-pnl.is-collapsed,
