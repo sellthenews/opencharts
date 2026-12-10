@@ -7347,12 +7347,56 @@ textarea,
 }
 
 .wallet-pnl {
+  display: none;
   flex: 0 0 auto;
   max-height: 38%;
   overflow: auto;
   background: var(--panel);
   border-top: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
+}
+
+.wallet-pnl.is-in-account {
+  display: block;
+  max-height: none;
+  border: 0;
+  background: transparent;
+}
+
+.wallet-pnl.is-in-account #wallet-pnl-toggle {
+  display: none;
+}
+
+.acct-pills {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 8px 0 10px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--bg) 70%, #000);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.acct-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.acct-pills button.is-on {
+  background: color-mix(in srgb, var(--panel) 80%, #fff 12%);
+  box-shadow: inset 0 -2px 0 var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .wallet-pnl.is-collapsed {
@@ -7823,18 +7867,12 @@ html.xapp #xapp-tabs button.is-active {
 }
 
 html.xapp[data-xapp-tab="chart"] .wallet-pnl,
-html.xapp[data-xapp-tab="markets"] .chart-column,
-html.xapp[data-xapp-tab="markets"] #dex-panel,
-html.xapp[data-xapp-tab="markets"] .wallet-pnl,
-html.xapp[data-xapp-tab="swap"] .wallet-pnl,
 html.xapp[data-xapp-tab="pnl"] #sidebar,
-html.xapp[data-xapp-tab="pnl"] #dex-panel,
 html.xapp[data-xapp-tab="pnl"] .chart-column {
   display: none !important;
 }
 
-html.xapp[data-xapp-tab="markets"] #sidebar,
-html.xapp[data-xapp-tab="pnl"] .wallet-pnl {
+html.xapp[data-xapp-tab="pnl"] #dex-panel {
   display: flex !important;
   position: fixed;
   z-index: 30;
