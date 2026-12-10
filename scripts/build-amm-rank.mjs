@@ -21,8 +21,9 @@ for (const row of rows) {
   const currency = String(row.currency ?? '');
   const issuer = String(row.issuer ?? '');
   const ammXrp = Number(row.tvl);
+  const volumeXrp = Number(row.vol24hxrp);
   if (!currency || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(issuer) || !(ammXrp > 0)) continue;
-  tokens.push({ currency, issuer, ammXrp });
+  tokens.push({ currency, issuer, ammXrp, volumeXrp: Number.isFinite(volumeXrp) && volumeXrp > 0 ? volumeXrp : 0 });
 }
 tokens.sort((a, b) => b.ammXrp - a.ammXrp);
 if (tokens.length < 5) {

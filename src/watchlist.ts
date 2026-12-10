@@ -11,7 +11,7 @@ import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { formatPairLabel } from './sources';
 import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
 import { rememberDexPair } from './sources/dex';
-import { loadXrplTokenPairs } from './dex/xrpl-tokens';
+import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
 import { isKeptMarket } from './state-version';
 import { VERIFIED_RWA } from './config/verifiedRWA';
 import { DIRECTORY_ROW_PX, DIRECTORY_WINDOW, directoryWindow } from './watchlist-window';
@@ -804,6 +804,26 @@ export class WatchlistPanel {
     });
   }
 
+  private directoryEntries(): Array<{ label: string } | { pair: DexPairRef }> {
+    const pairs = this.xrplDirectory ?? [];
+    if (!pairs.length) return [];
+    const split = Math.min(xrplVolumeGroupSize(), pairs.length);
+    const entries: Array<{ label: string } | { pair: DexPairRef }> = [];
+    if (split > 0) entries.push({ label: t('watch.topVolume') });
+    for (let i = 0; i < pairs.length; i++) {
+      if (split > 0 && i === split) entries.push({ label: t('watch.byAmm') });
+      const pair = pairs[i];
+      if (pair) entries.push({ pair });
+    }
+    if (split === 0) entries.unshift({ label: t('watch.byAmm') });
+    return entries;
+  }
+
+  private directoryEntryHtml(entry: { label: string } | { pair: DexPairRef }): string {
+    if ('label' in entry) return `<div class="watch-dir-label">${escapeHtml(entry.label)}</div>`;
+    return this.directoryRow(entry.pair);
+  }
+
   private directoryRow(pair: DexPairRef): string {
     const label = pair.label;
     return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
@@ -817,12 +837,12 @@ export class WatchlistPanel {
 
   private xrplDirectoryRows(): string {
     this.ensureXrplDirectory();
-    const pairs = this.xrplDirectory;
-    if (!pairs?.length) return '';
+    const entries = this.directoryEntries();
+    if (!entries.length) return '';
     const body = this.root.querySelector('.watch-body');
-    const { start, end } = directoryWindow(pairs.length, body?.scrollTop ?? 0, this.dirRowPx);
-    const rows = pairs.slice(start, end).map((pair) => this.directoryRow(pair)).join('');
-    return `<div class="watch-dir" style="--dir-count:${pairs.length};--dir-row:${this.dirRowPx}px">
+    const { start, end } = directoryWindow(entries.length, body?.scrollTop ?? 0, this.dirRowPx);
+    const rows = entries.slice(start, end).map((entry) => this.directoryEntryHtml(entry)).join('');
+    return `<div class="watch-dir" style="--dir-count:${entries.length};--dir-row:${this.dirRowPx}px">
       <div class="watch-dir-spacer"></div>
       <div class="watch-dir-window" style="--dir-start:${start}">${rows}</div>
     </div>`;
@@ -833,13 +853,14 @@ export class WatchlistPanel {
     if (!body || body.dataset.dirScroll === '1') return;
     body.dataset.dirScroll = '1';
     body.addEventListener('scroll', () => {
-      if (this.marketTab !== 'xrpl' || !this.xrplDirectory?.length) return;
-      const { start } = directoryWindow(this.xrplDirectory.length, body.scrollTop, this.dirRowPx);
+      const entries = this.directoryEntries();
+      if (this.marketTab !== 'xrpl' || !entries.length) return;
+      const { start } = directoryWindow(entries.length, body.scrollTop, this.dirRowPx);
       const host = body.querySelector<HTMLElement>('.watch-dir-window');
       if (!host || host.style.getPropertyValue('--dir-start') === String(start)) return;
-      const end = Math.min(this.xrplDirectory.length, start + DIRECTORY_WINDOW);
+      const end = Math.min(entries.length, start + DIRECTORY_WINDOW);
       host.style.setProperty('--dir-start', String(start));
-      host.innerHTML = this.xrplDirectory.slice(start, end).map((pair) => this.directoryRow(pair)).join('');
+      host.innerHTML = entries.slice(start, end).map((entry) => this.directoryEntryHtml(entry)).join('');
       hydrateAssetIcons(host);
     });
   }
