@@ -358,6 +358,7 @@ export const messages: Record<string, string> = {
     'acct.hideZero': 'Ukryj zerowe salda',
     'acct.worth': 'Wartość',
     'acct.gain': 'Zysk całkowity',
+    'xapp.searchToken': 'Szukaj tokena',
     'acct.realizedProfit': 'Zysk zrealizowany',
     'acct.unrealizedProfit': 'Zysk niezrealizowany',
     'acct.potentialProfit': 'Potencjalny zysk',

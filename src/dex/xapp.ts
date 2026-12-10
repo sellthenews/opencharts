@@ -149,6 +149,14 @@ export function initXappChrome(): void {
   }
   if (!xappActive()) return;
   const root = document.documentElement;
+  document.querySelector('#xapp-chart-search')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    document.querySelector<HTMLButtonElement>('#pair-btn')?.click();
+  });
+  document.querySelector('#xapp-pair-search')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    document.querySelector<HTMLButtonElement>('#pair-btn')?.click();
+  });
   root.classList.add('xapp');
   document.querySelector('#sheet-card')?.addEventListener('click', () => {
     if (document.documentElement.dataset.xappTab !== 'chart') return;
