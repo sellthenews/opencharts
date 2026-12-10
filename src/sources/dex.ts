@@ -228,10 +228,21 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   const step = bucketSeconds(interval);
   const slow = ledgerUsesSingleProxy();
   const pages = slow ? 1 : opts?.before != null ? 2 : 3;
-  let candles = await candlesFromPool(network, pair, step, pages);
-  if (!candles.length && pair.address && !slow) {
+  // GeckoTerminal OHLCV is the continuous trade series the chart used before the
+  // snapshot/sample path. A short AMM account_tx page is only the fallback: it
+  // must not replace that series, and a ledger error must not skip it.
+  let candles: Candle[] = [];
+  if (pair.address) {
     const fromGecko = await fetchCandlesPreferringGecko(pair, interval, opts);
-    if (fromGecko?.length) candles = fromGecko;
+    if (fromGecko && fromGecko.length >= 2) candles = fromGecko;
+  }
+  if (candles.length < 2) {
+    try {
+      const pool = await candlesFromPool(network, pair, step, pages);
+      if (pool.length > candles.length) candles = pool;
+    } catch {
+      /* keep whatever GeckoTerminal already returned */
+    }
   }
   if (!candles.length) throw new Error('No trade candles');
   candles = sortDedup(candles);

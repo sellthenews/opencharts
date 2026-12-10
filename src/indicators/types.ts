@@ -47,7 +47,7 @@ export const DEFAULT_INDICATORS: IndicatorSettings = {
   ema: { on: false, period: 20 },
   wma: { on: false, period: 20 },
   bb: { on: false, period: 20, std: 2 },
-  volume: { on: true },
+  volume: { on: false },
   vwap: { on: false },
   rsi: { on: false, period: 14 },
   stoch: { on: false, kPeriod: 14, dPeriod: 3 },

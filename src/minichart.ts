@@ -11,7 +11,6 @@ import { candleSeriesOptions, interactionOptions, themeChartOptions, themeChartP
 import { getCachedCandles, setCachedCandles } from './candle-cache';
 import { IndicatorHost } from './indicators/host';
 import { IndicatorHud } from './indicators/ui';
-import { createInstance } from './indicators/settings';
 import type { IndicatorInstance } from './indicators/types';
 
 export interface MiniState {
@@ -22,7 +21,7 @@ export interface MiniState {
 }
 
 function copyIndicators(items: IndicatorInstance[] | undefined): IndicatorInstance[] {
-  if (!items?.length) return [createInstance('volume')];
+  if (!items?.length) return [];
   return items.map((i) => ({ ...i, params: { ...i.params } }));
 }
 

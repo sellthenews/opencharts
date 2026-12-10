@@ -6,6 +6,22 @@ import test from 'node:test';
 import { INDICATOR_PRESETS } from '../src/indicators/types.ts';
 import { indicatorStorageKey, loadIndicatorSettings } from '../src/indicators/settings.ts';
 
+test('a first open has no indicators and a saved set is kept', () => {
+  installMemoryStorage();
+  const pair = 'amm:xrpl:rTest';
+  assert.deepEqual(loadIndicatorSettings('dex', pair).items, []);
+  localStorage.setItem(
+    indicatorStorageKey('dex', pair),
+    JSON.stringify({
+      v: 2,
+      items: [{ id: 'keep', kind: 'ema', visible: true, params: { period: 20 }, style: { color: '#26a69a' } }],
+    }),
+  );
+  assert.deepEqual(loadIndicatorSettings('dex', pair).items.map((item) => item.kind), ['ema']);
+  localStorage.setItem(indicatorStorageKey('dex', pair), JSON.stringify({ v: 2, items: [] }));
+  assert.deepEqual(loadIndicatorSettings('dex', pair).items, []);
+});
+
 test('the removed indicator is not in the catalog', () => {
   assert.equal(INDICATOR_PRESETS.some((preset) => preset.id === 'crypto321-rsi' || /321/i.test(preset.name)), false);
 });
