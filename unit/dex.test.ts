@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { currencyCode, getDexNetwork, rippleToUnix, unixToRipple, amountValue, RIPPLE_EPOCH } from '../src/sources/dex-networks';
-import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, proxyThenOneNode, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, setLedgerLinkForTests, slowLinkFromHints, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { afterCandleLoad, beginCandleLoad, endCandleLoad } from '../src/sources/candle-priority';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
 
@@ -234,6 +235,58 @@ test('the browser race keeps the first good reply and drops a Worker 418', async
   } finally {
     setLedgerFetchForTests(null);
   }
+});
+
+test('a slow link asks the worker, then one public node', async () => {
+  const calls: string[] = [];
+  setLedgerFetchForTests(async (input) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('workers.dev')) return new Response('no', { status: 503 });
+    if (url.includes('fallback.example')) {
+      return new Response(JSON.stringify({ result: { status: 'success', node: 'fallback' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response('unused', { status: 500 });
+  });
+  try {
+    const round = await proxyThenOneNode(
+      ['https://fallback.example/', 'https://other.example/'],
+      { method: 'server_info', params: [{}] },
+      'https://proxy.workers.dev/dex/rpc/xrpl',
+    );
+    assert.equal((round.result as { node?: string } | null)?.node, 'fallback');
+    assert.equal(calls.some((url) => url.includes('other.example')), false);
+    assert.equal(calls.filter((url) => url.includes('workers.dev')).length, 1);
+  } finally {
+    setLedgerFetchForTests(null);
+    setLedgerLinkForTests(null);
+  }
+});
+
+test('slow link hints cover 2g, 3g, slow-4g, save-data, and a slow first RTT', () => {
+  assert.equal(slowLinkFromHints({ effectiveType: '4g' }), false);
+  assert.equal(slowLinkFromHints({ effectiveType: '2g' }), true);
+  assert.equal(slowLinkFromHints({ effectiveType: '3g' }), true);
+  assert.equal(slowLinkFromHints({ effectiveType: 'slow-4g' }), true);
+  assert.equal(slowLinkFromHints({ saveData: true }), true);
+  assert.equal(slowLinkFromHints({ rttMs: 300 }), false);
+  assert.equal(slowLinkFromHints({ rttMs: 301 }), true);
+});
+
+test('the live book waits until the candle load finishes', async () => {
+  beginCandleLoad();
+  let open = false;
+  const pending = afterCandleLoad().then(() => {
+    open = true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(open, false);
+  endCandleLoad();
+  await pending;
+  assert.equal(open, true);
 });
 
 test('account_tx skips the recent-history XRPL node', async () => {

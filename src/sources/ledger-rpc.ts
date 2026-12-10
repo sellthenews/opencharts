@@ -46,6 +46,42 @@ interface RpcEnvelope {
 
 const RPC_TIMEOUT_MS = 8_000;
 const RPC_ATTEMPTS = 3;
+/** One Worker call on a slow link. Fall back to a single public node if it does not answer. */
+const SLOW_PROXY_TIMEOUT_MS = 4_000;
+const SLOW_RTT_MS = 300;
+
+let forcedSlow: boolean | null = null;
+let firstRttMs: number | null = null;
+
+export function slowLinkFromHints(hints: { effectiveType?: string; saveData?: boolean; rttMs?: number | null }): boolean {
+  const type = (hints.effectiveType ?? '').toLowerCase();
+  if (type === 'slow-2g' || type === '2g' || type === '3g' || type === 'slow-4g') return true;
+  if (hints.saveData) return true;
+  return hints.rttMs != null && hints.rttMs > SLOW_RTT_MS;
+}
+
+function connectionSaysSlow(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean; rtt?: number } }).connection;
+  if (!conn) return false;
+  return slowLinkFromHints({ effectiveType: conn.effectiveType, saveData: conn.saveData, rttMs: typeof conn.rtt === 'number' ? conn.rtt : null });
+}
+
+function noteLedgerRtt(ms: number): void {
+  if (firstRttMs != null || !Number.isFinite(ms) || ms < 0) return;
+  firstRttMs = ms;
+}
+
+export function ledgerUsesSingleProxy(): boolean {
+  if (forcedSlow != null) return forcedSlow;
+  if (connectionSaysSlow()) return true;
+  return firstRttMs != null && firstRttMs > SLOW_RTT_MS;
+}
+
+export function setLedgerLinkForTests(slow: boolean | null): void {
+  forcedSlow = slow;
+  if (slow == null) firstRttMs = null;
+}
 
 /** Injectable so unit tests can simulate official-node rate limits and a 418 Worker. */
 export let ledgerFetch: typeof fetch = (input, init) => fetch(input, init);
@@ -158,8 +194,8 @@ async function callOfficialRpc(url: string, payload: unknown): Promise<{ ok: tru
   }
 }
 
-async function callWorkerRpc(proxy: string, payload: unknown): Promise<Record<string, unknown>> {
-  const res = await postJson(proxy, payload);
+async function callWorkerRpc(proxy: string, payload: unknown, timeoutMs = RPC_TIMEOUT_MS): Promise<Record<string, unknown>> {
+  const res = await postJson(proxy, payload, timeoutMs);
   if (res.status === 404) throw new Error(DEX_PROXY_MISSING);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${proxy}`);
   const data = (await res.json()) as RpcEnvelope;
@@ -220,17 +256,32 @@ export function firstLedgerAttempt(jobs: Array<Promise<LedgerAttempt>>): Promise
   });
 }
 
+function elapsedMs(started: number): number {
+  return (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started;
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
 /** Browser path: xrpl.ws, xrplcluster, and the Worker proxy (it can reach honeycluster) run together. */
 export async function raceLedgerRound(urls: string[], payload: unknown, proxy: string | null): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   const jobs: Array<Promise<LedgerAttempt>> = urls.map(async (url): Promise<LedgerAttempt> => {
+    const started = nowMs();
     const outcome = await callOfficialRpc(url, payload);
-    if (outcome.ok) return { ok: true, result: outcome.result };
+    if (outcome.ok) {
+      noteLedgerRtt(elapsedMs(started));
+      return { ok: true, result: outcome.result };
+    }
     return { ok: false, retryable: outcome.retryable };
   });
   if (proxy) {
     jobs.push((async () => {
+      const started = nowMs();
       try {
-        return { ok: true, result: await callWorkerRpc(proxy, payload) };
+        const result = await callWorkerRpc(proxy, payload);
+        noteLedgerRtt(elapsedMs(started));
+        return { ok: true, result };
       } catch (err) {
         const message = ledgerErrorMessage(err);
         if (isWorkerOverQuota(message)) return { ok: false, retryable: false };
@@ -239,6 +290,33 @@ export async function raceLedgerRound(urls: string[], payload: unknown, proxy: s
     })());
   }
   return firstLedgerAttempt(jobs);
+}
+
+/**
+ * Slow links use the Worker only (it reaches honeycluster). One public node is
+ * the fallback when that call times out or fails. The other nodes are not raced.
+ */
+export async function proxyThenOneNode(
+  urls: string[],
+  payload: unknown,
+  proxy: string,
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  const started = nowMs();
+  try {
+    const result = await callWorkerRpc(proxy, payload, SLOW_PROXY_TIMEOUT_MS);
+    noteLedgerRtt(elapsedMs(started));
+    return { result, retryable: false };
+  } catch (err) {
+    const message = ledgerErrorMessage(err);
+    const fallback = urls[0];
+    if (!fallback) return { result: null, retryable: !isWorkerOverQuota(message) };
+    const outcome = await callOfficialRpc(fallback, payload);
+    if (outcome.ok) {
+      noteLedgerRtt(elapsedMs(started));
+      return { result: outcome.result, retryable: false };
+    }
+    return { result: null, retryable: outcome.retryable && !isWorkerOverQuota(message) };
+  }
 }
 
 export async function ledgerRpc<T = Record<string, unknown>>(
@@ -255,7 +333,9 @@ export async function ledgerRpc<T = Record<string, unknown>>(
     const proxy = workerRpcUrl(network.id);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const round = await raceLedgerRound(urls, payload, proxy);
+      const round = ledgerUsesSingleProxy() && proxy
+        ? await proxyThenOneNode(urls, payload, proxy)
+        : await raceLedgerRound(urls, payload, proxy);
       if (round.result) return round.result as T;
       lastErr = new Error(`${network.name} RPC unavailable`);
       if (!round.retryable || attempt === attempts - 1) break;

@@ -11,6 +11,7 @@ import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
 import { snapshotOrderBook } from './market-snapshot';
+import { afterCandleLoad } from '../sources/candle-priority';
 import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
 import { engineReason } from './result';
 import {
@@ -265,6 +266,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       bookErr = '';
       if (tab === 'book' || tab === 'trade' || tab === 'swap') render();
     }
+    await afterCandleLoad();
+    if (seq !== pairSeq) return;
     try {
       const next = await fetchOrderBook(ledger, base, quote);
       if (seq !== pairSeq) return;
@@ -1258,11 +1261,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           base = assets.base;
           quote = assets.quote;
           paintPair();
-          void loadIssuerFlags(seq);
           if (visible) {
             void loadBook();
             void refreshAccount();
           }
+          void afterCandleLoad().then(() => {
+            if (seq === pairSeq) void loadIssuerFlags(seq);
+          });
         })
         .catch((err) => {
           bookErr = err instanceof Error ? err.message : String(err);

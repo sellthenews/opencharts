@@ -385,18 +385,21 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
       }
     }
   } else if (pair.kind === 'book') {
-    const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', sampleAttempts));
-    const mid = quote.mid;
-    const buckets = sampleTimes(interval, lastTime, firstPaint ? firstSamples : sampleCount);
+    const history = opts?.before != null;
+    const buckets = sampleTimes(interval, lastTime, history || !firstPaint ? sampleCount : firstSamples);
+    // History is the chart. Do not spend a round trip on the live mid before those samples.
+    let mid: number | null = null;
+    if (!history) {
+      const quote = await retryLedger(() => fetchBookMid(network, pair, 'validated', sampleAttempts));
+      mid = quote.mid;
+    }
     try {
       const samples = await sampleBookPrices(network, pair, buckets, sampleAttempts, sampleDeadline);
-      candles = opts?.before == null ? candlesFromSamples(samples, step) : mergeSamples([], samples);
+      candles = history ? mergeSamples([], samples) : candlesFromSamples(samples, step);
     } catch {
       candles = [];
     }
-    if (mid != null && opts?.before === undefined) {
-      appendLastPrice(candles, lastTime, mid);
-    }
+    if (mid != null && !history) appendLastPrice(candles, lastTime, mid);
     if (!candles.length && mid == null) throw new Error('Order book: no quotes');
   } else {
     throw new Error('Unexpected ledger pair kind');
