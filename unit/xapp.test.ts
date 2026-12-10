@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OFFER_FLAGS } from '../src/dex/tx.ts';
 import { xamanTypeRejected } from '../src/dex/xaman.ts';
-import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
+import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchOuterFeeDrops, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
 
@@ -54,17 +54,28 @@ test('a batch is all-or-nothing and inner transactions are unsigned with a zero 
     Amount: '200000',
     LastLedgerSequence: 99,
   };
-  const batch = buildBatch('rSender', 'xrpl', [offer, fee]);
+  const batch = buildBatch('rSender', 'xrpl', [offer, fee], 3, 10);
   assert.equal(batch.TransactionType, 'Batch');
+  assert.equal(batch.Flags, 0x00010000);
   assert.equal(batch.Flags, BATCH_ALL_OR_NOTHING);
+  assert.equal(batch.Sequence, 3);
+  assert.equal(batch.Fee, '40');
+  assert.equal(batchOuterFeeDrops(10, 2), 40);
+  assert.equal(batchOuterFeeDrops(12, 2), 48);
   assert.equal(batch.NetworkID, undefined);
   const raw = batch.RawTransactions as Array<{ RawTransaction: Record<string, unknown> }>;
   assert.equal(raw.length, 2);
+  assert.equal(raw[0]!.RawTransaction.TransactionType, 'OfferCreate');
+  assert.equal(raw[0]!.RawTransaction.Sequence, 4);
+  assert.equal(raw[1]!.RawTransaction.Sequence, 5);
   assert.equal(raw[0]!.RawTransaction.Flags, OFFER_FLAGS.immediateOrCancel | INNER_BATCH_TXN);
   assert.equal(raw[0]!.RawTransaction.Fee, '0');
   assert.equal(raw[0]!.RawTransaction.SigningPubKey, '');
   assert.equal(raw[0]!.RawTransaction.LastLedgerSequence, undefined);
+  assert.equal(raw[0]!.RawTransaction.TxnSignature, undefined);
   assert.equal(raw[1]!.RawTransaction.TransactionType, 'Payment');
   assert.equal(raw[1]!.RawTransaction.Fee, '0');
+  assert.equal(raw[1]!.RawTransaction.SigningPubKey, '');
   assert.equal(raw[1]!.RawTransaction.Amount, '200000');
+  assert.equal((raw[1]!.RawTransaction.Flags as number) & INNER_BATCH_TXN, INNER_BATCH_TXN);
 });

@@ -33,9 +33,10 @@ import {
   type LedgerId,
   type TxJson,
 } from './tx';
-import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState, xamanTypeRejected } from './xaman';
+import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
 import { batchSupported, buildBatch, xappActive } from './xapp';
+import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../config/fees';
 import { captureReferral, loadReferral } from './referral';
@@ -89,16 +90,40 @@ function rememberDexTab(next: Tab): void {
 }
 
 function num(el: HTMLInputElement | null): number {
-  const v = Number(String(el?.value ?? '').replace(',', '.').replace(/\s/g, ''));
-  return Number.isFinite(v) ? v : NaN;
+  return parseAmount(el?.value ?? '');
 }
 
 function normalizeDecimalInput(input: HTMLInputElement): void {
-  if (!input.value.includes(',') && !/\s/.test(input.value)) return;
+  const raw = input.value;
+  if (!raw) return;
+  const trimmed = raw.trim();
+  const marks = trimmed.match(/[.,]/g) ?? [];
+  if (/[.,]$/.test(trimmed) && marks.length === 1) {
+    const next = trimmed.replace(/[\u00a0\u202f\s]/g, '').replace(',', '.');
+    if (next !== raw) {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      input.value = next;
+      if (start != null && end != null) input.setSelectionRange(start, end);
+    }
+    return;
+  }
+  if (!/[\s\u00a0\u202f,]/.test(raw) && marks.length <= 1) return;
+  const parsed = parseAmount(raw);
+  if (!Number.isFinite(parsed)) return;
+  const plain = formatAmountInput(parsed, 8);
+  if (plain === raw) return;
   const start = input.selectionStart;
   const end = input.selectionEnd;
-  input.value = input.value.replace(',', '.').replace(/\s/g, '');
-  if (start != null && end != null) input.setSelectionRange(start, end);
+  input.value = plain;
+  if (start != null && end != null) input.setSelectionRange(Math.min(start, plain.length), Math.min(end, plain.length));
+}
+
+function unreadableAmount(form: HTMLFormElement, names: string[]): boolean {
+  return names.some((name) => {
+    const el = form.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    return Boolean(el && el.value.trim() && !Number.isFinite(parseAmount(el.value)));
+  });
 }
 
 export interface DexPanelApi {
@@ -592,7 +617,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const s = book ? spread(book) : { bid: null, ask: null };
     const ref = side === 'buy' ? s.ask : s.bid;
     const priceCard = orderType === 'limit'
-      ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? fmt(ref, 8) : ''}" /></div></div>`
+      ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
       : '<input type="hidden" name="slip" value="0.5" />';
     return `<form class="trade-form" data-dex-form="trade" novalidate>
       <div class="trade-side"><button type="button" data-side="buy" class="${side === 'buy' ? 'is-on' : ''}">${escapeHtml(t('dex.buy'))} ${escapeHtml(code(base))}</button><button type="button" data-side="sell" class="${side === 'sell' ? 'is-on' : ''}">${escapeHtml(t('dex.sell'))} ${escapeHtml(code(base))}</button></div>
@@ -727,13 +752,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (active === receiveEl) {
         const got = num(receiveEl);
         const back = payingQuote ? got * unit : got / unit;
-        if (got > 0 && Number.isFinite(back) && back > 0) payEl.value = fmt(back, 8);
+        if (got > 0 && Number.isFinite(back) && back > 0) payEl.value = formatAmountInput(back, 8);
         else if (!(got > 0)) payEl.value = '';
         receive = got;
       } else {
         const out = payingQuote ? pay / unit : pay * unit;
         if (pay > 0 && Number.isFinite(out) && out > 0) {
-          receiveEl.value = fmt(out, 8);
+          receiveEl.value = formatAmountInput(out, 8);
           receive = out;
         } else if (!(pay > 0)) receiveEl.value = '';
       }
@@ -1040,10 +1065,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (active === recvEl) {
         const got = num(recvEl);
         const back = side === 'sell' ? got / price : got * price;
-        payEl.value = got > 0 && Number.isFinite(back) && back > 0 ? fmt(back, 8) : '';
+        payEl.value = got > 0 && Number.isFinite(back) && back > 0 ? formatAmountInput(back, 8) : '';
       } else if (active === payEl) {
         const got = side === 'sell' ? pay * price : pay / price;
-        recvEl.value = pay > 0 && Number.isFinite(got) && got > 0 ? fmt(got, 8) : '';
+        recvEl.value = pay > 0 && Number.isFinite(got) && got > 0 ? formatAmountInput(got, 8) : '';
       }
     }
     const payNow = num(payEl);
@@ -1103,6 +1128,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
+    if (unreadableAmount(form, ['size'])) {
+      signNote = escapeHtml(t('dex.badAmount'));
+      render();
+      return;
+    }
     const size = num(form.querySelector('[name="size"]'));
     try {
       const tx = buildOffer({ ledger, account: addr, side: bookPick.side, base, quote, size, price: bookPick.price, type: 'limit' });
@@ -1124,9 +1154,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
-  function previewTrade(form: HTMLFormElement): void {
+  async function previewTrade(form: HTMLFormElement): Promise<void> {
     const addr = requireAccount();
     if (!addr) return;
+    if (unreadableAmount(form, orderType === 'limit' ? ['pay', 'price', 'receive'] : ['pay', 'receive'])) {
+      signNote = escapeHtml(t('dex.badAmount'));
+      render();
+      return;
+    }
     const pay = num(form.querySelector('[name="pay"]'));
     let price: number;
     const warn: string[] = [];
@@ -1148,6 +1183,20 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     try {
       const tx = buildOffer({ ledger, account: addr, side, base, quote, size, price, type: orderType });
       const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
+      let fee: FeeInstruction | null = null;
+      let feeBanner: string | null = null;
+      if (orderType === 'market') {
+        const payAsset = side === 'buy' ? quote : base;
+        const recvAsset = side === 'buy' ? base : quote;
+        const receive = side === 'buy' ? size : size * price;
+        const paid = side === 'buy' ? pay : size * price;
+        const notional = xrpNotional(payAsset, paid, recvAsset, receive, price);
+        const fees = calcSwapFees(notional > 0 ? notional : (isNative(payAsset, ledger) ? paid : 0), 1, 'market');
+        const trusts = !isNative(payAsset, ledger) && !isNative(recvAsset, ledger) ? await feeWalletTrusts(payAsset) : false;
+        const xrpPerPay = isNative(payAsset, ledger) ? 1 : isNative(recvAsset, ledger) && price > 0 ? (side === 'buy' ? 1 / price : price) : null;
+        fee = feeInstruction({ orderType: 'market', chargedXrp: fees.chargedXrp, pay: payAsset, receive: recvAsset, feeWalletTrustsPay: trusts, xrpPerPay });
+        feeBanner = feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd: null });
+      }
       setPreview(
         tx,
         [
@@ -1155,9 +1204,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           `${orderType === 'market' ? t('dex.worstPrice') : t('dex.price')}: ${fmt(price)} ${code(quote)}`,
           `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
           orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
-          t('dex.feeNote'),
+          feeBanner ?? t('dex.feeNote'),
         ],
         warn,
+        { fee, orderType, feeBanner },
       );
     } catch (err) {
       signNote = escapeHtml(err instanceof Error ? err.message : String(err));
@@ -1180,6 +1230,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   async function previewSwap(form: HTMLFormElement): Promise<void> {
     const addr = walletSession().address ?? requireAccount();
     if (!addr) return;
+    if (unreadableAmount(form, ['pay', 'receive', 'slip'])) {
+      signNote = escapeHtml(t('dex.badAmount'));
+      render();
+      return;
+    }
     const from = assetFromKey(form.querySelector<HTMLSelectElement>('[name="from"]')!.value);
     const to = assetFromKey(form.querySelector<HTMLSelectElement>('[name="to"]')!.value);
     const pay = num(form.querySelector('[name="pay"]'));
@@ -1271,6 +1326,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function previewDeposit(form: HTMLFormElement): void {
     const addr = requireAccount();
     if (!addr || !amm) return;
+    if (unreadableAmount(form, ['a', 'b'])) {
+      signNote = escapeHtml(t('dex.badAmount'));
+      render();
+      return;
+    }
     const a = num(form.querySelector('[name="a"]'));
     let b = num(form.querySelector('[name="b"]'));
     if (!(a > 0)) return;
@@ -1309,6 +1369,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function previewWithdraw(form: HTMLFormElement): void {
     const addr = requireAccount();
     if (!addr || !amm) return;
+    if (unreadableAmount(form, ['lp'])) {
+      signNote = escapeHtml(t('dex.badAmount'));
+      render();
+      return;
+    }
     const lp = num(form.querySelector('[name="lp"]'));
     const tx = lp > 0 ? buildAmmWithdraw(addr, base, quote, { lpTokens: lp, lpCurrency: amm.lpCurrency, lpIssuer: amm.lpIssuer }) : buildAmmWithdraw(addr, base, quote, { all: true });
     setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), t('dex.feeNote')]);
@@ -1366,7 +1431,25 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const referrer = stored && stored !== sender && (await isClassicAddress(stored)) ? stored : null;
         const parts = referralPayments(pending.fee, referrer, sender);
         const inners = [pending.tx, ...parts.map((part) => buildFeePayment(ledger, sender, part.destination, part.fee))];
-        tx = Number.isFinite(idx) ? withLastLedger(buildBatch(sender, ledger, inners), idx) : buildBatch(sender, ledger, inners);
+        let accountSeq: number | null = null;
+        if (net) {
+          try {
+            const info = await ledgerRpc<{ account_data?: { Sequence?: number } }>(net, 'account_info', { account: sender, ledger_index: 'current' });
+            const seq = Number(info.account_data?.Sequence);
+            if (Number.isInteger(seq) && seq > 0) accountSeq = seq;
+          } catch (err) {
+            console.error('Batch account sequence lookup failed', err);
+          }
+        }
+        if (accountSeq == null) {
+          const message = 'Could not read the account sequence for the Batch transaction';
+          console.error(message);
+          signNote = escapeHtml(t('dex.batchRejected', { error: message }));
+          render();
+          return;
+        }
+        const batch = buildBatch(sender, ledger, inners, accountSeq, NETWORK_FEE_DROPS);
+        tx = Number.isFinite(idx) ? withLastLedger(batch, idx) : batch;
         feeLeft = null;
       }
       if (account?.exists) {
@@ -1389,12 +1472,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       try {
         res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
       } catch (err) {
-        if (!useBatch || !xamanTypeRejected(err)) throw err;
-        tx = single;
-        feeLeft = pending.fee;
-        signNote = escapeHtml(t('dex.batchFallback'));
-        render();
-        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
+        console.error('Xaman rejected the transaction', err);
+        const message = err instanceof Error ? err.message : String(err);
+        if (useBatch) {
+          signNote = escapeHtml(t('dex.batchRejected', { error: message }));
+          render();
+          return;
+        }
+        throw err;
       }
       if (!res.signed || !res.txid) {
         signNote = escapeHtml(t('dex.rejected'));
@@ -1463,8 +1548,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const form = go.closest<HTMLFormElement>('form');
       if (!form) return;
       if (form.dataset.dexForm === 'trade') {
-        previewTrade(form);
-        if (preview) void sign();
+        void previewTrade(form).then(() => {
+          if (preview) void sign();
+        });
       } else if (form.dataset.dexForm === 'swap') {
         void previewSwap(form).then(() => {
           if (preview) void sign();
@@ -1550,7 +1636,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const bal = balanceOf(from);
       const input = form?.querySelector<HTMLInputElement>('[name="pay"]');
       if (input && bal != null) {
-        input.value = fmt((bal * Number(chip.dataset.chip)) / 100, 8);
+        input.value = formatAmountInput((bal * Number(chip.dataset.chip)) / 100, 8);
         if (form) paintSwapQuote(form);
       }
       return;
@@ -1645,10 +1731,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     ev.preventDefault();
     const form = ev.target as HTMLFormElement;
     const kind = form.dataset.dexForm;
-    if (kind === 'trade') {
-      previewTrade(form);
-      void sign();
-    } else if (kind === 'book-limit') previewBookLimit(form);
+    if (kind === 'trade') void previewTrade(form).then(() => { if (preview) void sign(); });
+    else if (kind === 'book-limit') previewBookLimit(form);
     else if (kind === 'swap') void previewSwap(form).then(() => { if (preview) void sign(); });
     else if (kind === 'amm-deposit') previewDeposit(form);
     else if (kind === 'amm-withdraw') previewWithdraw(form);
