@@ -6878,8 +6878,27 @@ html[dir="rtl"] #intro-lang-menu {
     font-size: 16px;
   }
 
+  html:not(.xapp) #mobile-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
   html:not(.xapp) #mobile-nav button.is-on {
-    color: var(--accent);
+    color: #2dd4bf;
+  }
+
+  html:not(.xapp) #mobile-nav button.is-on span {
+    box-shadow: inset 0 -2px 0 #14b8a6;
+  }
+
+  html:not(.xapp) #mobile-nav {
+    background: #121826;
+    border-top: 1px solid #1f2937;
   }
 
   html:not(.xapp) .workspace-body {
@@ -7868,7 +7887,7 @@ html.xapp #live-status {
 }
 
 html.xapp .workspace-body {
-  padding-bottom: 0;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 html.xapp #xapp-tabs {
@@ -7887,18 +7906,33 @@ html.xapp #xapp-tabs {
 
 html.xapp #xapp-tabs button {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   min-width: 40px;
-  min-height: 40px;
+  min-height: 44px;
   background: transparent;
-  color: var(--muted);
+  color: #94a3b8;
   border: 0;
-  padding: 8px 4px;
+  padding: 6px 4px;
   font: inherit;
-  font-size: 16px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
-html.xapp #xapp-tabs button.is-active {
-  color: var(--accent);
+html.xapp #xapp-tabs button.is-active,
+html.xapp #xapp-tabs button.is-on {
+  color: #2dd4bf;
+}
+
+html.xapp #xapp-tabs button.is-on span {
+  box-shadow: inset 0 -2px 0 #14b8a6;
+}
+
+html.xapp #xapp-tabs {
+  background: #121826;
+  border-top: 1px solid #1f2937;
 }
 
 html.xapp[data-xapp-tab="chart"] .wallet-pnl,

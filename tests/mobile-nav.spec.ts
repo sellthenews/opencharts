@@ -12,14 +12,14 @@ test.describe('phone bottom nav', () => {
     await expect(page.locator('html')).not.toHaveClass(/xapp/);
     const nav = page.locator('#mobile-nav');
     await expect(nav).toBeVisible();
-    await expect(nav.locator('button')).toHaveCount(2);
-    await expect(nav.locator('[data-mobile-tab="markets"]')).toHaveCount(0);
+    await expect(nav.locator('button')).toHaveCount(4);
+    await expect(nav.locator('[data-dock="market"]')).toBeVisible();
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     expect(scroll).toBeTruthy();
 
-    await nav.locator('[data-mobile-tab="chart"]').click();
-    await expect(page.locator('#app')).not.toHaveClass(/phone-panel/);
-    await nav.locator('[data-mobile-tab="pnl"]').click();
-    await expect(page.locator('#wallet-pnl-body')).toBeVisible();
+    await nav.locator('[data-dock="tokens"]').click();
+    await expect(page.locator('.acct-pills')).toBeVisible();
+    await nav.locator('[data-dock="market"]').click();
+    await expect(page.locator('#watchlist')).toBeVisible();
   });
 });

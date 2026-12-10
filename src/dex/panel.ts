@@ -1495,6 +1495,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     render();
     void refreshAccount();
   });
+  document.addEventListener('opencharts:show-account', (ev) => {
+    const which = (ev as CustomEvent<string>).detail;
+    tab = 'account';
+    if (which === 'tokens' || which === 'pnl' || which === 'pools' || which === 'nft' || which === 'orders' || which === 'history') acctTab = which;
+    render();
+    void refreshAccount();
+  });
   void initXaman();
   onLangChange(() => {
     if (visible) render();

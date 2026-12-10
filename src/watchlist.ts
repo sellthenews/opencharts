@@ -223,6 +223,7 @@ export class WatchlistPanel {
   private xrplDirectoryLoading = false;
   private dirRowPx = DIRECTORY_ROW_PX;
   private stars: string[] = loadStarredPairs();
+  private listMode: 'all' | 'stars' = 'all';
 
   constructor(
     private readonly root: HTMLElement,
@@ -231,6 +232,11 @@ export class WatchlistPanel {
     private readonly onRequestAdd?: () => void,
   ) {
     this.state = loadWatchState();
+    document.addEventListener('opencharts:list-mode', (ev) => {
+      const mode = (ev as CustomEvent<string>).detail;
+      this.listMode = mode === 'stars' ? 'stars' : 'all';
+      this.render();
+    });
     this.root.addEventListener('click', (ev) => this.onClick(ev));
     this.root.addEventListener('change', (ev) => this.onChange(ev));
     this.root.addEventListener('submit', (ev) => this.onSubmit(ev));
@@ -804,8 +810,10 @@ export class WatchlistPanel {
   }
 
   private directoryEntries(): Array<{ label: string } | { pair: DexPairRef }> {
-    const pairs = this.listPairs();
-    if (!pairs.length) return [];
+    const pairs = this.listMode === 'stars'
+      ? this.listPairs().filter((pair) => this.stars.includes(pair.id))
+      : this.listPairs();
+    if (!pairs.length) return this.listMode === 'stars' ? [{ label: t('watch.starred') }] : [];
     const byId = new Map(pairs.map((pair) => [pair.id, pair]));
     const starred = this.stars.map((id) => byId.get(id)).filter((pair): pair is DexPairRef => pair != null);
     const starredIds = new Set(starred.map((pair) => pair.id));
