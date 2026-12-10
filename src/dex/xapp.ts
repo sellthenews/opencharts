@@ -69,7 +69,7 @@ function placeXappFrame(): void {
   const top = Math.ceil(toolbar?.getBoundingClientRect().height ?? 0);
   const bottom = Math.ceil(tabs?.getBoundingClientRect().height ?? 0);
   const root = document.documentElement;
-  if (top > 0) root.style.setProperty('--xapp-top', `${top}px`);
+  root.style.setProperty('--xapp-top', `${Math.max(0, top)}px`);
   if (bottom > 0) root.style.setProperty('--xapp-bottom', `${bottom}px`);
 }
 
@@ -149,6 +149,10 @@ export function initXappChrome(): void {
   if (!xappActive()) return;
   const root = document.documentElement;
   root.classList.add('xapp');
+  document.querySelector('#sheet-card')?.addEventListener('click', () => {
+    if (document.documentElement.dataset.xappTab !== 'chart') return;
+    document.querySelector<HTMLButtonElement>('#pair-btn')?.click();
+  });
   const more = document.querySelector<HTMLElement>('#more-pop');
   if (more) document.body.append(more);
   root.dataset.theme = 'swapwick';
