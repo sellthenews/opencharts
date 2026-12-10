@@ -20,14 +20,23 @@ test('XRPL rows become XRP pairs sorted as given, with names and icons', () => {
   assert.equal(xrplListedIcon('RLUSD', 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De'), 'https://s2.xrplmeta.org/icon/rlusd.png');
 });
 
-test('AMM size outranks volume, and tokens without a pool stay in volume order', () => {
+test('the first 20 rows are 24h volume, then the rest follow AMM size', () => {
   const rows = sortXrplTokenRows([
     { currency: 'SOLO', issuer: 'rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz', code: 'SOLO', name: null, icon: null, volume: 80, ammXrp: 0 },
     { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De', code: 'RLUSD', name: null, icon: null, volume: 5, ammXrp: 100 },
     { currency: 'PHNIX', issuer: 'rDFXbW2ZZCG5WgPtqwNiA2xZokLMm9ivmN', code: 'PHNIX', name: null, icon: null, volume: 1, ammXrp: 4000 },
     { currency: 'CORE', issuer: 'rcoreNywaoz2ZCQ8Lg2EbSLnGuRBmun6D', code: 'CORE', name: null, icon: null, volume: 20, ammXrp: 0 },
   ]);
-  assert.deepEqual(rows.map((row) => row.code), ['PHNIX', 'RLUSD', 'SOLO', 'CORE']);
+  assert.deepEqual(rows.map((row) => row.code), ['SOLO', 'CORE', 'RLUSD', 'PHNIX']);
+  const many: XrplTokenRow[] = [];
+  for (let i = 0; i < 25; i++) {
+    many.push({ currency: `T${i}`, issuer: `r${i}`, code: `T${i}`, name: null, icon: null, volume: i + 1, ammXrp: 1000 - i });
+  }
+  many.push({ currency: 'POOL', issuer: 'rPool', code: 'POOL', name: null, icon: null, volume: 0, ammXrp: 99999 });
+  const ordered = sortXrplTokenRows(many);
+  assert.deepEqual(ordered.slice(0, 3).map((row) => row.code), ['T24', 'T23', 'T22']);
+  assert.equal(ordered[20]?.code, 'POOL');
+  assert.equal(new Set(ordered.map((row) => row.code)).size, ordered.length);
 });
 
 test('the published rank file outranks volume and fills a token the volume list missed', () => {
@@ -44,6 +53,6 @@ test('the published rank file outranks volume and fills a token the volume list 
       ],
     },
   );
-  assert.deepEqual(rows.map((row) => row.code), ['CRYPTO', 'RLUSD', 'SOLO']);
+  assert.deepEqual(rows.map((row) => row.code), ['SOLO', 'RLUSD', 'CRYPTO']);
   assert.equal(rows[1]?.ammXrp, 100);
 });

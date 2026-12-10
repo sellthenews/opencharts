@@ -568,6 +568,8 @@ export const messages: Record<string, string> = {
     'rail.dot': 'Kropka',
     'rail.arrow': 'Strzałka',
     'watch.title': 'Lista obserwowanych',
+    'watch.topVolume': 'Top 20 wolumen 24h',
+    'watch.byAmm': 'Według puli AMM',
     'watch.lists': 'Listy obserwowanych',
     'watch.list': 'Lista',
     'watch.addSymbol': 'Dodaj symbol',

@@ -59,6 +59,11 @@ export function applyAmmRank(rows: XrplTokenRow[], rank: unknown): XrplTokenRow[
 }
 
 let cache: { at: number; pairs: DexPairRef[] } | null = null;
+let lastVolumeSplit = 0;
+
+export function xrplVolumeGroupSize(): number {
+  return lastVolumeSplit;
+}
 let inflight: Promise<DexPairRef[]> | null = null;
 const icons = new Map<string, string>();
 
@@ -75,6 +80,7 @@ function rememberIcon(row: XrplTokenRow): void {
 }
 
 export function pairsFromXrplRows(rows: XrplTokenRow[]): DexPairRef[] {
+  lastVolumeSplit = volumeGroupSize(rows);
   const pairs: DexPairRef[] = [];
   for (const row of rows) {
     if (!row.code || !row.issuer) continue;
@@ -118,14 +124,41 @@ function writeStored(rows: XrplTokenRow[]): void {
   }
 }
 
+const VOLUME_LEAD = 20;
+
+function rowKey(row: XrplTokenRow): string {
+  return `${row.code.toUpperCase()}:${row.issuer}`;
+}
+
+/** How many leading rows are the 24h-volume group. The rest are ordered by AMM size. */
+export function volumeGroupSize(rows: XrplTokenRow[]): number {
+  let positive = 0;
+  for (const row of rows) if (row.volume > 0) positive += 1;
+  return Math.min(VOLUME_LEAD, positive, rows.length);
+}
+
+/** Top 20 by 24h volume in XRP, then everyone else by AMM pool size. No duplicates. */
 export function sortXrplTokenRows(rows: XrplTokenRow[]): XrplTokenRow[] {
-  return [...rows].sort((a, b) => {
-    const aAmm = a.ammXrp > 0;
-    const bAmm = b.ammXrp > 0;
-    if (aAmm !== bAmm) return aAmm ? -1 : 1;
-    if (a.ammXrp !== b.ammXrp) return b.ammXrp - a.ammXrp;
-    return b.volume - a.volume || a.code.localeCompare(b.code);
-  });
+  const unique = new Map<string, XrplTokenRow>();
+  for (const row of rows) {
+    const key = rowKey(row);
+    const prev = unique.get(key);
+    if (!prev || row.volume > prev.volume || (row.volume === prev.volume && row.ammXrp > prev.ammXrp)) unique.set(key, row);
+  }
+  const all = [...unique.values()];
+  const byVolume = [...all].sort((a, b) => b.volume - a.volume || b.ammXrp - a.ammXrp || a.code.localeCompare(b.code));
+  const lead = byVolume.filter((row) => row.volume > 0).slice(0, VOLUME_LEAD);
+  const leadKeys = new Set(lead.map(rowKey));
+  const rest = all
+    .filter((row) => !leadKeys.has(rowKey(row)))
+    .sort((a, b) => {
+      const aAmm = a.ammXrp > 0;
+      const bAmm = b.ammXrp > 0;
+      if (aAmm !== bAmm) return aAmm ? -1 : 1;
+      if (a.ammXrp !== b.ammXrp) return b.ammXrp - a.ammXrp;
+      return b.volume - a.volume || a.code.localeCompare(b.code);
+    });
+  return [...lead, ...rest];
 }
 
 function rowsFromBody(body: unknown): XrplTokenRow[] {

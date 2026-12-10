@@ -940,6 +940,17 @@ button.interval.is-active:hover,
   right: 0;
 }
 
+.watch-dir-label {
+  display: flex;
+  align-items: center;
+  height: var(--dir-row, 48px);
+  padding: 0 12px;
+  color: var(--muted, #8b93a7);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .watch-empty {
   margin: 12px 10px;
 }

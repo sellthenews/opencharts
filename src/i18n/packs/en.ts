@@ -578,6 +578,8 @@ export const messages: Record<string, string> = {
     'rail.dot': 'Dot',
     'rail.arrow': 'Arrow',
     'watch.title': 'Watchlist',
+    'watch.topVolume': 'Top 20 by 24h volume',
+    'watch.byAmm': 'By AMM pool size',
     'watch.lists': 'Watchlists',
     'watch.list': 'List',
     'watch.addSymbol': 'Add symbol',

@@ -125,6 +125,7 @@ try {
   rank = [];
 }
 const amm = new Map(rank.map((row) => [`${decodeCurrency(row.currency).toUpperCase()}:${row.issuer}`, Number(row.ammXrp) || 0]));
+const rankVolume = new Map(rank.map((row) => [`${decodeCurrency(row.currency).toUpperCase()}:${row.issuer}`, Number(row.volumeXrp) || 0]));
 const tokens = [];
 for (const row of meta.tokens ?? []) {
   const currency = String(row.currency ?? '');
@@ -133,23 +134,33 @@ for (const row of meta.tokens ?? []) {
   const code = decodeCurrency(currency);
   const name = row.meta?.token?.name;
   const icon = row.meta?.token?.icon;
-  const volume = Number(row.metrics?.volume_24h);
+  const metaVolume = Number(row.metrics?.volume_24h);
+  const key = `${code.toUpperCase()}:${issuer}`;
+  const rankedVolume = rankVolume.get(key) ?? 0;
+  const volume = rankedVolume > 0 ? rankedVolume : Number.isFinite(metaVolume) ? metaVolume : 0;
   tokens.push({
     currency,
     issuer,
     code,
     name: typeof name === 'string' && name.trim() ? name.trim() : null,
     icon: typeof icon === 'string' && icon.startsWith('https://') ? icon : null,
-    volume: Number.isFinite(volume) ? volume : 0,
-    ammXrp: amm.get(`${code.toUpperCase()}:${issuer}`) ?? 0,
+    volume,
+    ammXrp: amm.get(key) ?? 0,
   });
 }
-tokens.sort((a, b) => {
-  const aHas = a.ammXrp > 0;
-  const bHas = b.ammXrp > 0;
-  if (aHas !== bHas) return aHas ? -1 : 1;
-  return b.ammXrp - a.ammXrp || b.volume - a.volume;
-});
+const byVolume = [...tokens].sort((a, b) => b.volume - a.volume || b.ammXrp - a.ammXrp || a.code.localeCompare(b.code));
+const lead = byVolume.filter((row) => row.volume > 0).slice(0, 20);
+const leadKeys = new Set(lead.map((row) => `${row.code.toUpperCase()}:${row.issuer}`));
+const rest = tokens
+  .filter((row) => !leadKeys.has(`${row.code.toUpperCase()}:${row.issuer}`))
+  .sort((a, b) => {
+    const aHas = a.ammXrp > 0;
+    const bHas = b.ammXrp > 0;
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    return b.ammXrp - a.ammXrp || b.volume - a.volume || a.code.localeCompare(b.code);
+  });
+tokens.length = 0;
+tokens.push(...lead, ...rest);
 const tokenFile = { updatedAt: new Date().toISOString(), tokens: tokens.slice(0, 400) };
 await writeFile('public/token-snapshot.json', `${JSON.stringify(tokenFile)}\n`);
 
