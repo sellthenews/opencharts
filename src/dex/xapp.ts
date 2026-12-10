@@ -77,8 +77,11 @@ export function initXappChrome(): void {
   document.querySelector('#xapp-terms')?.addEventListener('click', () => {
     openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
   });
+  const support = 'https://x.com/swapwick';
+  const supportLink = document.querySelector<HTMLAnchorElement>('#settings-support');
+  if (supportLink) supportLink.href = support;
   document.querySelector('#xapp-support')?.addEventListener('click', () => {
-    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser('https://github.com/sellthenews/opencharts/issues'));
+    void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(support));
   });
   document.addEventListener(
     'click',

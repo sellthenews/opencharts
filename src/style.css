@@ -7699,6 +7699,7 @@ html.xapp #tools-toggle {
 html.xapp[data-xapp-tab="swap"] #sidebar .side-tabs,
 html.xapp[data-xapp-tab="swap"] #sidebar .side-panels,
 html.xapp[data-xapp-tab="swap"] #sidebar-head,
+html.xapp #watch-wallet-demo,
 html.xapp #watch-wallet,
 html.xapp #alert-notify-btn,
 html.xapp #alerts-panel .alert-notify-btn {
@@ -8106,7 +8107,25 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
   }
 
   html.xapp #xapp-legal p {
-    display: none;
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    margin: 0;
+    padding: 6px 8px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  html.xapp #app {
+    padding-bottom: calc(56px + 4.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   html.xapp .toolbar {

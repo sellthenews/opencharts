@@ -12,7 +12,7 @@ test('xApp is transparent, hides Connect, and shows policies', async ({ page }) 
 
   await expect(page.locator('#connect-wallet-btn')).toBeHidden();
   await expect(page.locator('#xapp-legal')).toBeVisible();
-  await expect(page.locator('#xapp-legal')).toContainText('Not affiliated with XRPL Labs / Xaman');
+  await expect(page.locator('#xapp-legal')).toContainText('Swapwick is an independent app, not affiliated with XRPL Labs or Xaman');
   await expect(page.locator('#xapp-support')).toBeVisible();
   await expect(page.locator('#xapp-privacy')).toBeVisible();
   await expect(page.locator('#xapp-terms')).toBeVisible();

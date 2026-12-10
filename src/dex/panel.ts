@@ -1412,7 +1412,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function twoSignNotice(amount: number, currency: string): string {
     const money = `${fmt(amount, 8)} ${currency}`;
     return xappActive()
-      ? `You will sign twice. First the trade, then the Swapwick fee of ${money}.`
+      ? `2 signatures: swap, then Swapwick fee of ${money}. Xaman shows its own service fee in the sign screen.`
       : `Podpiszesz 2 razy. Najpierw transakcja, potem opłata Swapwick ${money}.`;
   }
 
