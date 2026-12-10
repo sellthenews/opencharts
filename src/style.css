@@ -8475,6 +8475,46 @@ html.xapp .toolbar {
   box-sizing: border-box;
 }
 
+/* The top symbol field duplicates the pair-list search. Chart keeps the interval, gear, and more menu. */
+html.xapp .field-pair,
+html.xapp #pair-btn.pair-search {
+  display: none !important;
+}
+
+html.xapp:not([data-xapp-tab="chart"]) .toolbar {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="chart"] .toolbar .brand,
+html.xapp[data-xapp-tab="chart"] .toolbar .terminal-badge,
+html.xapp[data-xapp-tab="chart"] .toolbar .node-status,
+html.xapp[data-xapp-tab="chart"] .toolbar #watch-wallet,
+html.xapp[data-xapp-tab="chart"] .toolbar #candle-eta,
+html.xapp[data-xapp-tab="chart"] .toolbar #prepost-btn,
+html.xapp[data-xapp-tab="chart"] .toolbar #chart-type-wrap,
+html.xapp[data-xapp-tab="chart"] .toolbar #ind-btn,
+html.xapp[data-xapp-tab="chart"] .toolbar .connect-wallet {
+  display: none !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #sheet-card {
+  cursor: pointer;
+}
+
+html.xapp #sym-modal {
+  top: var(--xapp-top);
+  bottom: var(--xapp-bottom);
+}
+
+html.xapp #sym-modal .sym-modal-box {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+
 /* One scrollport per bottom tab. Everything else is out of the scroll. */
 html.xapp #workspace,
 html.xapp .workspace-body,
