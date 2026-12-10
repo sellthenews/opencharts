@@ -57,7 +57,8 @@ test('a saved layout that names the removed indicator drops it and keeps the res
         { id: 'keep', kind: 'rsi', visible: true, params: { period: 14, divergences: 'on' }, style: { color: '#ab47bc' } },
         { id: 'crypto321-rsi', kind: 'crypto321-rsi', visible: true, params: {} },
         { id: 'named', kind: 'rsi', presetId: 'crypto321-rsi', visible: true, params: { period: 14 } },
-        { id: 'vol', kind: 'volume', visible: true, params: {} },
+        { id: 'vol', kind: 'volume', visible: true, params: { period: 50, ma: 'on' } },
+        { id: 'defvol', kind: 'volume', visible: true, params: { period: 20, ma: 'on' } },
       ],
     }),
   );

@@ -599,7 +599,7 @@ export class IndicatorHud {
   renderLabels(): void {
     const keepOpen = this.openSettingsId;
     const groups = new Map<number, IndicatorInstance[]>();
-    const visibleItems = this.oscHidden ? this.items.filter((item) => indicatorPane(item) !== 'osc') : this.items;
+    const visibleItems = (this.oscHidden ? this.items.filter((item) => indicatorPane(item) !== 'osc') : this.items).filter((item) => item.kind !== 'volume');
     for (const item of visibleItems) {
       const pane = this.paneMap[item.id] ?? 0;
       const list = groups.get(pane) ?? [];
