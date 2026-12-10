@@ -540,7 +540,7 @@ button.interval.is-active:hover,
 }
 
 #sidebar {
-  width: 268px;
+  width: var(--side-w, 348px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -550,8 +550,53 @@ button.interval.is-active:hover,
   border-left: 1px solid var(--border);
 }
 
-#app[data-sidebar="off"] #sidebar {
+#app[data-sidebar="off"] #sidebar,
+#app[data-sidebar="off"] #side-split {
   display: none;
+}
+
+#side-split {
+  flex: 0 0 6px;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  position: relative;
+  z-index: 4;
+  background: transparent;
+}
+
+#side-split::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: #1f2937;
+}
+
+#side-split::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 4px;
+  height: 28px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle, #94a3b8 1.1px, transparent 1.4px);
+  background-size: 4px 7px;
+}
+
+#side-split:hover::before,
+#side-split:active::before {
+  background: #2dd4bf;
+}
+
+@media (max-width: 900px), (max-height: 500px) and (orientation: landscape) {
+  #side-split {
+    display: none;
+  }
 }
 
 .side-tabs {
@@ -4401,7 +4446,7 @@ html[data-mode="dex"] #alerts-panel {
 }
 
 html[data-mode="dex"] #sidebar {
-  width: 348px;
+  width: var(--side-w, 348px);
 }
 
 /* Wide screens keep markets above the DEX, matching the terminal layout. Phones still give the sheet to the swap. */
