@@ -167,6 +167,7 @@ export function shouldTryWorkerFallback(officialError: string): boolean {
 export function retryDelayMs(message: string, attempt: number): number {
   const hinted = /retry in ~(\d+)\s*ms/i.exec(message);
   if (hinted) return Math.min(Math.max(Number(hinted[1]), 200), 12_000);
+  if (/429|502|503|504/.test(message)) return Math.min(800 * 2 ** attempt, 8_000);
   return Math.min(300 * 2 ** attempt, 4_000);
 }
 
@@ -359,14 +360,78 @@ export async function proxyThenOneNode(
   }
 }
 
+/** Fast links used to race every node plus the proxy. That burst is what draws 429s. */
+const RPC_SLOTS = 2;
+let rpcSlots = 0;
+const rpcWait: Array<() => void> = [];
+
+function takeRpcSlot(): Promise<void> {
+  if (rpcSlots < RPC_SLOTS) {
+    rpcSlots += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    rpcWait.push(() => {
+      rpcSlots += 1;
+      resolve();
+    });
+  });
+}
+
+function freeRpcSlot(): void {
+  rpcSlots -= 1;
+  const next = rpcWait.shift();
+  if (next) next();
+}
+
+function publicFallbacks(urls: string[]): string[] {
+  const xahau = urls.some((url) => /xahau/i.test(url));
+  const extras = xahau
+    ? ['https://xahau.network/']
+    : ['https://xrplcluster.com/', 'https://s1.ripple.com:51234/', 'https://xrpl.ws/'];
+  const out = [...urls];
+  for (const extra of extras) {
+    if (!out.some((url) => url.replace(/\/$/, '') === extra.replace(/\/$/, ''))) out.push(extra);
+  }
+  return out;
+}
+
+/** Proxy first. A 429 or 5xx waits, then each public node is tried on its own. */
+async function tryProxyThenNodes(
+  urls: string[],
+  payload: unknown,
+  proxy: string | null,
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean; error: string }> {
+  let proxyError = '';
+  if (proxy) {
+    try {
+      const result = await callWorkerRpc(proxy, payload, SLOW_PROXY_TIMEOUT_MS);
+      return { result, retryable: false, error: '' };
+    } catch (err) {
+      proxyError = ledgerErrorMessage(err);
+      if (/429|502|503|504/.test(proxyError)) await sleep(retryDelayMs(proxyError, 0));
+    }
+  }
+  for (const url of publicFallbacks(urls)) {
+    const outcome = await callOfficialRpc(url, payload, 4_000);
+    if (outcome.ok) return { result: outcome.result, retryable: false, error: '' };
+    if (outcome.retryable && /429|502|503|504/.test(outcome.error)) await sleep(retryDelayMs(outcome.error, 0));
+  }
+  return { result: null, retryable: true, error: proxyError };
+}
+
 /** Fast links race every call. Each request stops at 700 ms; the attempts loop is the retry. */
 async function browserLedgerRound(
   urls: string[],
   payload: unknown,
   proxy: string | null,
-): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
-  if (ledgerUsesSingleProxy()) return proxyThenOneNode(urls, payload, proxy);
-  return raceLedgerRound(urls, payload, proxy, FAST_NODE_TIMEOUT_MS);
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean; error: string }> {
+  await takeRpcSlot();
+  try {
+    return await tryProxyThenNodes(urls, payload, proxy);
+  } finally {
+    freeRpcSlot();
+  }
 }
 
 async function callOne(
@@ -424,7 +489,7 @@ export async function ledgerRpc<T = Record<string, unknown>>(
       const round = await browserLedgerRound(urls, payload, proxy);
       if (!round.result && winnerUrl) winnerUrl = null;
       if (round.result) return round.result as T;
-      lastErr = new Error(`${network.name} RPC unavailable`);
+      lastErr = new Error(round.error || `${network.name} RPC unavailable`);
       if (!round.retryable || attempt === attempts - 1) break;
       ledgerRetryListener?.(attempt + 1);
       await sleep(retryDelayMs(lastErr.message, attempt));
