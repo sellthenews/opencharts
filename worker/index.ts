@@ -193,16 +193,37 @@ function asJsonResponse(upstream: Response, body: ArrayBuffer, ttl: number): Res
   });
 }
 
+/** Bytes of one upstream response. A Response cannot be cloned across Worker requests. */
+interface SharedResponse {
+  body: ArrayBuffer;
+  status: number;
+  statusText: string;
+  headers: [string, string][];
+}
+
 /** One upstream fetch per cache key at a time inside an isolate. */
-const inflight = new Map<string, Promise<Response>>();
+const inflight = new Map<string, Promise<SharedResponse>>();
 
 async function dedupe(key: string, load: () => Promise<Response>): Promise<Response> {
   let task = inflight.get(key);
   if (!task) {
-    task = load().finally(() => inflight.delete(key));
+    task = (async () => {
+      const res = await load();
+      return {
+        body: await res.arrayBuffer(),
+        status: res.status,
+        statusText: res.statusText,
+        headers: [...res.headers],
+      };
+    })().finally(() => inflight.delete(key));
     inflight.set(key, task);
   }
-  return (await task).clone();
+  const shared = await task;
+  return new Response(shared.body, {
+    status: shared.status,
+    statusText: shared.statusText,
+    headers: shared.headers,
+  });
 }
 
 export interface MarketResult {
