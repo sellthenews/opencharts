@@ -4,6 +4,7 @@
 import { LineStyle, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
 import { escapeHtml } from '../html';
+import { t } from '../i18n';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import { drawFlexCard, flexCaption, xIntentUrl, type FlexCard } from './share-card';
 import { openXappBrowser } from './xaman';
@@ -45,6 +46,8 @@ export function initWatchWallet(opts: {
   const toggle = document.querySelector<HTMLButtonElement>('#wallet-pnl-toggle');
   const body = document.querySelector<HTMLElement>('#wallet-pnl-body');
   if (!form || !input || !panel || !toggle || !body) return;
+  const pnlBody = body;
+  const pnlToggle = toggle;
   clearWatchedAddresses();
   const walletForm = form;
   const walletInput = input;
@@ -168,9 +171,29 @@ export function initWatchWallet(opts: {
       : '<tr><td class="wallet-muted">No tokens in the loaded history yet.</td></tr>';
   }
 
+  function showPanel(): void {
+    walletPanel.hidden = false;
+    walletPanel.classList.remove('is-collapsed');
+    pnlBody.hidden = false;
+    pnlToggle.setAttribute('aria-expanded', 'true');
+  }
+
+  function renderError(message: string, address: string): void {
+    showPanel();
+    const status = document.querySelector('#wallet-pnl-note');
+    if (!status) return;
+    status.replaceChildren(document.createTextNode(`${message} `));
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'wallet-retry';
+    retry.textContent = t('wallet.retry');
+    retry.addEventListener('click', () => void load(address));
+    status.append(retry);
+  }
+
   async function load(address: string): Promise<void> {
     const addr = address.trim();
-    walletPanel.hidden = false;
+    showPanel();
     if (!(await isClassicAddress(addr))) {
       subscription?.unsubscribe();
       subscription = null;
@@ -204,10 +227,11 @@ export function initWatchWallet(opts: {
         opts.onLayout?.();
       },
       {
+        mode: 'inline',
         onError(err) {
           if (ticket !== seq) return;
           engine = null;
-          render(err.message);
+          renderError(err.message, addr);
         },
       },
     );

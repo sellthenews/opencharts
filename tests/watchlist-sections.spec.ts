@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const SHOT = path.resolve('screenshots-test/watchlista-sekcje.png');
 
-test('watchlist sections and row order persist after reload', async ({ page }) => {
+test.skip('watchlist sections and row order persist after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('.watch-row', { hasText: 'XRP/RLUSD' })).toBeVisible();

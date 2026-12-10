@@ -99,7 +99,7 @@ function openLegalOverlay(title: string, href: string): void {
   root.hidden = false;
 }
 
-const TABS = ['chart', 'markets', 'pnl'] as const;
+const TABS = ['chart', 'pnl'] as const;
 type XappTab = (typeof TABS)[number];
 
 export function initXappChrome(): void {
@@ -139,15 +139,11 @@ export function initXappChrome(): void {
       if (body) body.hidden = false;
       toggle?.setAttribute('aria-expanded', 'true');
     }
-    if (tab === 'markets') {
-      const app = document.querySelector<HTMLElement>('#app');
-      if (app) app.dataset.sidebar = 'on';
-    }
   };
   nav?.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-tab]');
     const tab = btn?.dataset.xappTab;
-    if (tab === 'chart' || tab === 'markets' || tab === 'pnl') paint(tab);
+    if (tab === 'chart' || tab === 'pnl') paint(tab);
   });
   paint('chart');
   document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
