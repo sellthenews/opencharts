@@ -18,7 +18,8 @@ test('xApp is transparent, hides Connect, and shows policies', async ({ page }) 
   await expect(page.locator('#settings-privacy')).toBeVisible();
   await expect(page.locator('#settings-terms')).toBeVisible();
 
-  await page.locator('[data-xapp-tab="swap"]').click();
+  await expect(page.locator('[data-xapp-tab="swap"]')).toHaveCount(0);
+  await page.locator('[data-dex-tab="swap"]').click();
   await expect(page.locator('#xaman-btn')).toBeHidden();
   await expect(page.locator('#dex-panel')).toBeVisible();
   await expect(page.locator('[data-dex-fees]')).toBeVisible();

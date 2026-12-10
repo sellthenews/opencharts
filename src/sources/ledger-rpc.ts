@@ -209,17 +209,24 @@ export async function ledgerRpc<T = Record<string, unknown>>(
       if (outcome.retryable) retryable = true;
     }
     const proxy = workerRpcUrl(network.id);
-    if (proxy && !sawReachable && shouldTryWorkerFallback(lastErr?.message ?? '')) {
+    const message = lastErr?.message ?? '';
+    const blocked = !sawReachable && shouldTryWorkerFallback(message);
+    // A reachable tooBusy node still leaves the browser with no candle: the other
+    // public nodes have no CORS. Ask the Worker once. A 418 is ignored so the
+    // official node can be retried.
+    const busy = sawReachable && retryable && !isWorkerOverQuota(message);
+    if (proxy && (blocked || busy)) {
       try {
         return (await callWorkerRpc(proxy, payload)) as T;
       } catch (err) {
-        if (err instanceof Error && err.message === DEX_PROXY_MISSING) throw err;
-        const message = ledgerErrorMessage(err);
-        if (isWorkerOverQuota(message)) {
-          retryable = true;
+        if (err instanceof Error && err.message === DEX_PROXY_MISSING) {
+          if (blocked) throw err;
         } else {
-          lastErr = err instanceof Error ? err : new Error(message);
-          if (isRetryableLedgerError(message)) retryable = true;
+          const workerMessage = ledgerErrorMessage(err);
+          if (!isWorkerOverQuota(workerMessage)) {
+            lastErr = err instanceof Error ? err : new Error(workerMessage);
+            if (isRetryableLedgerError(workerMessage)) retryable = true;
+          }
         }
       }
     }

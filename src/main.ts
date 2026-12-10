@@ -1818,7 +1818,6 @@ watchlist.highlight(sourceId, pairId);
 /* ---------- DEX mode: XRPL and Xahau only, with the trading panel ---------- */
 const DEX_MODE_KEY = 'opencharts:mode';
 const PRE_DEX_KEY = 'opencharts:pre-dex';
-const dexBtn = document.querySelector<HTMLButtonElement>('#dex-btn');
 const dexPanelEl = document.querySelector<HTMLElement>('#dex-panel');
 
 function dexLedger(): 'xrpl' | 'xahau' {
@@ -1836,7 +1835,6 @@ function readPreDex(): { sourceId?: string; pairId?: string } | null {
 function setDexMode(on: boolean, restore = true, reveal = false): void {
   document.documentElement.dataset.mode = on ? 'dex' : 'charts';
   localStorage.setItem(DEX_MODE_KEY, on ? 'dex' : 'charts');
-  dexBtn?.setAttribute('aria-pressed', on ? 'true' : 'false');
   if (dexPanelEl) dexPanelEl.hidden = !on;
   const sideTitle = document.querySelector<HTMLElement>('#sidebar-head h2');
   if (sideTitle) {
@@ -1878,16 +1876,9 @@ function setMobileTab(tab: string): void {
   }
   if (tab === 'chart') {
     if (sidebarIsOn()) setSidebar(false);
-    setDexMode(false);
     return;
   }
   if (tab === 'markets') {
-    setDexMode(false);
-    if (!sidebarIsOn()) setSidebar(true);
-    return;
-  }
-  if (tab === 'swap') {
-    setDexMode(true, false, true);
     if (!sidebarIsOn()) setSidebar(true);
     return;
   }
@@ -1916,7 +1907,6 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
     setDexMode(false, false);
   };
 }
-dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.dataset.mode !== 'dex', true, true));
 {
   const wanted = new URLSearchParams(location.search).get('dex');
   if (wanted === 'xrpl' || wanted === 'xahau') {
@@ -1926,8 +1916,9 @@ dexBtn?.addEventListener('click', () => setDexMode(document.documentElement.data
       const ref = defaultPairFor(wanted);
       if (ref) applySelection('dex', ref.id, true);
     }
-    setDexMode(true, true, true);
-  } else if (localStorage.getItem(DEX_MODE_KEY) === 'dex') setDexMode(true);
+  }
+  setDexMode(true, false);
+  if (isPhoneLayout() || xappActive()) document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
 }
 // Market data comes from XRPL and Xahau nodes. Leave the Kraken socket unstarted.
 syncLiveChart();

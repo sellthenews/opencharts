@@ -15,6 +15,7 @@ export interface LedgerNode {
 
 export const XRPL_NODES: readonly LedgerNode[] = [
   { url: 'wss://xrplcluster.com', http: 'https://xrplcluster.com/', fullHistory: true },
+  { url: 'wss://xrpl.ws', http: 'https://xrpl.ws/', fullHistory: true },
   { url: 'wss://honeycluster.io', http: 'https://honeycluster.io/', fullHistory: true },
   { url: 'wss://s2.ripple.com', http: 'https://s2.ripple.com:51234/', fullHistory: true },
   { url: 'wss://s1.ripple.com', http: 'https://s1.ripple.com:51234/', fullHistory: false },

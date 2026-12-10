@@ -98,7 +98,7 @@ function openLegalOverlay(title: string, href: string): void {
   root.hidden = false;
 }
 
-const TABS = ['chart', 'markets', 'swap', 'pnl'] as const;
+const TABS = ['chart', 'markets', 'pnl'] as const;
 type XappTab = (typeof TABS)[number];
 
 export function initXappChrome(): void {
@@ -115,12 +115,6 @@ export function initXappChrome(): void {
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (tab === 'swap') {
-      const dex = document.querySelector<HTMLElement>('#dex-panel');
-      if (dex) dex.hidden = false;
-      document.documentElement.dataset.mode = 'dex';
-      document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
-    }
     if (tab === 'pnl') {
       const panel = document.querySelector<HTMLElement>('#wallet-pnl');
       const body = document.querySelector<HTMLElement>('#wallet-pnl-body');
@@ -137,9 +131,10 @@ export function initXappChrome(): void {
   nav?.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-tab]');
     const tab = btn?.dataset.xappTab;
-    if (tab === 'chart' || tab === 'markets' || tab === 'swap' || tab === 'pnl') paint(tab);
+    if (tab === 'chart' || tab === 'markets' || tab === 'pnl') paint(tab);
   });
   paint('chart');
+  document.querySelector<HTMLButtonElement>('[data-dex-tab="swap"]')?.click();
   document.querySelector('#xapp-close')?.addEventListener('click', () => {
     void import('./xaman').then(({ closeXapp }) => closeXapp());
   });

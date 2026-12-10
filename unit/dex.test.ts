@@ -173,7 +173,7 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
       return Promise.reject(new TypeError('Failed to fetch'));
     }
     clusterHits += 1;
-    if (clusterHits === 1) {
+    if (clusterHits <= 2) {
       return new Response(
         JSON.stringify({
           result: {
@@ -199,9 +199,9 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
     const network = getDexNetwork('xrpl')!;
     const result = await ledgerRpc<{ amm?: { account?: string } }>(network, 'amm_info', { amm_account: 'rAMM' });
     assert.equal(result.amm?.account, 'rAMM');
-    assert.equal(calls.some((u) => u.includes('workers.dev')), false);
+    assert.equal(calls.filter((u) => u.includes('workers.dev')).length, 1);
     assert.equal(calls.some((u) => u.includes('s1.ripple.com')), true);
-    assert.ok(clusterHits >= 2);
+    assert.ok(clusterHits >= 3);
     assert.equal(calls.some((u) => u.includes('honeycluster.io')), true);
   } finally {
     setLedgerFetchForTests(null);

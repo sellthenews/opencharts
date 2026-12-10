@@ -20,7 +20,8 @@ test('the chart opens immediately, including a home link', async ({ page }) => {
 test('a dex deep link skips the intro and opens the DEX', async ({ page }) => {
   await page.goto('/?dex=xrpl');
   await expect(page.locator('#intro')).toBeHidden();
-  await expect(page.locator('#dex-btn')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#dex-btn')).toHaveCount(0);
+  await expect(page.locator('#dex-panel')).toBeVisible();
   await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#dex-panel')).toBeVisible();
 });
