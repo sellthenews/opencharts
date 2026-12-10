@@ -815,6 +815,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let offersErr = '';
   let tokenPrices = new Map<string, number | null>();
   let pricesReady = false;
+  const priceMemory = new Map<string, { px: number; at: number }>();
+  const PRICE_MEMORY_MS = 60_000;
   let priceSeq = 0;
   let pricedAddr = '';
   let pnlPending = false;
@@ -1114,9 +1116,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return `<div class="ord-groups" data-ord-layout="table">${bodyHtml}</div>`;
   }
 
-  async function loadTokenPrices(seq: number): Promise<void> {
+  async function loadTokenPrices(seq: number): Promise<boolean> {
     const net = getDexNetwork(ledger);
-    if (!net || !account) return;
+    if (!net || !account) return false;
     const specs = new Map<string, { currency: string; issuer: string }>();
     const add = (currency: string, issuer?: string): void => {
       const name = decodeXrplCurrency(currency);
@@ -1182,11 +1184,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       return last && last.price > 0 ? 1 / last.price : null;
     };
     const against = async (base: { currency: string; issuer: string }, quote: { currency: string; issuer?: string }, code: string, quoteCode: string, quoteIsNative: boolean): Promise<number | null> => {
+      let bookFailed = false;
       try {
         const mid = await bookMid(base, quote, code, quoteCode);
         if (mid != null) return mid;
       } catch {
-        /* The AMM and last trade still price a token whose book request failed. */
+        bookFailed = true;
       }
       try {
         const info = await ledgerRpc<Record<string, unknown>>(net, 'amm_info', {
@@ -1200,7 +1203,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           const traded = await lastTrade(found.amm, quoteIsNative);
           if (traded != null) return traded;
         }
-      } catch {
+      } catch (err) {
+        if (bookFailed) throw err;
         return null;
       }
       return null;
@@ -1227,17 +1231,28 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const drops = typeof raw === 'string' ? Number(raw) : Number(raw.value);
       return Number.isFinite(drops) && drops > 0 ? drops / 1_000_000 : null;
     };
+    let blocked = false;
     for (const spec of list) {
-      if (seq !== priceSeq) return;
+      if (seq !== priceSeq) return false;
       const key = `${spec.currency}.${spec.issuer}`;
+      const memKey = `${ledger}:${key}`;
+      const remembered = priceMemory.get(memKey);
+      if (remembered && Date.now() - remembered.at < PRICE_MEMORY_MS) {
+        showPrice(key, remembered.px);
+        continue;
+      }
       const iou = { currency: encodeXrplCurrency(spec.currency), issuer: spec.issuer };
       let px: number | null = null;
+      let transport = false;
       for (let attempt = 0; attempt < 3 && px == null && seq === priceSeq; attempt++) {
         try {
           px = await against(iou, xrp, spec.currency, native, true);
-          if (px == null) break;
+          transport = false;
+          if (px != null) break;
+          break;
         } catch {
-          await pause(400 * (attempt + 1));
+          transport = true;
+          await pause(800 * (attempt + 1));
         }
       }
       if (px == null && seq === priceSeq && native === 'XRP' && spec.currency !== 'RLUSD') {
@@ -1245,22 +1260,35 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           const bridge = await rlusdInXrp();
           if (bridge != null && bridge > 0) {
             const via = await against(iou, rlusd, spec.currency, 'RLUSD', false);
-            if (via != null && via > 0) px = via * bridge;
+            if (via != null && via > 0) {
+              px = via * bridge;
+              transport = false;
+            }
           }
         } catch {
-          /* A path through other books is the last route. */
+          transport = true;
         }
       }
       if (px == null && seq === priceSeq) {
         try {
-          px = await routed(iou);
+          const found = await routed(iou);
+          if (found != null) {
+            px = found;
+            transport = false;
+          }
         } catch {
-          px = null;
+          transport = true;
         }
       }
-      showPrice(key, px);
+      if (px == null && transport) {
+        if (remembered) px = remembered.px;
+        else blocked = true;
+      }
+      if (px != null) priceMemory.set(memKey, { px, at: Date.now() });
+      if (!(px == null && transport)) showPrice(key, px);
+      await pause(120);
     }
-    if (seq === priceSeq && ledger === 'xahau' && sidePnl && sidePnl.address === watchAddress()) {
+    if (seq === priceSeq && !blocked && ledger === 'xahau' && sidePnl && sidePnl.address === watchAddress()) {
       sidePnl = {
         ...sidePnl,
         report: computePnl({ address: sidePnl.address, txs: sidePnl.txs, marks: sideMarks(), balances: sideBalances(), historyComplete: true }),
@@ -1271,6 +1299,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         body.scrollTop = top;
       }
     }
+    return seq === priceSeq && !blocked;
   }
 
   function holdingsTable(): string {
@@ -1436,9 +1465,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (offers.status === 'fulfilled') {
       liveOffers = offers.value;
       offersErr = '';
-      await loadTokenPrices(seq);
+      const priced = await loadTokenPrices(seq);
       if (seq !== priceSeq) return;
-      pricesReady = true;
+      if (priced) pricesReady = true;
       offersLoaded = true;
     } else {
       offersErr = String(offers.reason);
