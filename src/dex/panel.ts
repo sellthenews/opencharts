@@ -1365,13 +1365,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const addr = watchAddress();
     const line = (stat: string, label: string, text: string, cls: string) =>
       `<p class="acct-worth${cls ? ` ${cls}` : ''}" data-acct-stat="${stat}">${escapeHtml(label)}: <strong>${escapeHtml(text)}</strong></p>`;
+    const showProfits = acctTab === 'pnl';
+    const showPortfolio = acctTab === 'tokens';
     return `<section class="acct-card">
       <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
-      ${line('realized', t('acct.realizedProfit'), realized.text, realized.cls)}
-      ${line('unrealized', t('acct.unrealizedProfit'), unrealized.text, unrealized.cls)}
-      ${line('potential', t('acct.potentialProfit'), potential.text, potential.cls)}
-      ${line('portfolio', t('acct.portfolio'), portfolio.value == null ? t('dex.loading') : `${fmt(portfolio.value)} ${unit()}`, '')}
-      ${unpriced ? `<p class="acct-unpriced">${escapeHtml(t('acct.unpriced', { tokens: unpriced }))}</p>` : ''}
+      ${showProfits ? line('realized', t('acct.realizedProfit'), realized.text, realized.cls) : ''}
+      ${showProfits ? line('unrealized', t('acct.unrealizedProfit'), unrealized.text, unrealized.cls) : ''}
+      ${showProfits ? line('potential', t('acct.potentialProfit'), potential.text, potential.cls) : ''}
+      ${showPortfolio ? line('portfolio', t('acct.portfolio'), portfolio.value == null ? t('dex.loading') : `${fmt(portfolio.value)} ${unit()}`, '') : ''}
+      ${showPortfolio && unpriced ? `<p class="acct-unpriced">${escapeHtml(t('acct.unpriced', { tokens: unpriced }))}</p>` : ''}
     </section>`;
   }
 
