@@ -517,9 +517,13 @@ export async function loadWalletTransactions(account: string): Promise<{ txs: un
  * to the cost of assets bought in that transaction, subtracted from sell
  * proceeds, or booked as a realized loss when the transaction did not trade.
  *
- * Weighted average cost. A token that arrives without anything going out is an
- * airdrop/transfer (basis 0). A token that leaves without anything coming in
- * is a transfer, not a sale. USD is RLUSD per XRP from on-ledger prints near
+ * Weighted average cost. Profit is only a conversion: an OfferCreate fill, an
+ * AMM swap, or a payment where this account gives one asset and receives
+ * another. A plain transfer (tokens or XRP moving one way, no conversion) is
+ * not a gain or a loss. Tokens that arrive that way keep a separate quantity
+ * so a later sale does not book their proceeds, and the amount still held is
+ * not marked as profit. A token that leaves without anything coming in is a
+ * transfer, not a sale. USD is RLUSD per XRP from on-ledger prints near
  * the transaction's ledger; anything farther than {@link NEAR_LEDGERS} is marked
  * estimated.
  */
@@ -934,6 +938,8 @@ interface TokenBook {
   sold: number;
   soldXrp: number;
   airdrop: number;
+  /** Quantity still held that arrived in a one-way transfer. Not a cost basis. */
+  gift: number;
   realized: number;
   estimatedBasis: boolean;
   flags: Set<'airdrop/transfer'>;
@@ -969,6 +975,7 @@ function blankToken(currency: string, issuer: string): TokenBook {
     sold: 0,
     soldXrp: 0,
     airdrop: 0,
+    gift: 0,
     realized: 0,
     estimatedBasis: false,
     flags: new Set(),
@@ -988,8 +995,13 @@ function snap(token: TokenBook): void {
   if (token.qty <= EPS) {
     token.qty = 0;
     token.cost = 0;
+    token.gift = 0;
     token.estimatedBasis = false;
-  } else if (Math.abs(token.cost) < EPS) token.cost = 0;
+  } else {
+    if (token.gift > token.qty) token.gift = token.qty;
+    if (token.gift < 0) token.gift = 0;
+    if (Math.abs(token.cost) < EPS) token.cost = 0;
+  }
 }
 
 function addPosition(engine: Engine, leg: Leg, costXrp: number, countBuy: boolean, estimated: boolean): CostAdd {
@@ -1009,14 +1021,19 @@ function airdrop(engine: Engine, leg: Leg): void {
   const token = tokenOf(engine, leg.currency, leg.issuer);
   const qty = Math.abs(leg.delta);
   token.qty += qty;
+  token.gift += qty;
   token.airdrop += qty;
   token.flags.add('airdrop/transfer');
 }
 
 function transferOut(engine: Engine, leg: Leg): void {
   const token = tokenOf(engine, leg.currency, leg.issuer);
-  const qty = Math.abs(leg.delta);
-  const known = Math.min(qty, token.qty);
+  let qty = Math.abs(leg.delta);
+  const giftTake = Math.min(qty, Math.max(0, token.gift));
+  token.gift -= giftTake;
+  token.qty -= giftTake;
+  qty -= giftTake;
+  const known = Math.min(qty, Math.max(0, token.qty));
   const avg = token.qty > EPS ? token.cost / token.qty : 0;
   token.qty -= known;
   token.cost -= avg * known;
@@ -1025,8 +1042,12 @@ function transferOut(engine: Engine, leg: Leg): void {
 
 function takeBasis(engine: Engine, leg: Leg): { basis: number; estimated: boolean; qty: number } {
   const token = tokenOf(engine, leg.currency, leg.issuer);
-  const qty = Math.abs(leg.delta);
-  const known = Math.min(qty, token.qty);
+  let qty = Math.abs(leg.delta);
+  const giftTake = Math.min(qty, Math.max(0, token.gift));
+  token.gift -= giftTake;
+  token.qty -= giftTake;
+  qty -= giftTake;
+  const known = Math.min(qty, Math.max(0, token.qty));
   const avg = token.qty > EPS ? token.cost / token.qty : 0;
   const estimated = token.estimatedBasis;
   token.qty -= known;
@@ -1035,19 +1056,28 @@ function takeBasis(engine: Engine, leg: Leg): { basis: number; estimated: boolea
   return { basis: avg * known, estimated, qty: known };
 }
 
-function sell(engine: Engine, leg: Leg, proceedsXrp: number, estimated: boolean, tx: ParsedWalletTx): PnlTrade {
+function sell(engine: Engine, leg: Leg, proceedsXrp: number, estimated: boolean, tx: ParsedWalletTx): PnlTrade | null {
   const token = tokenOf(engine, leg.currency, leg.issuer);
   const qty = Math.abs(leg.delta);
-  const known = Math.min(qty, token.qty);
+  const giftTake = Math.min(qty, Math.max(0, token.gift));
+  token.gift -= giftTake;
+  token.qty -= giftTake;
+  const tradeQty = qty - giftTake;
+  if (!(tradeQty > EPS)) {
+    snap(token);
+    return null;
+  }
+  const known = Math.min(tradeQty, Math.max(0, token.qty));
   const avg = token.qty > EPS ? token.cost / token.qty : 0;
   const basis = avg * known;
+  const proceeds = proceedsXrp * (tradeQty / qty);
   const basisEstimated = estimated || token.estimatedBasis;
-  const pnl = proceedsXrp - basis;
+  const pnl = proceeds - basis;
   token.realized += pnl;
   token.qty -= known;
   token.cost -= basis;
-  token.sold += qty;
-  token.soldXrp += proceedsXrp;
+  token.sold += tradeQty;
+  token.soldXrp += proceeds;
   snap(token);
   const trade: PnlTrade = {
     hash: tx.hash,
@@ -1056,17 +1086,22 @@ function sell(engine: Engine, leg: Leg, proceedsXrp: number, estimated: boolean,
     currency: leg.currency,
     issuer: leg.issuer,
     side: 'sell',
-    qty,
-    proceedsXrp,
+    qty: tradeQty,
+    proceedsXrp: proceeds,
     basisXrp: basis,
     pnlXrp: pnl,
     pnlUsd: null,
     usdEstimated: basisEstimated,
     feeXrp: 0,
-    missingBasis: qty - known > EPS,
+    missingBasis: tradeQty - known > EPS,
   };
   engine.trades.push(trade);
   return trade;
+}
+
+function bookSale(trades: PnlTrade[], engine: Engine, leg: Leg, proceedsXrp: number, estimated: boolean, tx: ParsedWalletTx): void {
+  const trade = sell(engine, leg, proceedsXrp, estimated, tx);
+  if (trade) trades.push(trade);
 }
 
 function orphan(engine: Engine, feeXrp: number, tx: ParsedWalletTx): void {
@@ -1156,7 +1191,7 @@ function splitXrp(
     const share = useWeights && sum > 0 ? total * (row.val!.xrp / sum) : total / priced.length;
     const estimated = !useWeights || Boolean(row.val?.estimated) || priced.some((item) => item.val?.estimated);
     if (row.leg.delta > 0) buys.push(addPosition(engine, row.leg, share, true, estimated));
-    else trades.push(sell(engine, row.leg, share, estimated, tx));
+    else bookSale(trades, engine, row.leg, share, estimated, tx);
   }
 }
 
@@ -1177,7 +1212,7 @@ function mintOne(
   for (const leg of spent) {
     const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
     if (val) {
-      trades.push(sell(engine, leg, val.xrp, val.estimated, tx));
+      bookSale(trades, engine, leg, val.xrp, val.estimated, tx);
       cost += val.xrp;
       estimated = estimated || val.estimated;
     } else {
@@ -1219,7 +1254,7 @@ function burnOne(
       estimated = estimated || row.val.estimated;
       buys.push(addPosition(engine, row.leg, row.val.xrp, true, row.val.estimated));
     }
-    trades.push(sell(engine, spent, Math.max(0, proceeds), estimated, tx));
+    bookSale(trades, engine, spent, Math.max(0, proceeds), estimated, tx);
     return;
   }
   const removed = takeBasis(engine, spent);
@@ -1281,9 +1316,13 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
   }
   if (tokens.length === 1) {
     const leg = tokens[0]!;
-    const notional = Math.abs(xrpDelta);
-    if (leg.delta > 0) buys.push(addPosition(engine, leg, notional, true, false));
-    else trades.push(sell(engine, leg, notional, false, tx));
+    const conversion = (leg.delta > 0 && xrpDelta < -EPS) || (leg.delta < 0 && xrpDelta > EPS);
+    if (conversion) {
+      const notional = Math.abs(xrpDelta);
+      if (leg.delta > 0) buys.push(addPosition(engine, leg, notional, true, false));
+      else bookSale(trades, engine, leg, notional, false, tx);
+    } else if (leg.delta > 0) airdrop(engine, leg);
+    else transferOut(engine, leg);
     payFee(engine, feeXrp, tx, buys, trades);
     return;
   }
@@ -1293,7 +1332,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
     if (pos && neg) {
       const valued = valueEither(pos, neg, tx, samples, marks, near);
       if (valued) {
-        trades.push(sell(engine, neg, valued.xrp, valued.estimated, tx));
+        bookSale(trades, engine, neg, valued.xrp, valued.estimated, tx);
         buys.push(addPosition(engine, pos, valued.xrp, true, valued.estimated));
       } else {
         const moved = takeBasis(engine, neg);
@@ -1305,7 +1344,17 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
   }
   const incoming = tokens.filter((leg) => leg.delta > 0);
   const outgoing = tokens.filter((leg) => leg.delta < 0);
-  if (!incoming.length || !outgoing.length) {
+  const oneWay = !incoming.length || !outgoing.length;
+  const conversion = (incoming.length > 0 && xrpDelta < -EPS) || (outgoing.length > 0 && xrpDelta > EPS);
+  if (oneWay && !conversion) {
+    for (const leg of tokens) {
+      if (leg.delta > 0) airdrop(engine, leg);
+      else transferOut(engine, leg);
+    }
+    orphan(engine, feeXrp, tx);
+    return;
+  }
+  if (oneWay) {
     splitXrp(engine, tokens, Math.abs(xrpDelta), tx, samples, marks, near, trades, buys);
   } else if (xrpDelta > EPS && outgoing.length === 1) {
     burnOne(engine, outgoing[0]!, incoming, xrpDelta, tx, samples, marks, near, trades, buys);
@@ -1316,7 +1365,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
   } else {
     for (const leg of outgoing) {
       const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
-      if (val) trades.push(sell(engine, leg, val.xrp, val.estimated, tx));
+      if (val) bookSale(trades, engine, leg, val.xrp, val.estimated, tx);
       else transferOut(engine, leg);
     }
     for (const leg of incoming) {
@@ -1415,13 +1464,14 @@ export function computePnl(input: ComputePnlInput): PnlReport {
     const live = input.balances ? input.balances.find((row) => row.currency === token.currency && row.issuer === token.issuer)?.qty ?? 0 : token.qty;
     const remaining = Number.isFinite(live) ? live : token.qty;
     const mark = marks[key];
-    const avg = token.qty > EPS ? token.cost / token.qty : 0;
+    const tradeQty = Math.max(0, token.qty - token.gift);
+    const avg = tradeQty > EPS ? token.cost / tradeQty : 0;
     let unrealized = 0;
     if (mark != null && mark > 0 && Number.isFinite(mark)) {
       const held = Math.max(0, remaining);
-      const known = Math.min(held, token.qty);
-      const extra = Math.max(0, held - token.qty);
-      unrealized = (mark - avg) * known + mark * extra;
+      const giftHeld = Math.min(held, Math.max(0, token.gift));
+      const tradeHeld = Math.min(tradeQty, Math.max(0, held - giftHeld));
+      unrealized = (mark - avg) * tradeHeld;
     }
     const invested = token.boughtXrp;
     const pnl = token.realized + unrealized;

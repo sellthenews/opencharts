@@ -41,13 +41,13 @@ function row(report: PnlReport, currency: string) {
 }
 
 let seq = 0;
-function fill(opts: { ledger?: number; legs: ParsedWalletTx['legs']; feeDrops?: number; paidFee?: boolean; hash?: string }): ParsedWalletTx {
+function fill(opts: { ledger?: number; legs: ParsedWalletTx['legs']; feeDrops?: number; paidFee?: boolean; hash?: string; type?: string }): ParsedWalletTx {
   seq += 1;
   return {
     hash: opts.hash ?? `h${seq}`,
     ledgerIndex: opts.ledger ?? seq,
     time: opts.ledger ?? seq,
-    type: 'OfferCreate',
+    type: opts.type ?? 'OfferCreate',
     result: 'tesSUCCESS',
     paidFee: Boolean(opts.paidFee),
     feeDrops: opts.feeDrops ?? 0,
@@ -206,7 +206,7 @@ test('tokens received with nothing spent are airdrops, and sending them is not a
   assert.equal(drop.bought, 0);
   assert.equal(drop.avgBuy, null);
   assert.equal(drop.remaining, 10);
-  assert.equal(drop.unrealizedXrp, 20);
+  assert.equal(drop.unrealizedXrp, 0);
   assert.equal(drop.roiPct, null);
   assert.equal(bought.winRate, null);
 
@@ -223,11 +223,28 @@ test('tokens received with nothing spent are airdrops, and sending them is not a
   assert.equal(row(sold, 'USD').realizedXrp, 60);
   assert.equal(row(sold, 'USD').remaining, 0);
   const dumped = row(sold, 'DROP');
-  assert.equal(dumped.realizedXrp, 5);
+  assert.equal(dumped.realizedXrp, 0);
   assert.equal(dumped.avgBuy, null);
   assert.deepEqual(dumped.flags, ['airdrop/transfer']);
   assert.equal(sold.bestTrade?.pnlXrp, 60);
-  assert.equal(sold.worstTrade?.basisXrp, 0);
+  assert.equal(sold.worstTrade?.basisXrp, 30);
+});
+
+test('a payment that only sends tokens and XRP is not a sale', () => {
+  const report = computePnl({
+    address: ACCOUNT,
+    txs: [
+      fill({ ledger: 1, legs: [iou('USD', 10), xrp(-10)] }),
+      fill({ ledger: 2, type: 'Payment', legs: [iou('USD', -4), xrp(-2)] }),
+      fill({ ledger: 3, type: 'Payment', legs: [iou('USD', 6), xrp(1)] }),
+    ],
+    marks: { [assetKey({ currency: 'USD', issuer: ISSUER })]: 3 },
+  });
+  const usd = row(report, 'USD');
+  assert.equal(usd.remaining, 12);
+  assert.equal(usd.realizedXrp, 0);
+  assert.equal(usd.unrealizedXrp, 12);
+  assert.equal(report.closedTrades, 0);
 });
 
 test('live balances override the reconstructed remainder', () => {
