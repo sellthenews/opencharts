@@ -42,6 +42,7 @@ import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
 import { onLedgerRetry } from './sources/ledger-rpc';
 import { snapshotRawMid } from './dex/market-snapshot';
+import { beginCandleLoad, endCandleLoad } from './sources/candle-priority';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
@@ -1534,6 +1535,14 @@ async function loadChart(): Promise<void> {
     setStatus('');
   }
 
+  const holdBook = !cached?.length && sourceId === 'dex';
+  if (holdBook) beginCandleLoad();
+  let releasedBook = false;
+  const releaseBook = (): void => {
+    if (!holdBook || releasedBook) return;
+    releasedBook = true;
+    endCandleLoad();
+  };
   const freshPromise = src.fetchCandles(pairId, intervalId, candleOpts());
   let paintedSnap = false;
   if (!cached?.length && sourceId === 'dex') {
@@ -1552,7 +1561,10 @@ async function loadChart(): Promise<void> {
 
   try {
     const fresh = await freshPromise;
-    if (seq !== loadSeq) return;
+    if (seq !== loadSeq) {
+      releaseBook();
+      return;
+    }
     if (!fresh.length) throw new Error('No candles in the API response');
     const candles = capHistory(mergeCandleLists(cached ?? [], fresh));
     setCachedCandles(sourceId, pairId, intervalId, candles, variant);
@@ -1565,12 +1577,20 @@ async function loadChart(): Promise<void> {
     setStatus('');
     setReady(true);
     setChartLoading('off');
-    queueMicrotask(() => maybeLoadOlderHistory());
+    if (holdBook && fresh.length <= 1) {
+      queueMicrotask(() => {
+        void loadOlderHistory().finally(releaseBook);
+      });
+    } else {
+      releaseBook();
+      queueMicrotask(() => maybeLoadOlderHistory());
+    }
     watchlist?.highlight(sourceId, pairId);
     resetHistory();
     void comparePanel?.reload();
     requestAnimationFrame(() => drawings.syncSize());
   } catch (err) {
+    releaseBook();
     if (seq !== loadSeq) return;
     if (!cached?.length && !paintedSnap) {
       applyPriceData([], false);
