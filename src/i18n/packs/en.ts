@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Swapwick contributors
 
 export const messages: Record<string, string> = {
+    'xapp.reviewTx': 'Review transaction',
     'xapp.affiliation': 'Swapwick is an independent app, not affiliated with XRPL Labs or Xaman.',
     'xapp.independent': 'Swapwick is independent, not affiliated with XRPL Labs or Xaman.',
     'xapp.support': 'Support',

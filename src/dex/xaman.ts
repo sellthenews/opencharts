@@ -241,7 +241,8 @@ export async function initXaman(): Promise<void> {
         const networkId = (await ready.user.networkId) ?? ott?.networkid;
         const ledger = ledgerFromXamanNetwork(networkType, networkId);
         if (ledger) publishXappLedger(ledger);
-        const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore;
+        const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore ?? null;
+        rememberXappUserStore(store);
         if (state.account && store) {
           const { hydrateXappState } = await import('./account-scope');
           await hydrateXappState(state.account, store);
@@ -328,21 +329,43 @@ interface ShownAmount {
   code: string;
 }
 
+const PUSH_STORE_KEY = 'swapwickpushtoken';
+let memoryToken = '';
+let xappUserStore: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } | null = null;
+
+/** Inside an xApp the push token lives in the Xaman user store, never in localStorage. */
+export function rememberXappUserStore(store: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } | null): void {
+  xappUserStore = store;
+  if (!store || !inXapp()) return;
+  void store.get(PUSH_STORE_KEY).then((value) => {
+    if (typeof value === 'string' && UUID_RE.test(value)) {
+      memoryToken = value;
+      window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
+    }
+  }).catch(() => undefined);
+}
+
 /** A remembered phone gets a push. The token never goes to the worker or the console. */
 export function xamanDeviceRemembered(): boolean {
   return readUserToken() !== '';
 }
 
 export function forgetXamanDevice(): void {
-  try {
-    localStorage.removeItem(USER_TOKEN_KEY);
-  } catch {
-    /* ignore */
+  if (inXapp()) {
+    memoryToken = '';
+    void xappUserStore?.set(PUSH_STORE_KEY, '').catch(() => undefined);
+  } else {
+    try {
+      localStorage.removeItem(USER_TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
   }
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
 }
 
 function readUserToken(): string {
+  if (inXapp()) return memoryToken;
   try {
     const value = localStorage.getItem(USER_TOKEN_KEY) ?? '';
     return UUID_RE.test(value) ? value : '';
@@ -353,10 +376,15 @@ function readUserToken(): string {
 
 function storeUserToken(token: string): void {
   if (!UUID_RE.test(token)) return;
-  try {
-    localStorage.setItem(USER_TOKEN_KEY, token);
-  } catch {
-    /* ignore */
+  if (inXapp()) {
+    memoryToken = token;
+    void xappUserStore?.set(PUSH_STORE_KEY, token).catch(() => undefined);
+  } else {
+    try {
+      localStorage.setItem(USER_TOKEN_KEY, token);
+    } catch {
+      /* ignore */
+    }
   }
   window.dispatchEvent(new CustomEvent('opencharts:xaman-device'));
 }
@@ -464,24 +492,61 @@ export async function disconnectXaman(): Promise<void> {
   emit();
 }
 
+let abortXappSign: (() => void) | null = null;
+
+/** Drop a sign request that is still open. A second tap must not create another payload. */
+export function cancelPendingXamanSign(): void {
+  abortDesktopSign?.();
+  abortXappSign?.();
+}
+
+function payloadOptions(ledger: LedgerId, token: string): Record<string, string> {
+  const options: Record<string, string> = { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' };
+  if (token) options.user_token = token;
+  return options;
+}
+
+function keepIssuedToken(source: unknown, signed: unknown, expired: unknown): void {
+  const issued = issuedUserToken(source);
+  if (issued && signed !== false && expired !== true) storeUserToken(issued);
+}
+
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
-async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string): Promise<SignResult> {
+async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string, token = readUserToken()): Promise<SignResult> {
   if (!s.payload?.create || !s.xapp) throw new Error('Xaman xApp signing is not available');
-  const created = await s.payload.create({
-    txjson: tx,
-    options: { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' },
-    custom_meta: { instruction: instruction.slice(0, 280) },
-  }, true);
+  let created: { uuid?: string } | null;
+  try {
+    created = await s.payload.create({
+      txjson: tx,
+      options: payloadOptions(ledger, token),
+      custom_meta: { instruction: instruction.slice(0, 280) },
+    }, true);
+  } catch (err) {
+    if (token && userTokenRejected(err)) {
+      forgetXamanDevice();
+      return signViaXapp(s, ledger, tx, instruction, '');
+    }
+    throw err;
+  }
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
   const outcome = new Promise<SignResult>((resolve) => {
     const onPayload = (...args: unknown[]) => {
       const data = (args[0] ?? {}) as Record<string, unknown>;
       if (typeof data.uuid === 'string' && data.uuid !== uuid) return;
+      keepIssuedToken(data, data.signed, data.expired);
+      keepIssuedToken(data.payload, data.signed, data.expired);
       const result = signOutcomeFromPayloadEvent(data);
       if (!result) return;
       s.off?.('payload', onPayload);
+      abortXappSign = null;
       resolve(result);
+    };
+    abortXappSign = () => {
+      abortXappSign = null;
+      s.off?.('payload', onPayload);
+      void s.payload?.cancel?.(uuid).catch(() => undefined);
+      resolve({ signed: false });
     };
     s.on('payload', onPayload);
   });
@@ -549,8 +614,18 @@ function paintSignStatus(label: string, state: 'bad' | 'ok' | 'waiting' = 'waiti
   status.dataset.state = state;
 }
 
-/** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
-export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+let signInflight: Promise<SignResult> | null = null;
+
+/** Ask Xaman to sign. A second call while one payload is open reuses that request. */
+export function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+  if (signInflight) return signInflight;
+  signInflight = signWithXamanOnce(ledger, tx, instruction, onOpen).finally(() => {
+    signInflight = null;
+  });
+  return signInflight;
+}
+
+async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
   const s = await ensureSdk();
   if (!s?.payload) throw new Error('Xaman is not connected');
   if (inXapp()) return signViaXapp(s, ledger, tx, instruction);
@@ -572,8 +647,7 @@ export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: s
       finish({ signed: false });
     };
     const subscribe = (token: string): void => {
-      const options: Record<string, string> = { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' };
-      if (token) options.user_token = token;
+      const options = payloadOptions(ledger, token);
       void s.payload!.createAndSubscribe(
         { txjson: tx, options, custom_meta: { instruction: instruction.slice(0, 280) } },
         (ev) => {
@@ -584,8 +658,7 @@ export async function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: s
           const label = signStatusLabel(event.data);
           const visual = signVisual(event.data);
           if (label && visual) paintSignStatus(label, visual);
-          const issued = issuedUserToken(event.payload);
-          if (issued && event.data.signed !== false && event.data.expired !== true) storeUserToken(issued);
+          keepIssuedToken(event.payload, event.data.signed, event.data.expired);
           return signOutcomeFromPayloadEvent(event.data, event.payload);
         },
       ).then((sub) => {

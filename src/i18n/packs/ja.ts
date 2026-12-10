@@ -8,6 +8,7 @@ export const messages: Record<string, string> = {
     'nav.activity': '履歴',
     'dex.tabTrade': '取引',
     'dex.sign': 'Xaman で署名',
+    'xapp.reviewTx': '内容を確認',
     'xapp.affiliation': 'Swapwick は独立したアプリで、XRPL Labs および Xaman とは関係ありません。',
     'xapp.independent': 'Swapwick は独立しており、XRPL Labs および Xaman とは関係ありません。',
     'xapp.support': 'サポート',

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Swapwick contributors
 
 export const messages: Record<string, string> = {
+    'xapp.reviewTx': 'Podgląd transakcji',
     'xapp.affiliation': 'Swapwick to niezależna aplikacja. Nie jesteśmy powiązani z XRPL Labs ani z Xaman.',
     'xapp.independent': 'Swapwick jest niezależny i nie jest powiązany z XRPL Labs ani z Xaman.',
     'xapp.support': 'Pomoc',
