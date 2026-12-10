@@ -8,7 +8,7 @@ import './storage';
 import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
-import { formatPairLabel } from './sources';
+import { displayPairName, formatPairLabel } from './sources';
 import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
 import { rememberDexPair } from './sources/dex';
 import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
@@ -825,7 +825,7 @@ export class WatchlistPanel {
   }
 
   private directoryRow(pair: DexPairRef): string {
-    const label = pair.label;
+    const label = displayPairName(pair.label);
     return `<button type="button" class="watch-row" data-source="dex" data-pair="${escapeHtml(pair.id)}">
       ${assetIconHtml('dex', pair.id, label)}
       <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>

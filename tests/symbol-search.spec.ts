@@ -23,5 +23,5 @@ test('symbol search: type sol, pick a result, chart loads', async ({ page }) => 
   await expect(page.locator('#sym-modal')).toBeHidden();
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
   await expect(page.locator('#status')).not.toHaveClass(/is-error/);
-  await expect(page.locator('#pair-btn')).toHaveText(/SOLO\/XRP/i);
+  await expect(page.locator('#pair-btn')).toHaveText(/^SOLO$/i);
 });

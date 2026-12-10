@@ -52,14 +52,14 @@ test('DEX search lists many XRPL pairs and loads candles on XRPL, Xahau, Ethereu
   await page.screenshot({ path: path.join(SHOT, 'e3-dex-xrpl-search.png'), fullPage: true });
   await page.keyboard.press('Escape');
 
-  await pickDexSymbol(page, 'PHNIX', /PHNIX\/XRP/i);
-  await expect(page.locator('#pair-btn')).toHaveText(/PHNIX\/XRP/i);
+  await pickDexSymbol(page, 'PHNIX', /PHNIX/i);
+  await expect(page.locator('#pair-btn')).toHaveText(/^PHNIX$/i);
   await waitReady(page);
   expect(await candleCount(page)).toBeGreaterThan(0);
   await page.screenshot({ path: path.join(SHOT, 'e3-dex-phnix.png'), fullPage: true });
 
-  await pickDexSymbol(page, 'SOLO', /SOLO\/XRP/i);
-  await expect(page.locator('#pair-btn')).toHaveText(/SOLO\/XRP/i);
+  await pickDexSymbol(page, 'SOLO', /SOLO/i);
+  await expect(page.locator('#pair-btn')).toHaveText(/^SOLO$/i);
   await waitReady(page);
   expect(await candleCount(page)).toBeGreaterThan(0);
 

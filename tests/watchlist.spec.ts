@@ -20,7 +20,7 @@ test('watchlist: default Kraken pairs and opening a chart', async ({ page }) => 
   await page.locator('.watch-row', { hasText: 'SOLO' }).click();
   await expect(page.locator('#source')).toHaveValue('dex');
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('#pair-btn')).toHaveText(/SOLO\/XRP/);
+  await expect(page.locator('#pair-btn')).toHaveText(/^SOLO$/);
 
   const before = await page.locator('#chart-wrap').boundingBox();
   expect(before).toBeTruthy();

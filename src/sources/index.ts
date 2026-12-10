@@ -16,4 +16,4 @@ export type { Candle, CandleQuery, DataSource, IntervalId, PairDef, PairId, Tick
 export { HISTORY_PAGE, INTERVALS, MAX_HISTORY, PAIR_IDS, PAIR_LABELS, isIntervalId } from './types';
 export { BUILTIN_INTERVALS, DEFAULT_INTERVAL_FAVORITES, INTERVAL_FAV_KEY, intervalLabel, intervalSeconds, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sourceIntervalFor } from './intervals';
 
-export { formatPairLabel, nativeSymbol, loadAllSymbols, cachedCounts } from './catalog';
+export { displayPairName, formatPairLabel, nativeSymbol, loadAllSymbols, cachedCounts } from './catalog';

@@ -36,7 +36,7 @@ import { IndicatorHud, initIndicatorModal } from './indicators/ui';
 import { type IndicatorInstance, type IndicatorKind } from './indicators/types';
 import { macd, rsi } from './indicators/math';
 import { describeLoadError } from './load-error';
-import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
+import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, displayPairName, formatPairLabel, getSource, intervalLabel, intervalSeconds, isIntervalId, loadIntervalFavorites, parseIntervalId, saveIntervalFavorites, sources } from './sources';
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
 import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
@@ -707,9 +707,10 @@ function ensurePairOption(id: string, label: string): void {
 function fillPairs(): void {
   const src = currentSource();
   pairEl.innerHTML = src.pairs
-    .map((p) => `<option value="${p.id}"${p.id === pairId ? ' selected' : ''}>${p.label}</option>`)
+    .map((p) => `<option value="${p.id}"${p.id === pairId ? ' selected' : ''}>${displayPairName(p.label)}</option>`)
     .join('');
-  const label = src.pairs.find((p) => p.id === pairId)?.label ?? formatPairLabel(sourceId, pairId);
+  const stored = src.pairs.find((p) => p.id === pairId)?.label;
+  const label = stored ? displayPairName(stored) : formatPairLabel(sourceId, pairId);
   ensurePairOption(pairId, label);
   symbolSearch?.setCurrent(sourceId, pairId);
 }
