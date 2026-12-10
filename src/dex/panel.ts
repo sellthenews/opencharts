@@ -748,24 +748,53 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const pages = Math.max(1, Math.ceil(visible.length / holdPageSize));
     if (holdPage >= pages) holdPage = 0;
     const slice = visible.slice(holdPage * holdPageSize, holdPage * holdPageSize + holdPageSize);
-    const head = (id: 'token' | 'hold' | 'price' | 'share' | 'pnl', label: string) =>
-      `<th><button type="button" data-hold-sort="${id}">${escapeHtml(label)}${holdSort === id ? (holdDir === 'desc' ? ' ↓' : ' ↑') : ''}</button></th>`;
-    const bodyRows = slice.map((row) => {
+    const cards = slice.map((row) => {
       const share = known > 0 && row.xrp != null ? (row.xrp / known) * 100 : 0;
       const pnlClass = row.pnl == null ? '' : row.pnl >= 0 ? 'up' : 'down';
       const key = row.issuer ? `${row.currency}.${row.issuer}` : row.currency;
-      return `<tr class="hold-row">
-        <td class="hold-token"><strong>${escapeHtml(row.name)}</strong><br><span class="dex-muted">${escapeHtml(row.issuer ? short(row.issuer) : NATIVE[ledger])}</span></td>
-        <td><strong>${row.xrp == null ? '—' : `${fmt(row.xrp)} XRP`}</strong><br><span class="dex-muted">${fmt(row.amount)} ${escapeHtml(row.name)}</span></td>
-        <td>${row.price == null ? '—' : `${fmt(row.price, 8)} XRP`}</td>
-        <td><span>${share.toFixed(1)}%</span><span class="hold-bar"><i style="width:${Math.min(100, share)}%"></i></span><span class="dex-muted">${row.xrp == null ? '' : `${fmt(row.xrp)} XRP`}</span></td>
-        <td class="${pnlClass}">${row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} XRP`}${row.roi == null ? '' : `<br><span>${row.roi >= 0 ? '+' : ''}${row.roi.toFixed(1)}%</span>`}</td>
-        <td class="hold-actions"><button type="button" data-hold-swap="${escapeHtml(key)}" aria-label="${escapeHtml(t('acct.swap'))}">⇄</button><button type="button" data-hold-chart="${escapeHtml(key)}" aria-label="${escapeHtml(t('acct.chart'))}">▦</button></td>
-      </tr>`;
+      const worth = row.xrp == null ? '—' : `${fmt(row.xrp)} XRP`;
+      const pnlText = row.pnl == null ? '—' : `${row.pnl >= 0 ? '+' : ''}${fmt(row.pnl)} XRP`;
+      const roiText = row.roi == null ? '' : `${row.roi >= 0 ? '+' : ''}${row.roi.toFixed(1)}%`;
+      return `<article class="hold-card">
+        <div>
+          <strong>${escapeHtml(row.name)}</strong>
+          <span class="dex-muted">${escapeHtml(row.issuer ? short(row.issuer) : NATIVE[ledger])}</span>
+          <p>${escapeHtml(t('acct.worth'))}: ${worth}</p>
+          <span class="dex-muted">${fmt(row.amount)} ${escapeHtml(row.name)}</span>
+          <span class="hold-bar" title="${share.toFixed(1)}%"><i style="width:${Math.min(100, share)}%"></i></span>
+        </div>
+        <div class="hold-side ${pnlClass}">
+          <span>${escapeHtml(t('acct.pnlCol'))}</span>
+          <strong>${pnlText}</strong>
+          <span>${roiText}</span>
+          <span class="hold-actions">
+            <button type="button" data-hold-swap="${escapeHtml(key)}" aria-label="${escapeHtml(t('acct.swap'))}">⇄</button>
+            <button type="button" data-hold-chart="${escapeHtml(key)}" aria-label="${escapeHtml(t('acct.chart'))}">▦</button>
+          </span>
+        </div>
+      </article>`;
     }).join('');
     return `<div class="hold-head"><label><input type="checkbox" data-hide-zero ${hideZero ? 'checked' : ''}/> ${escapeHtml(t('acct.hideZero'))}</label></div>
-      <table class="dex-table hold-table"><thead><tr>${head('token', t('acct.tokens'))}${head('hold', t('acct.holdings'))}${head('price', t('acct.price'))}${head('share', t('acct.share'))}${head('pnl', t('acct.pnlCol'))}<th>${escapeHtml(t('acct.actions'))}</th></tr></thead><tbody>${bodyRows || `<tr><td class="dex-muted">${escapeHtml(t('dex.none'))}</td></tr>`}</tbody></table>
+      <div class="hold-cards">${cards || `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`}</div>
       <div class="hold-page"><span>${holdPage + 1} / ${pages}</span><button type="button" data-hold-page="-1" ${holdPage === 0 ? 'disabled' : ''}>‹</button><button type="button" data-hold-page="1" ${holdPage + 1 >= pages ? 'disabled' : ''}>›</button></div>`;
+  }
+
+  function accountCard(): string {
+    if (!account) return '';
+    let worth = account.native;
+    for (const line of account.lines) {
+      const price = tokenXrpPrice(line.currency, line.issuer);
+      if (price != null) worth += line.value * price;
+    }
+    const pnl = latestPnlReport()?.totalPnlXrp ?? null;
+    const pnlClass = pnl == null ? '' : pnl >= 0 ? 'up' : 'down';
+    const pnlText = pnl == null ? '—' : `${pnl >= 0 ? '+' : ''}${fmt(pnl)} XRP`;
+    const addr = watchAddress();
+    return `<section class="acct-card">
+      <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
+      <p class="acct-worth">${escapeHtml(t('acct.worth'))}: <strong>${fmt(worth)} XRP</strong></p>
+      <p class="acct-gain ${pnlClass}">${escapeHtml(t('acct.totalPnl'))}: ${pnlText}</p>
+    </section>`;
   }
 
   function accountHtml(): string {
@@ -801,7 +830,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     } else {
       section = `<div data-dex-history>${historyHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>`;
     }
-    return `${top}${section}${previewHtml()}`;
+    return `${top}${accountCard()}${section}${previewHtml()}`;
   }
 
   let pnlHome: { parent: Node; next: ChildNode | null } | null = null;
@@ -1300,6 +1329,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (pageBtn?.dataset.holdPage) {
       holdPage = Math.max(0, holdPage + Number(pageBtn.dataset.holdPage));
       render();
+      return;
+    }
+    const copyAddr = el.closest<HTMLButtonElement>('[data-copy-addr]');
+    if (copyAddr?.dataset.copyAddr) {
+      void navigator.clipboard?.writeText(copyAddr.dataset.copyAddr);
       return;
     }
     if (el.closest('[data-hold-swap]')) {
