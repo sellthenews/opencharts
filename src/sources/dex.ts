@@ -26,6 +26,7 @@ function geckoApi() {
   return import('./geckoterminal');
 }
 import { changePct } from './http';
+import { pinNativeFirst } from '../dex/native-first';
 import { intervalSeconds, sourceIntervalFor } from './intervals';
 import type { Candle, CandleQuery, DataSource, IntervalId, PairDef, PairId, Ticker } from './types';
 import {
@@ -467,8 +468,8 @@ export async function searchDexSymbols(networkId: string, query: string): Promis
   }
   // XRPL browse follows AMM size. Curated names that are not already in that list go after it.
   // Xahau has no bulk AMM index, so its list stays volume then trust lines, with the curated pairs first.
-  if (networkId === 'xrpl') return mergeDexPairs(pasted, mergeDexPairs(remote, local));
-  return mergeDexPairs(pasted, mergeDexPairs(local, remote));
+  if (networkId === 'xrpl') return pinNativeFirst(mergeDexPairs(pasted, mergeDexPairs(remote, local)), (pair) => !pair.baseIssuer && pair.base.toUpperCase() === network.native.toUpperCase());
+  return pinNativeFirst(mergeDexPairs(pasted, mergeDexPairs(local, remote)), (pair) => !pair.baseIssuer && pair.base.toUpperCase() === network.native.toUpperCase());
 }
 
 export { changePct };

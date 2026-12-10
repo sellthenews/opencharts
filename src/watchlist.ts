@@ -9,7 +9,8 @@ import { getSource } from './sources';
 import type { PairId, Ticker } from './sources';
 import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { displayPairName, formatPairLabel } from './sources';
-import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
+import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR, type DexPairRef } from './sources/ledger-tokens';
+import { pinNativeFirst } from './dex/native-first';
 import { rememberDexPair } from './sources/dex';
 import { loadDexNetworkId } from './sources/dex-networks';
 import { fetchAccount } from './dex/account';
@@ -822,9 +823,13 @@ export class WatchlistPanel {
   }
 
   private listPairs(): DexPairRef[] {
-    const catalog = loadDexNetworkId() === 'xahau' ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
-    if (this.listMode === 'stars' || !this.heldPairs) return catalog;
-    return this.heldPairs;
+    const xahau = loadDexNetworkId() === 'xahau';
+    const native = xahau ? 'XAH' : 'XRP';
+    const catalog = xahau ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
+    const rows = this.listMode === 'stars' || !this.heldPairs ? catalog : this.heldPairs;
+    const isNative = (pair: DexPairRef) => !pair.baseIssuer && pair.base.toUpperCase() === native;
+    const withNative = rows.some(isNative) ? rows : [xahau ? XAHAU_DEFAULT_PAIR : XRPL_DEFAULT_PAIR, ...rows];
+    return pinNativeFirst(withNative, isNative);
   }
 
   /** Connected Xaman only. A pasted watch address does not narrow the token list. */

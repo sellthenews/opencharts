@@ -6,6 +6,7 @@ import type { IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, Ser
 import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
 import { t } from '../i18n';
+import { pinNativeFirst, isNativeCode } from './native-first';
 import { decodeXrplCurrency } from '../sources/ledger-tokens';
 import { drawFlexCard, flexCaption, xIntentUrl, type FlexCard } from './share-card';
 import { openXappBrowser } from './xaman';
@@ -197,7 +198,10 @@ export function initWatchWallet(opts: {
     const toneOf = (n: number) => (n >= 0 ? 'up' : 'down');
     const ranges: PnlRange[] = ['7d', '30d', '90d', 'all'];
     const chips = ranges.map((id) => `<button type="button" data-pnl-range="${id}" class="${id === pnlRange ? 'is-on' : ''}">${escapeHtml(t(id === 'all' ? 'acct.rangeAll' : `acct.range.${id}`))}</button>`).join('');
-    const tokens = [...report.tokens].sort((a, b) => (b.realizedXrp + b.unrealizedXrp) - (a.realizedXrp + a.unrealizedXrp));
+    const tokens = pinNativeFirst(
+      [...report.tokens].sort((a, b) => (b.realizedXrp + b.unrealizedXrp) - (a.realizedXrp + a.unrealizedXrp)),
+      (row) => isNativeCode(row.currency, row.issuer, row.currency.toUpperCase() === 'XAH' ? 'XAH' : 'XRP'),
+    );
     const rows = tokens.map((row) => {
       const pnl = row.realizedXrp + row.unrealizedXrp;
       const code = /^[0-9A-Fa-f]{40}$/.test(row.currency) ? decodeXrplCurrency(row.currency) : row.currency;
