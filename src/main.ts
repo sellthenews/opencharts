@@ -833,6 +833,11 @@ function setReady(ready: boolean): void {
   appEl.dataset.ready = ready ? 'true' : 'false';
 }
 
+document.addEventListener('opencharts:open-pair', (ev) => {
+  const id = (ev as CustomEvent<string>).detail;
+  if (typeof id === 'string' && id) applySelection('dex', id as PairId, true);
+});
+
 function applySelection(nextSource: string, nextPair: PairId, reload = true): void {
   const symbolChanged = nextSource !== sourceId || nextPair !== pairId;
   sourceId = nextSource;

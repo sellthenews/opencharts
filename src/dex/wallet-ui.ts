@@ -25,6 +25,23 @@ import {
 
 const MARKS_KEY = 'opencharts:wallet-marks';
 
+let latestReport: PnlReport | null = null;
+const pnlWatchers = new Set<(report: PnlReport | null) => void>();
+
+export function latestPnlReport(): PnlReport | null {
+  return latestReport;
+}
+
+export function onPnlReport(fn: (report: PnlReport | null) => void): () => void {
+  pnlWatchers.add(fn);
+  return () => pnlWatchers.delete(fn);
+}
+
+function publishPnl(report: PnlReport | null): void {
+  latestReport = report;
+  for (const fn of pnlWatchers) fn(report);
+}
+
 export interface WatchPair {
   label: string;
   base: AssetRef;
@@ -221,6 +238,7 @@ export function initWatchWallet(opts: {
       (next) => {
         if (ticket !== seq) return;
         engine = next;
+        publishPnl(next);
         const tail = next.partial ? ' Older history is still loading.' : '';
         const est = next.usdEstimated ? ' Some USD figures are estimated from the on-ledger XRP/RLUSD rate.' : '';
         render(`${next.transactions} transactions.${tail}${est} Read-only.`);

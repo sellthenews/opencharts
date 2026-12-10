@@ -7394,6 +7394,21 @@ textarea,
   font-weight: 650;
 }
 
+.hold-head { margin: 6px 0; font-size: 13px; }
+.hold-bar { display: block; height: 4px; margin: 4px 0; background: var(--border); border-radius: 99px; overflow: hidden; }
+.hold-bar i { display: block; height: 100%; background: var(--accent); }
+.hold-table .up { color: #22c55e; }
+.hold-table .down { color: #ef4444; }
+.hold-actions { white-space: nowrap; }
+.hold-actions button { min-width: 36px; min-height: 36px; margin-right: 4px; }
+.hold-page { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+@media (max-width: 700px) {
+  .hold-table thead { display: none; }
+  .hold-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .hold-row td:nth-child(3),
+  .hold-row td:nth-child(4) { display: none; }
+}
+
 .acct-pills button.is-on {
   background: color-mix(in srgb, var(--panel) 80%, #fff 12%);
   box-shadow: inset 0 -2px 0 var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
