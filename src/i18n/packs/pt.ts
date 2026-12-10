@@ -23,6 +23,7 @@ export const messages: Record<string, string> = {
     'acct.orderList': 'Lista',
     'acct.youGet': 'Você recebe',
     'acct.orderCount': '{n} ordens',
+    'acct.page': 'página {x} de {y}',
     'acct.vsMarket': 'do mercado',
     'acct.unpriced': 'Sem preço: {tokens}',
     'acct.unpricedCount': '{n} sem preço',
