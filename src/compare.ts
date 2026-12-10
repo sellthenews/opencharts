@@ -7,7 +7,7 @@ import { t } from './i18n';
 import { LineSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { Candle, IntervalId, PairId } from './sources';
-import { formatPairLabel, getSource } from './sources';
+import { displayPairName, formatPairLabel, getSource } from './sources';
 import { searchSymbols } from './sources/catalog';
 import type { SymbolInfo } from './sources/catalog';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
@@ -292,7 +292,7 @@ export function initComparePanel(opts: {
     const seen = new Set(hits.map((s) => `${s.sourceId}:${s.id}`));
     const extras = listed.filter((p) => !taken.has(`${p.sourceId}:${p.id}`) && !seen.has(`${p.sourceId}:${p.id}`) && (!opts.search.value.trim() || `${p.id} ${p.label}`.toLowerCase().includes(opts.search.value.trim().toLowerCase())));
     const rows = [
-      ...extras.map((p) => ({ sourceId: p.sourceId, id: p.id, title: `${p.label} · ${p.sourceId}` })),
+      ...extras.map((p) => ({ sourceId: p.sourceId, id: p.id, title: `${displayPairName(p.label)} · ${p.sourceId}` })),
       ...hits.map((s) => ({ sourceId: s.sourceId, id: s.id, title: `${formatPairLabel(s.sourceId, s.id)} · ${s.sourceId}` })),
     ];
     opts.results.innerHTML = rows

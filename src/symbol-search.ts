@@ -9,6 +9,7 @@ import {
   type CategoryFilter,
   type SourceFilter,
   type SymbolInfo,
+  displayPairName,
   formatPairLabel,
   loadAllSymbols,
   searchSymbols,
@@ -347,7 +348,7 @@ export function initSymbolSearch(opts: {
     const sectorHtml = sectorName ? `<span class="sym-sector" title="${escapeHtml(sectorName)}">${escapeHtml(sectorName)}</span>` : '';
     return `<button type="button" class="sym-row${currentCls}${activeCls}" role="option" id="sym-opt-${i}" data-sym-index="${i}">
           ${assetIconHtml(item.sourceId, item.id, item.label)}
-          <span class="sym-label"><span class="sym-ticker">${highlight(item.label, query)}</span>${name}${dexVerifyMark(item)}</span>
+          <span class="sym-label"><span class="sym-ticker">${highlight(displayPairName(item.label), query)}</span>${name}${dexVerifyMark(item)}</span>
           ${sectorHtml}
           <span class="sym-type" data-type="${type.key}">${escapeHtml(type.label)}</span>
           <span class="sym-ex"><span class="sym-ex-name">${escapeHtml(ex.name)}</span><span class="ex-badge" data-ex="${ex.key}" aria-hidden="true">${escapeHtml(ex.badge)}</span></span>

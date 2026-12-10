@@ -9,6 +9,7 @@ import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex,
 import { afterCandleLoad, beginCandleLoad, endCandleLoad } from '../src/sources/candle-priority';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
+import { displayPairName } from '../src/sources/catalog';
 
 test('getDexNetwork lists XRPL AMM and Xahau books only', () => {
   assert.equal(getDexNetwork('xrpl')?.kind, 'amm');
@@ -492,6 +493,15 @@ test('parseDexPairId understands dotted XRPL GeckoTerminal ids and invert', () =
   assert.equal(inv?.base, 'XRP');
   assert.equal(inv?.quote, 'RLUSD');
   assert.equal(inv?.invert, true);
+});
+
+test('native quotes are hidden and other quotes stay in the label', () => {
+  assert.equal(displayPairName('XPM/XRP'), 'XPM');
+  assert.equal(displayPairName('XAH (IOU)/XRP'), 'XAH (IOU)');
+  assert.equal(displayPairName('EVR/XAH'), 'EVR');
+  assert.equal(displayPairName('XRP/RLUSD'), 'XRP/RLUSD');
+  assert.equal(displayPairName('SOLO/RLUSD'), 'SOLO/RLUSD');
+  assert.equal(displayPairName('XAH/EVR'), 'XAH/EVR');
 });
 
 test('curated XRPL list includes the required tokens and Xahau has EVR plus CLV', () => {

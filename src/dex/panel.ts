@@ -199,7 +199,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       : statuses.includes('verified')
         ? verificationBadge('verified')
         : '';
-    pairEl.innerHTML = `<strong>${escapeHtml(code(base))}/${escapeHtml(code(quote))}</strong> ${headBadge} <span class="dex-muted">${ledger === 'xahau' ? 'Xahau' : 'XRPL'}</span>${badges.join('')}`;
+    const pairName = code(quote) === 'XRP' || code(quote) === 'XAH' ? code(base) : `${code(base)}/${code(quote)}`;
+    pairEl.innerHTML = `<strong>${escapeHtml(pairName)}</strong> ${headBadge} <span class="dex-muted">${ledger === 'xahau' ? 'Xahau' : 'XRPL'}</span>${badges.join('')}`;
   }
 
   /* ---------------- data ---------------- */
@@ -922,7 +923,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       setPreview(
         tx,
         swapPreviewLines({
-          pair: `${code(base)}/${code(quote)}`,
+          pair: code(quote) === 'XRP' || code(quote) === 'XAH' ? code(base) : `${code(base)}/${code(quote)}`,
           amount: `${fmt(size)} ${code(base)}`,
           rate: `${fmt(expected, 8)} ${code(quote)}`,
           priceImpactPct: impact,

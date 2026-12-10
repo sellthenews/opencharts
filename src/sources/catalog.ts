@@ -142,17 +142,26 @@ export function splitPairLabel(pairId: string): string {
   return pairId;
 }
 
+/** Drop a native quote. XPM/XRP and EVR/XAH display as the token; XRP/RLUSD stays. */
+export function displayPairName(label: string): string {
+  const slash = label.lastIndexOf('/');
+  if (slash <= 0) return label;
+  const quote = label.slice(slash + 1).trim();
+  if (quote === 'XRP' || quote === 'XAH') return label.slice(0, slash).trim();
+  return label;
+}
+
 export function formatPairLabel(sourceId: string, pairId: string): string {
   if (sourceId === 'calc') {
     const c = CALC_PAIRS.find((p) => p.id === pairId);
-    if (c) return c.id.includes('.') ? c.id : c.label;
+    if (c) return displayPairName(c.id.includes('.') ? c.id : c.label);
   }
   const known = PAIR_LABELS[pairId];
-  if (known) return known;
+  if (known) return displayPairName(known);
   const hit = lookupSymbol(sourceId, pairId);
-  if (hit) return hit.label;
-  if (sourceId === 'dex') return lookupDexPair(pairId)?.label ?? splitPairLabel(pairId);
-  return splitPairLabel(pairId);
+  if (hit) return displayPairName(hit.label);
+  if (sourceId === 'dex') return displayPairName(lookupDexPair(pairId)?.label ?? splitPairLabel(pairId));
+  return displayPairName(splitPairLabel(pairId));
 }
 
 export function lookupSymbol(sourceId: string, pairId: string): SymbolInfo | undefined {

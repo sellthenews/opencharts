@@ -62,15 +62,15 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
   await expect(page.locator('.watch-row')).toHaveCount(5);
   const chartPair = await page.locator('#pair').inputValue();
 
-  await addFromSearch(page, 'solo', 'SOLO/XRP');
-  await addFromSearch(page, 'phnix', 'PHNIX/XRP');
+  await addFromSearch(page, 'solo', 'SOLO');
+  await addFromSearch(page, 'phnix', 'PHNIX');
 
   // Adding from + must not switch the open chart.
   await expect(page.locator('#pair')).toHaveValue(chartPair);
   const count = await page.locator('.watch-row').count();
   expect(count).toBeGreaterThan(1);
-  await expect(page.locator('.watch-row', { hasText: 'SOLO/XRP' })).toHaveCount(1);
-  await expect(page.locator('.watch-row', { hasText: 'PHNIX/XRP' })).toHaveCount(1);
+  await expect(page.locator('.watch-row', { hasText: 'SOLO' })).toHaveCount(1);
+  await expect(page.locator('.watch-row', { hasText: 'PHNIX' })).toHaveCount(1);
 
   // Wait for live quotes, including Yahoo XRPN, so the screenshot shows prices and %.
   await expect
@@ -98,7 +98,7 @@ test('context menu adds and removes the chart symbol; + adds, x removes, list gr
   await page.reload();
   await ready(page);
   await expect(page.locator('.watch-row')).toHaveCount(afterRemove);
-  await expect(page.locator('.watch-row', { hasText: 'PHNIX/XRP' })).toHaveCount(1);
+  await expect(page.locator('.watch-row', { hasText: 'PHNIX' })).toHaveCount(1);
   await expect(page.locator('.watch-row[data-pair="amm:xrpl:rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3"]')).toHaveCount(0);
 });
 

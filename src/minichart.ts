@@ -5,7 +5,7 @@ import { localeOf, onLangChange, t } from './i18n';
 
 import { CandlestickSeries, createChart } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
-import { INTERVALS, getSource } from './sources';
+import { INTERVALS, displayPairName, getSource } from './sources';
 import type { Candle, IntervalId, PairId } from './sources';
 import { candleSeriesOptions, interactionOptions, themeChartOptions, themeChartPaint } from './chart-options';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
@@ -161,7 +161,7 @@ export class MiniChart {
     const src = getSource(this.state.sourceId);
     const pairs = src?.pairs ?? [];
     if (!pairs.some((p) => p.id === this.state.pairId) && pairs[0]) this.state.pairId = pairs[0].id;
-    this.pairEl.innerHTML = pairs.map((p) => `<option value="${p.id}"${p.id === this.state.pairId ? ' selected' : ''}>${p.label}</option>`).join('');
+    this.pairEl.innerHTML = pairs.map((p) => `<option value="${p.id}"${p.id === this.state.pairId ? ' selected' : ''}>${displayPairName(p.label)}</option>`).join('');
   }
 
   private paint(candles: Candle[], fit: boolean): void {
