@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Swapwick contributors
 
 import { getStocksProxyUrl } from './config';
+import { xrplListedIcon } from './dex/xrpl-tokens';
 import { lookupDexPair } from './sources/dex';
 import { GECKO_API, currencyCode } from './sources/dex-networks';
 
@@ -197,6 +198,12 @@ async function fetchJson(url: string): Promise<unknown | null> {
   }
 }
 
+function listedIcon(pairId: string): string | null {
+  const pair = lookupDexPair(pairId);
+  if (!pair?.baseIssuer || (pair.networkId !== 'xrpl' && pair.networkId !== 'xahau')) return null;
+  return xrplListedIcon(pair.base, pair.baseIssuer);
+}
+
 function xrplMetaUrl(currency: string, issuer: string): string {
   const code = currencyCode(currency) || currency;
   return `https://s1.xrplmeta.org/token/${encodeURIComponent(code)}:${encodeURIComponent(issuer)}`;
@@ -213,6 +220,8 @@ async function resolveXrplIcon(pairId: string, label: string): Promise<string | 
   const ticker = baseTicker(label, pairId);
   const pair = lookupDexPair(pairId);
   const native = pair?.networkId === 'xahau' ? 'XAH' : 'XRP';
+  const listed = listedIcon(pairId);
+  if (listed) return listed;
   if (pair?.baseIssuer) {
     const body = await fetchJson(xrplMetaUrl(pair.base, pair.baseIssuer));
     const icon = iconFromXrplMeta(body);

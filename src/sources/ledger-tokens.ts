@@ -19,6 +19,8 @@ export interface DexPairRef {
   quoteIssuer?: string;
   /** When set, OHLCV from GeckoTerminal is inverted (e.g. RLUSD/XRP → XRP/RLUSD). */
   invert?: boolean;
+  /** Display name from the token list, used by search. */
+  name?: string;
 }
 
 export interface ParsedLedgerToken {

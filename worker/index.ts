@@ -16,6 +16,7 @@ import {
   CG_ONCHAIN_BASE,
   allowBurst,
   buildXahauPairs,
+  slimXrplTokens,
   beyondDemoHistory,
   geckoPolicy,
   ledgerTtl,
@@ -684,6 +685,8 @@ async function peekRoute(route: MarketRoute, runtime: WorkerRuntime): Promise<Re
 
 const XAHAU_PAIRS_KEY = 'https://opencharts-proxy.cache/dex/xahau/pairs/v1';
 const XAHAU_PAIRS_TTL = 1800;
+const XRPL_TOKENS_KEY = 'https://opencharts-proxy.cache/dex/xrpl/tokens/v1';
+const XRPL_TOKENS_TTL = 6 * 60 * 60;
 
 async function fetchJson(url: string, runtime: WorkerRuntime): Promise<unknown> {
   const f = runtime.fetch ?? fetch;
@@ -715,6 +718,22 @@ async function cachedXahauPairs(runtime: WorkerRuntime): Promise<MarketResult> {
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${XAHAU_PAIRS_TTL}` },
     });
     await cachePut(runtime, XAHAU_PAIRS_KEY, out.clone());
+    return out;
+  });
+  return { res: res.clone(), hit: false };
+}
+
+async function cachedXrplTokens(runtime: WorkerRuntime): Promise<MarketResult> {
+  const hit = await cacheMatch(runtime, XRPL_TOKENS_KEY);
+  if (hit) return { res: hit, hit: true };
+  const res = await dedupe(XRPL_TOKENS_KEY, async () => {
+    const body = await fetchJson('https://s1.xrplmeta.org/tokens?limit=400&sort_by=volume_24h', runtime);
+    const tokens = slimXrplTokens(body);
+    const out = new Response(JSON.stringify({ updated: Math.floor(Date.now() / 1000), tokens }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${XRPL_TOKENS_TTL}` },
+    });
+    await cachePut(runtime, XRPL_TOKENS_KEY, out.clone());
     return out;
   });
   return { res: res.clone(), hit: false };
@@ -865,6 +884,15 @@ async function dispatch(request: Request, runtime: WorkerRuntime = {}, env?: Env
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return jsonError(502, `Stock data: ${message}`, origin, ctx);
+    }
+  }
+
+  if (url.pathname === '/dex/xrpl/tokens') {
+    try {
+      return marketResponse(await cachedXrplTokens(runtime), origin, 600, ctx);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return jsonError(502, `Proxy error: ${message}`, origin, ctx);
     }
   }
 

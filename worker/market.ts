@@ -336,3 +336,50 @@ export function buildXahauPairs(
   list.sort((a, b) => b.volume30d - a.volume30d || weight(b) - weight(a));
   return { tokens, pairs: list };
 }
+
+export interface XrplTokenRow {
+  currency: string;
+  issuer: string;
+  code: string;
+  name: string | null;
+  icon: string | null;
+  volume: number;
+}
+
+function decodeCurrencyCode(code: string): string {
+  if (!/^[0-9A-Fa-f]{40}$/.test(code)) return code;
+  const bytes: number[] = [];
+  for (let i = 0; i < code.length; i += 2) {
+    const n = Number.parseInt(code.slice(i, i + 2), 16);
+    if (n) bytes.push(n);
+  }
+  const text = String.fromCharCode(...bytes);
+  return text && /^[A-Za-z0-9]{1,20}$/.test(text) ? text : code;
+}
+
+/** Keep the fields the token search needs, highest 24h volume first. */
+export function slimXrplTokens(body: unknown): XrplTokenRow[] {
+  const tokens = body && typeof body === 'object' ? (body as { tokens?: unknown }).tokens : null;
+  if (!Array.isArray(tokens)) return [];
+  const out: XrplTokenRow[] = [];
+  for (const row of tokens) {
+    if (!row || typeof row !== 'object') continue;
+    const token = row as { currency?: unknown; issuer?: unknown; meta?: { token?: { name?: unknown; icon?: unknown } }; metrics?: { volume_24h?: unknown } };
+    const currency = String(token.currency ?? '');
+    const issuer = String(token.issuer ?? '');
+    if (!currency || !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(issuer)) continue;
+    const icon = token.meta?.token?.icon;
+    const name = token.meta?.token?.name;
+    const volume = Number(token.metrics?.volume_24h);
+    out.push({
+      currency,
+      issuer,
+      code: decodeCurrencyCode(currency),
+      name: typeof name === 'string' && name.trim() ? name.trim() : null,
+      icon: typeof icon === 'string' && icon.startsWith('https://') ? icon : null,
+      volume: Number.isFinite(volume) ? volume : 0,
+    });
+  }
+  out.sort((a, b) => b.volume - a.volume);
+  return out.slice(0, 400);
+}
