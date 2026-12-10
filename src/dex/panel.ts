@@ -38,7 +38,7 @@ import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, NETWORK_FEE_DROPS, executionPrice, networkFeeLabel, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
-import { formatDistancePct, groupOrders, ownedLots, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
+import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
 import { computePnl, parseWalletTx, xrpPerTokenFromOffers, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
 import { ensureWalletPnl, latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
@@ -895,31 +895,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     ensureWalletPnl(addr);
   }
 
-  function lockedTokenQty(): Map<string, number> {
-    const map = new Map<string, number>();
-    const native = NATIVE[ledger];
-    for (const offer of liveOffers) {
-      const name = decodeXrplCurrency(offer.gets.currency);
-      if (!offer.gets.issuer || name === native) continue;
-      const key = `${name}.${offer.gets.issuer}`;
-      map.set(key, (map.get(key) ?? 0) + offer.gets.value);
-    }
-    return map;
-  }
-
   function profitFigures(): { realized: number | null; potential: number | null } {
     const report = activeReport();
     const addr = watchAddress();
     if (!report || report.address !== addr || !report.historyComplete) return { realized: null, potential: null };
     if (!pricesReady) return { realized: report.realizedXrp, potential: null };
-    const locked = lockedTokenQty();
     let unrealized = 0;
     for (const token of report.tokens) {
-      const remaining = token.remaining;
-      if (!(remaining > 1e-12)) continue;
-      const lock = locked.get(`${token.currency}.${token.issuer}`) ?? 0;
-      const free = Math.max(0, remaining - lock);
-      unrealized += token.unrealizedXrp * (Math.min(free, remaining) / remaining);
+      if (!(Math.abs(token.remaining) > 1e-12)) continue;
+      if (Number.isFinite(token.unrealizedXrp)) unrealized += token.unrealizedXrp;
     }
     return { realized: report.realizedXrp, potential: report.realizedXrp + unrealized };
   }
@@ -1256,22 +1240,35 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (!account) return '';
     const native = NATIVE[ledger];
     type Row = { currency: string; issuer: string; name: string; amount: number; price: number | null; xrp: number | null; pnl: number | null; roi: number | null };
-    const rows: Row[] = ownedLots(native, account.native, account.lines, liveOffers.map(asOrder)).map((lot) => {
-      const px = priceOf(lot.currency, lot.issuer);
+    const rows: Row[] = [];
+    const spendable = spendableNative(account.native, account.reserve);
+    rows.push({
+      currency: native,
+      issuer: '',
+      name: native,
+      amount: spendable,
+      price: 1,
+      xrp: spendable,
+      pnl: null,
+      roi: null,
+    });
+    for (const line of account.lines) {
+      if (!(line.value > 1e-12)) continue;
+      const name = decodeXrplCurrency(line.currency);
+      const px = priceOf(name, line.issuer ?? '');
       const price = typeof px === 'number' ? px : null;
-      const amount = lot.free + lot.locked;
-      const hit = activeReport()?.tokens.find((token) => token.currency === lot.currency && token.issuer === lot.issuer);
-      return {
-        currency: lot.currency,
-        issuer: lot.issuer,
-        name: lot.currency,
-        amount,
+      const hit = activeReport()?.tokens.find((token) => token.currency === name && token.issuer === (line.issuer ?? ''));
+      rows.push({
+        currency: name,
+        issuer: line.issuer ?? '',
+        name,
+        amount: line.value,
         price,
-        xrp: price != null ? amount * price : null,
+        xrp: price != null ? line.value * price : null,
         pnl: hit ? hit.realizedXrp + hit.unrealizedXrp : null,
         roi: hit?.roiPct ?? null,
-      };
-    });
+      });
+    }
     const visible = rows.filter((row) => !hideZero || Math.abs(row.amount) > 1e-12);
     const known = visible.reduce((sum, row) => sum + (row.xrp ?? 0), 0);
     visible.sort((a, b) => {
