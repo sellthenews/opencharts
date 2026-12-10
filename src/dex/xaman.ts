@@ -36,7 +36,7 @@ interface XummLike {
   logout(): Promise<void>;
   user: { account: Promise<string | undefined> };
   payload?: {
-    create(body: unknown): Promise<{ uuid?: string } | null>;
+    create(body: unknown, returnErrors?: boolean): Promise<{ uuid?: string } | null>;
     get(uuid: string): Promise<{ response?: { txid?: string | null } } | null>;
     createAndSubscribe(
       body: unknown,
@@ -218,6 +218,12 @@ export async function connectXaman(): Promise<void> {
   }
 }
 
+/** Xaman API 711: this application's allowed transaction types do not include the payload. */
+export function xamanTypeRejected(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /\berror code 711\b/i.test(message) || /\bkod błędu 711\b/i.test(message);
+}
+
 export async function disconnectXaman(): Promise<void> {
   await sdk?.logout();
   localStorage.removeItem('opencharts:xaman-used');
@@ -232,7 +238,7 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
     txjson: tx,
     options: { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' },
     custom_meta: { instruction: instruction.slice(0, 280) },
-  });
+  }, true);
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
   const outcome = new Promise<'SIGNED' | 'DECLINED'>((resolve) => {

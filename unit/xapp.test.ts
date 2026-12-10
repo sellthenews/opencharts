@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OFFER_FLAGS } from '../src/dex/tx.ts';
+import { xamanTypeRejected } from '../src/dex/xaman.ts';
 import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
@@ -25,8 +26,14 @@ test('xAppStyle maps onto a readable Swapwick theme', () => {
   assert.equal(xappTheme(''), null);
 });
 
-test('Xaman signing does not use Batch, because the app rejects it with error 711', () => {
-  assert.equal(batchSupported('xaman', 'xrpl'), false);
+test('Xaman error 711 is the missing transaction-type permission', () => {
+  assert.equal(xamanTypeRejected(new Error('Error code 711, see XUMM Dev Console, reference: 98db0698-28ba-4b4c-becd-d2df05c95620')), true);
+  assert.equal(xamanTypeRejected(new Error('Kod błędu 711, patrz konsola deweloperska XUMM, odniesienie: 98db0698-28ba-4b4c-becd-d2df05c95620')), true);
+  assert.equal(xamanTypeRejected(new Error('Xaman did not return an address')), false);
+});
+
+test('Xaman on XRPL signs the trade and fee as one Batch', () => {
+  assert.equal(batchSupported('xaman', 'xrpl'), true);
   assert.equal(batchSupported('xaman', 'xahau'), false);
   assert.equal(batchSupported(null, 'xrpl'), false);
 });

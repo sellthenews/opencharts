@@ -287,6 +287,7 @@ export const messages: Record<string, string> = {
     'dex.routeNote': 'Trasa przez {n} ścieżek w arkuszach i pulach',
     'dex.sell': 'Sprzedaj',
     'dex.show': 'Pokaż',
+    'dex.batchFallback': 'Xaman nie dopuścił jednej transakcji łączonej. Najpierw podpisujesz handel, potem opłatę.',
     'dex.sign': 'Podpisz w Xaman',
     'dex.size': 'Ilość',
     'dex.slippage': 'Maks. poślizg',

@@ -293,6 +293,7 @@ export const messages: Record<string, string> = {
     'dex.routeNote': 'Route through {n} path(s) across order books and pools',
     'dex.sell': 'Sell',
     'dex.show': 'Show',
+    'dex.batchFallback': 'Xaman did not allow one combined transaction. Signing the trade first, then the fee.',
     'dex.sign': 'Sign in Xaman',
     'dex.size': 'Amount',
     'dex.slippage': 'Max slippage',

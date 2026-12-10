@@ -32,7 +32,7 @@ import {
   type LedgerId,
   type TxJson,
 } from './tx';
-import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
+import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState, xamanTypeRejected } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
 import { batchSupported, buildBatch, xappActive } from './xapp';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
@@ -1021,10 +1021,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     try {
       const led = await ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' });
       const idx = Number(led.ledger_index ?? led.ledger?.ledger_index);
-      let tx = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
+      const single = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
+      let tx = single;
       let feeLeft = pending.fee;
       const collectsFee = pending.orderType === 'market' || pending.orderType === 'amm';
-      if (collectsFee && pending.fee && batchSupported(walletSession().kind, ledger)) {
+      const useBatch = Boolean(collectsFee && pending.fee && batchSupported(walletSession().kind, ledger));
+      if (useBatch && pending.fee) {
         const sender = String(tx.Account);
         const stored = loadReferral();
         const referrer = stored && stored !== sender && (await isClassicAddress(stored)) ? stored : null;
@@ -1045,10 +1047,21 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       signNote = escapeHtml(t('dex.openXaman'));
       render();
-      const res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', (url) => {
+      const openSign = (url: string) => {
         signNote = `${escapeHtml(t('dex.openXaman'))} <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Xaman</a>`;
         render();
-      });
+      };
+      let res: Awaited<ReturnType<typeof signWithWallet>>;
+      try {
+        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
+      } catch (err) {
+        if (!useBatch || !xamanTypeRejected(err)) throw err;
+        tx = single;
+        feeLeft = pending.fee;
+        signNote = escapeHtml(t('dex.batchFallback'));
+        render();
+        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
+      }
       if (!res.signed || !res.txid) {
         signNote = escapeHtml(t('dex.rejected'));
         render();
