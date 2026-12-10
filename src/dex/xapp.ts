@@ -131,14 +131,7 @@ export function initXappChrome(): void {
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (tab === 'pnl') {
-      const panel = document.querySelector<HTMLElement>('#wallet-pnl');
-      const body = document.querySelector<HTMLElement>('#wallet-pnl-body');
-      const toggle = document.querySelector<HTMLButtonElement>('#wallet-pnl-toggle');
-      panel?.classList.remove('is-collapsed');
-      if (body) body.hidden = false;
-      toggle?.setAttribute('aria-expanded', 'true');
-    }
+    if (tab === 'pnl') document.dispatchEvent(new CustomEvent('opencharts:show-pnl'));
   };
   nav?.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-xapp-tab]');

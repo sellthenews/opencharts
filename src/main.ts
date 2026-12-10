@@ -1942,6 +1942,8 @@ function setMobileTab(tab: string): void {
     if (sidebarIsOn()) setSidebar(false);
     return;
   }
+  document.dispatchEvent(new CustomEvent('opencharts:show-pnl'));
+  if (!sidebarIsOn()) setSidebar(true);
   pnl?.classList.remove('is-collapsed');
   if (pnlBody) pnlBody.hidden = false;
   document.querySelector('#wallet-pnl-toggle')?.setAttribute('aria-expanded', 'true');

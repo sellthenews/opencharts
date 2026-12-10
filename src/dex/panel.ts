@@ -45,6 +45,7 @@ import { lookalikeWarning, type IssuerFlags } from './issuers';
 import { verificationBadge, verifyToken } from './token-verification';
 
 type Tab = 'book' | 'trade' | 'swap' | 'amm' | 'account';
+type AcctTab = 'tokens' | 'pnl' | 'pools' | 'nft' | 'orders' | 'history';
 
 
 function fmt(n: number | null | undefined, digits = 6): string {
@@ -85,6 +86,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let base: Asset = { currency: 'XRP' };
   let quote: Asset = { currency: 'RLUSD' };
   let tab: Tab = 'book';
+  let acctTab: AcctTab = 'tokens';
   let book: OrderBook | null = null;
   let bookErr = '';
   let visible = false;
@@ -651,15 +653,32 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let offersHtml = '';
   let historyHtml = '';
 
+  const ACCT_TABS: { id: AcctTab; key: string; icon: string }[] = [
+    { id: 'tokens', key: 'acct.tokens', icon: '<circle cx="8" cy="8" r="5"/>' },
+    { id: 'pnl', key: 'acct.pnl', icon: '<path d="M2 12l4-4 3 3 5-6"/>' },
+    { id: 'pools', key: 'acct.pools', icon: '<path d="M3 11c2-4 8-4 10 0M3 8c2-4 8-4 10 0"/>' },
+    { id: 'nft', key: 'acct.nft', icon: '<rect x="3" y="3" width="10" height="10" rx="2"/>' },
+    { id: 'orders', key: 'acct.orders', icon: '<path d="M3 4h10M3 8h10M3 12h6"/>' },
+    { id: 'history', key: 'acct.history', icon: '<circle cx="8" cy="8" r="5"/><path d="M8 5v3l2 2"/>' },
+  ];
+
+  function acctPills(): string {
+    const buttons = ACCT_TABS.map((item) => {
+      const on = item.id === acctTab;
+      return `<button type="button" role="tab" data-acct="${item.id}" class="${on ? 'is-on' : ''}" aria-selected="${on ? 'true' : 'false'}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">${item.icon}</svg><span>${escapeHtml(t(item.key))}</span></button>`;
+    }).join('');
+    return `<div class="acct-pills" role="tablist">${buttons}</div>`;
+  }
+
   function accountHtml(): string {
     const addr = watchAddress();
     const top = `<form class="dex-form dex-watch" data-dex-form="watch" novalidate>
       <label>${escapeHtml(t('dex.address'))} <input name="addr" value="${escapeHtml(addr)}" placeholder="r…" autocomplete="off" spellcheck="false" /></label>
       <button type="submit">${escapeHtml(t('dex.show'))}</button>
-    </form>`;
+    </form>${acctPills()}`;
     if (!CLASSIC_ADDRESS_RE.test(addr)) return `${top}<p class="dex-muted">${escapeHtml(t('dex.addressHint'))}</p>`;
     if (accountErr) return `${top}<p class="dex-warn">${escapeHtml(accountErr)}</p>`;
-    if (!account) return `${top}<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`;
+    if (!account) return `${top}<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>${acctTab === 'pnl' ? '<div id="acct-pnl-slot"></div>' : ''}`;
     if (!account.exists) return `${top}<p class="dex-muted">${escapeHtml(t('dex.notActivated'))}</p>`;
     const lines = account.lines
       .map(
@@ -672,18 +691,46 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const addLine = need
       .map((a) => `<button type="button" class="dex-mini" data-trust-add="${escapeHtml(assetKey(a))}">${escapeHtml(t('dex.addLine', { code: code(a) }))}</button>`)
       .join(' ');
-    return `${top}
-      <dl class="dex-dl">
-        <dt>${escapeHtml(NATIVE[ledger])}</dt><dd>${fmt(account.native)} <span class="dex-muted">(${escapeHtml(t('dex.reserve'))} ${fmt(account.reserve)})</span></dd>
-      </dl>
-      <h3>${escapeHtml(t('dex.trustlines'))} (${account.lines.length})</h3>
-      ${addLine ? `<p>${addLine}</p>` : ''}
-      <table class="dex-table"><tbody>${lines || `<tr><td class="dex-muted">${escapeHtml(t('dex.none'))}</td></tr>`}</tbody></table>
-      <h3>${escapeHtml(t('dex.openOrders'))}</h3>
-      <div data-dex-offers>${offersHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>
-      <h3>${escapeHtml(t('dex.history'))}</h3>
-      <div data-dex-history>${historyHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>
-      ${previewHtml()}`;
+    const lp = amm
+      ? account.lines.find((l) => l.issuer === amm!.account && l.currency === amm!.lpCurrency)
+      : account.lines.find((l) => l.currency.length > 12);
+    let section = '';
+    if (acctTab === 'tokens') {
+      section = `<dl class="dex-dl"><dt>${escapeHtml(NATIVE[ledger])}</dt><dd>${fmt(account.native)} <span class="dex-muted">(${escapeHtml(t('dex.reserve'))} ${fmt(account.reserve)})</span></dd></dl>
+        ${addLine ? `<p>${addLine}</p>` : ''}
+        <table class="dex-table"><tbody>${lines || `<tr><td class="dex-muted">${escapeHtml(t('dex.none'))}</td></tr>`}</tbody></table>`;
+    } else if (acctTab === 'pnl') {
+      section = '<div id="acct-pnl-slot"></div>';
+    } else if (acctTab === 'pools') {
+      section = lp
+        ? `<p>${escapeHtml(decodeXrplCurrency(lp.currency))} <strong>${fmt(lp.value)}</strong> <span class="dex-muted">${escapeHtml(short(lp.issuer ?? ''))}</span></p>`
+        : `<p class="dex-muted">${escapeHtml(t('acct.noPools'))}</p>`;
+    } else if (acctTab === 'nft') {
+      section = `<p class="dex-muted">${escapeHtml(t('acct.noNft'))}</p>`;
+    } else if (acctTab === 'orders') {
+      section = `<div data-dex-offers>${offersHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>`;
+    } else {
+      section = `<div data-dex-history>${historyHtml || `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`}</div>`;
+    }
+    return `${top}${section}${previewHtml()}`;
+  }
+
+  let pnlHome: { parent: Node; next: ChildNode | null } | null = null;
+  function parkPnl(into: HTMLElement | null): void {
+    const pnl = document.querySelector<HTMLElement>('#wallet-pnl');
+    if (!pnl) return;
+    if (!pnlHome && pnl.parentNode) pnlHome = { parent: pnl.parentNode, next: pnl.nextSibling };
+    if (into) {
+      into.append(pnl);
+      pnl.classList.add('is-in-account');
+      pnl.classList.remove('is-collapsed');
+      const inner = pnl.querySelector<HTMLElement>('#wallet-pnl-body');
+      if (inner) inner.hidden = false;
+      pnl.querySelector('#wallet-pnl-toggle')?.setAttribute('aria-expanded', 'true');
+    } else if (pnl.classList.contains('is-in-account') && pnlHome) {
+      pnl.classList.remove('is-in-account');
+      pnlHome.parent.insertBefore(pnl, pnlHome.next);
+    }
   }
 
   async function loadOffersAndHistory(): Promise<void> {
@@ -720,6 +767,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     else if (tab === 'amm') html = ammHtml();
     else html = accountHtml();
     // Keep what the user typed across refreshes of the same form.
+    parkPnl(null);
     const kept = new Map<string, string>();
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => kept.set(`${el.form?.dataset.dexForm}:${el.name}`, el.value));
     body.innerHTML = html;
@@ -733,6 +781,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const swapForm = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]');
       if (swapForm) paintSwapQuote(swapForm);
     }
+    parkPnl(tab === 'account' && acctTab === 'pnl' ? body.querySelector<HTMLElement>('#acct-pnl-slot') : null);
   }
 
   function updateEstimate(): void {
@@ -1128,6 +1177,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (id !== ledger) opts.onNetwork(id);
       return;
     }
+    const acct = el.closest<HTMLElement>('[data-acct]');
+    if (acct?.dataset.acct) {
+      acctTab = acct.dataset.acct as AcctTab;
+      render();
+      return;
+    }
     const tb = el.closest<HTMLElement>('[data-dex-tab]');
     if (tb) {
       tab = tb.dataset.dexTab as Tab;
@@ -1252,6 +1307,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   onXamanChange(() => {
     paintXaman();
     if (visible) void refreshAccount();
+  });
+  document.addEventListener('opencharts:show-pnl', () => {
+    tab = 'account';
+    acctTab = 'pnl';
+    render();
+    void refreshAccount();
   });
   void initXaman();
   onLangChange(() => {
