@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { currencyCode, getDexNetwork, rippleToUnix, unixToRipple, amountValue, RIPPLE_EPOCH } from '../src/sources/dex-networks';
-import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, retryDelayMs, setLedgerFetchForTests, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
+import { aggregateTrades, bookQualityToPrice, currencySpec, estimateLedgerIndex, mergeSamples, midFromBooks, parseAmmInfo, tradesFromAccountTx, isRetryableLedgerError, isWorkerOverQuota, ledgerRpc, raceLedgerRound, retryDelayMs, setLedgerFetchForTests, shouldStopAccountTxPaging, shouldTryWorkerFallback, initialSampleCount } from '../src/sources/ledger-rpc';
 import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sources/geckoterminal';
 import { dex, parseDexPairId } from '../src/sources/dex';
 
@@ -209,6 +209,28 @@ test('ledgerRpc retries a reachable tooBusy official node and ignores Worker 418
     assert.equal(calls.some((u) => u.includes('s1.ripple.com')), true);
     assert.ok(clusterHits >= 3);
     assert.equal(calls.some((u) => u.includes('honeycluster.io')), true);
+  } finally {
+    setLedgerFetchForTests(null);
+  }
+});
+
+test('the browser race keeps the first good reply and drops a Worker 418', async () => {
+  setLedgerFetchForTests(async (input) => {
+    const url = String(input);
+    if (url.includes('workers.dev')) return new Response('usage exceeded', { status: 418 });
+    if (url.includes('slow.example')) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return new Response(JSON.stringify({ result: { status: 'success', node: 'slow' } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ result: { status: 'success', node: 'fast' } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  try {
+    const round = await raceLedgerRound(
+      ['https://slow.example/', 'https://fast.example/'],
+      { method: 'server_info', params: [{}] },
+      'https://proxy.workers.dev/dex/rpc/xrpl',
+    );
+    assert.equal((round.result as { node?: string } | null)?.node, 'fast');
   } finally {
     setLedgerFetchForTests(null);
   }
