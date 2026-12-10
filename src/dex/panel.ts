@@ -35,13 +35,12 @@ import {
 } from './tx';
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
-import { batchPayloadErrors, batchSupported, buildBatch, xappActive } from './xapp';
+import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
-import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
+import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../config/fees';
 import { captureReferral, loadReferral } from './referral';
 import { clearWatchedAddresses } from './account-scope';
-import { isClassicAddress } from './wallet-pnl';
 import { latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
@@ -1208,6 +1207,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
           orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
           feeBanner ?? t('dex.feeNote'),
+          ...(fee && ledger === 'xrpl' ? [twoSignNotice(fee.amount, fee.currency)] : []),
         ],
         warn,
         { fee, orderType, feeBanner },
@@ -1320,7 +1320,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           networkFee: netLabel,
           feeLine: banner,
           total: `${payText} + ${feeAmount} + ${netLabel}`,
-        }).concat(referralLine(addr) ?? []),
+        }).concat(fee && ledger === 'xrpl' ? [twoSignNotice(fee.amount, fee.currency)] : []).concat(referralLine(addr) ?? []),
         [],
         { fee, orderType: swapOrder, feeBanner: banner },
       );
@@ -1363,6 +1363,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           t('dex.ammNote'),
           `Swapwick fee: ${banner}`,
           networkFeeLabel(NETWORK_FEE_DROPS),
+          ...(fee ? [twoSignNotice(fee.amount, fee.currency)] : []),
           ...(referralLine(addr) ? [referralLine(addr)!] : []),
         ],
         [],
@@ -1408,6 +1409,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return null;
   }
 
+  function twoSignNotice(amount: number, currency: string): string {
+    const money = `${fmt(amount, 8)} ${currency}`;
+    return xappActive()
+      ? `You will sign twice. First the trade, then the Swapwick fee of ${money}.`
+      : `Podpiszesz 2 razy. Najpierw transakcja, potem opłata Swapwick ${money}.`;
+  }
+
+  function stepTwoLabel(): string {
+    return xappActive() ? 'Step 2/2: Swapwick fee' : 'Krok 2/2: opłata Swapwick';
+  }
+
   async function sign(): Promise<void> {
     if (!preview) return;
     if (preview.orderType !== 'other' && swapRiskBlocked()) return;
@@ -1429,44 +1441,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         }
       }
       const single = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
-      let tx = single;
-      let feeLeft = ledger === 'xahau' ? null : pending.fee;
-      const collectsFee = ledger !== 'xahau' && (pending.orderType === 'market' || pending.orderType === 'amm');
-      const useBatch = Boolean(collectsFee && pending.fee && batchSupported(walletSession().kind, ledger));
-      if (useBatch && pending.fee) {
-        const sender = String(tx.Account);
-        const stored = loadReferral();
-        const referrer = stored && stored !== sender && (await isClassicAddress(stored)) ? stored : null;
-        const parts = referralPayments(pending.fee, referrer, sender);
-        const inners = [pending.tx, ...parts.map((part) => buildFeePayment(ledger, sender, part.destination, part.fee))];
-        let accountSeq: number | null = null;
-        if (net) {
-          try {
-            const info = await ledgerRpc<{ account_data?: { Sequence?: number } }>(net, 'account_info', { account: sender, ledger_index: 'current' });
-            const seq = Number(info.account_data?.Sequence);
-            if (Number.isInteger(seq) && seq > 0) accountSeq = seq;
-          } catch (err) {
-            console.error('Batch account sequence lookup failed', err);
-          }
-        }
-        if (accountSeq == null) {
-          const message = 'Could not read the account sequence for the Batch transaction';
-          console.error(message);
-          signNote = escapeHtml(t('dex.batchRejected', { error: message }));
-          render();
-          return;
-        }
-        const batch = buildBatch(sender, ledger, inners, accountSeq, NETWORK_FEE_DROPS);
-        const problems = batchPayloadErrors(batch);
-        if (problems.length) {
-          console.error('Batch payload is not signable', problems, batch);
-          signNote = escapeHtml(problems.join(' '));
-          render();
-          return;
-        }
-        tx = Number.isFinite(idx) ? withLastLedger(batch, idx) : batch;
-        feeLeft = null;
-      }
+      const tx = single;
+      const feeLeft = ledger === 'xahau' ? null : pending.fee;
       if (account?.exists) {
         const extra = tx.TransactionType === 'TrustSet' ? account.reserveInc : 0;
         const need = nativeOutXrp(tx) + extra;
@@ -1477,7 +1453,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           return;
         }
       }
-      signNote = escapeHtml(t('dex.openXaman'));
+      signNote = feeLeft
+        ? `${escapeHtml(twoSignNotice(feeLeft.amount, feeLeft.currency))}<br>${escapeHtml(t('dex.openXaman'))}`
+        : escapeHtml(t('dex.openXaman'));
       render();
       const openSign = (url: string) => {
         signNote = `${escapeHtml(t('dex.openXaman'))} <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Xaman</a>`;
@@ -1489,42 +1467,34 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       } catch (err) {
         const detail = err instanceof Error ? { name: err.name, message: err.message, stack: err.stack } : err;
         console.error('Xaman error', detail);
-        const message = err instanceof Error ? err.message : String(err);
-        if (useBatch) {
-          signNote = escapeHtml(t('dex.batchRejected', { error: message }));
-          render();
-          return;
-        }
         throw err;
       }
-      if (!res.signed || !res.txid) {
+      if (!res.signed) {
         signNote = escapeHtml(t('dex.rejected'));
         render();
         return;
       }
-      const engine = res.engineResult ?? (await confirmedResult(res.txid));
+      const engine = feeLeft ? (res.engineResult ?? null) : (res.engineResult ?? (res.txid ? await confirmedResult(res.txid) : null));
       if (pending.tx.TransactionType === 'TrustSet' && resumeSwap && engine === 'tesSUCCESS') {
         const form = resumeSwap;
         resumeSwap = null;
         preview = null;
-        signNote = `<div class="dex-result is-up"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid)}</p></div>`;
+        signNote = `<div class="dex-result is-up"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
         await refreshAccount();
         await previewSwap(form);
         return;
       }
       const ok = engine === 'tesSUCCESS';
-      let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid)}</p></div>`;
-      if (shouldChargeFee(pending.orderType, engine, feeLeft) && feeLeft) {
-        signNote = `${note}<br>Approve the Swapwick fee in your wallet`;
+      let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
+      if (shouldChargeFee(pending.orderType, engine, feeLeft) && feeLeft && res.signed) {
+        signNote = `${note}<br>${escapeHtml(stepTwoLabel())}`;
         render();
         const feeTx = buildFeePayment(ledger, tx.Account as string, FEE_WALLET_ADDRESS, feeLeft);
         const feeReady = Number.isFinite(idx) ? withLastLedger(feeTx, idx) : feeTx;
-        const feeRes = await signWithWallet(ledger, feeReady, `Swapwick fee: ${feeLeft.amount} ${feeLeft.currency}`);
+        const feeRes = await signWithWallet(ledger, feeReady, stepTwoLabel());
         note += feeRes.signed && feeRes.txid
-          ? `<br>Swapwick fee ${escapeHtml(feeLeft.note)} ${txLink(feeRes.txid)}`
+          ? `<br>${escapeHtml(stepTwoLabel())} ${txLink(feeRes.txid)}`
           : '<br>Offer filled. The Swapwick fee was not signed.';
-      } else if (pending.fee && feeLeft == null && engine === 'tesSUCCESS') {
-        note += '<br>Swapwick fee is in this transaction.';
       } else if ((pending.orderType === 'market' || pending.orderType === 'amm') && pending.fee && engine && engine !== 'tesSUCCESS') {
         note += pending.orderType === 'amm' ? '<br>Deposit did not succeed, so no Swapwick fee.' : '<br>No fill, so no Swapwick fee.';
       }
