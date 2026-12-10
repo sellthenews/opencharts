@@ -27,7 +27,8 @@ import { createPriceSeries, writeBaselinePrice, writeSeriesData, writeSeriesUpda
 import { initChartTypeMenu, syncChartTypeChrome } from './chart-type-ui';
 import { getCachedCandles, setCachedCandles } from './candle-cache';
 import { formatOhlcPrice, ohlcLegendHtml } from './ohlc-legend';
-import { DrawingLayer } from './drawings';
+import type { DrawingLayer } from './drawings';
+import { createLazyDrawings } from './drawings-lazy';
 import { IndicatorHost } from './indicators/host';
 import type { PaneMap } from './indicators/host';
 import { createInstance, indicatorStorageKey, loadIndicatorSettings, saveIndicatorSettings } from './indicators/settings';
@@ -48,7 +49,6 @@ import { initSymbolSearch } from './symbol-search';
 import { initChartMenu } from './chart-menu';
 import { askConfirm } from './confirm-dialog';
 import { initBackupUi } from './backup';
-import { initFibDialog } from './fib-dialog';
 import { fibExtOptionsOf, fibOptionsOf } from './fib-settings';
 import { fibExtensionPrice, fibRetracementPrice } from './drawings-math';
 import { paintPhoneWheel } from './phone-wheel';
@@ -422,7 +422,7 @@ chart.subscribeCrosshairMove((param) => {
   showLastOhlc();
 });
 
-const drawings = new DrawingLayer(chart, series, overlayEl, wrapEl);
+const drawings = createLazyDrawings(chart, series, overlayEl, wrapEl);
 
 type EditorSnap = {
   drawings: ReturnType<DrawingLayer['getDrawings']>;
@@ -2464,29 +2464,40 @@ function activateCursorTool(): void {
 drawings.setOnToolDone(() => activateCursorTool());
 drawings.setOnSelect(() => placeDrawBar());
 
-const fibDialog = initFibDialog(document.querySelector('#fib-modal')!, {
-  apply: (opts, persist) => {
-    drawings.applyFibOptions(opts, persist);
-  },
-  onStatus: (text) => setStatus(text),
-});
+let fibDialog: { open: (opts: ReturnType<typeof fibOptionsOf>, kind?: 'fib' | 'fibext') => void } | null = null;
+function openFibDialog(kind: 'fib' | 'fibext', opts: ReturnType<typeof fibOptionsOf>): void {
+  const show = () => fibDialog?.open(opts, kind);
+  if (fibDialog) {
+    show();
+    return;
+  }
+  void import('./fib-dialog').then(({ initFibDialog }) => {
+    fibDialog = initFibDialog(document.querySelector('#fib-modal')!, {
+      apply: (next, persist) => {
+        drawings.applyFibOptions(next, persist);
+      },
+      onStatus: (text) => setStatus(text),
+    });
+    show();
+  });
+}
 
 openFibSettings = (): void => {
   const d = drawings.getSelected();
   if (d?.type === 'fib') {
-    fibDialog.open(fibOptionsOf(d), 'fib');
+    openFibDialog('fib', fibOptionsOf(d));
     return;
   }
   if (d?.type === 'fibext') {
-    fibDialog.open(fibExtOptionsOf(d), 'fibext');
+    openFibDialog('fibext', fibExtOptionsOf(d));
     return;
   }
   setStatus(t('status.selectFibSettings'));
 };
 
 drawings.setOnEdit((d) => {
-  if (d.type === 'fib') fibDialog.open(fibOptionsOf(d), 'fib');
-  else if (d.type === 'fibext') fibDialog.open(fibExtOptionsOf(d), 'fibext');
+  if (d.type === 'fib') openFibDialog('fib', fibOptionsOf(d));
+  else if (d.type === 'fibext') openFibDialog('fibext', fibExtOptionsOf(d));
 });
 
 void import('./tool-rail').then(({ initToolRail }) => {
