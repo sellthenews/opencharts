@@ -32,11 +32,11 @@ import {
   type LedgerId,
   type TxJson,
 } from './tx';
-import { cancelPendingXamanSign, connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
+import { cancelPendingXamanSign, connectXaman, currentXappLedger, disconnectXaman, initXaman, onXamanChange, onXappLedgerBlock, xamanState, xappUnsupportedNetwork } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
 import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
-import { DEFAULT_SLIPPAGE, NETWORK_FEE_DROPS, executionPrice, networkFeeLabel, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
+import { DEFAULT_SLIPPAGE, executionPrice, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
 import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
 import { computePnl, limitSellProfit, parseWalletTx, unrealizedFromHoldings, xrpPerTokenFromOffers, type CostLot, type LimitSell, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
@@ -183,6 +183,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         <button type="button" role="tab" data-dex-net="xrpl">XRPL</button>
         <button type="button" role="tab" data-dex-net="xahau">Xahau</button>
       </div>
+      <p class="dex-note" id="xapp-net-note" hidden></p>
       <button type="button" id="xaman-btn" class="xaman-btn" disabled></button>
     </div>
     <div class="dex-pair" id="dex-pair"></div>
@@ -789,7 +790,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (quoteEl) {
       quoteEl.textContent = unit != null ? `Book price: ${fmt(unit, 8)} ${code(quote)} / ${code(base)}` : book ? 'Book price: —' : 'Book price: loading';
     }
-    const net = networkFeeLabel(NETWORK_FEE_DROPS);
+    const net = t('dex.feeByXaman', { code: NATIVE[ledger] });
     const total = pay > 0 ? `${fmt(pay)} ${code(from)} + ${net}` : `— + ${net}`;
     const feesEl = form.querySelector<HTMLElement>('[data-dex-fees]');
     if (feesEl) {
@@ -1710,7 +1711,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         [
           `${verb} ${fmt(size)} ${code(base)} limit`,
           `${t('dex.price')}: ${fmt(bookPick.price, 8)} ${code(quote)}`,
-          networkFeeLabel(NETWORK_FEE_DROPS),
+          t('dex.feeByXaman', { code: NATIVE[ledger] }),
           t('xapp.oneSign'),
         ],
         [],
@@ -1828,7 +1829,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const impact = priceImpactPct(expected, fill?.avgPrice && fill.avgPrice > 0 ? fill.avgPrice : expected);
       const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
       const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(from)}`;
-      const netLabel = networkFeeLabel(NETWORK_FEE_DROPS);
+      const netLabel = t('dex.feeByXaman', { code: NATIVE[ledger] });
       setPreview(
         tx,
         swapPreviewLines({
@@ -1870,7 +1871,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         [
           `${t('dex.deposit')}: ${fmt(a)} ${code(base)} + ${fmt(b)} ${code(quote)}`,
           t('dex.ammNote'),
-          networkFeeLabel(NETWORK_FEE_DROPS),
+          t('dex.feeByXaman', { code: NATIVE[ledger] }),
           t('xapp.oneSign'),
         ],
         [],
@@ -1966,14 +1967,36 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
+  function showNetNote(text: string): void {
+    const el = root.querySelector<HTMLElement>('#xapp-net-note');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text;
+  }
+
+  function xappSignBlock(): string | null {
+    if (!xappActive()) return null;
+    if (xappUnsupportedNetwork()) return t('xapp.onlyMain');
+    const live = currentXappLedger();
+    if (!live || live !== ledger) return t('xapp.switchNetwork');
+    return null;
+  }
+
   async function sign(): Promise<void> {
     if (signing || !preview) return;
+    const networkNote = xappSignBlock();
+    if (networkNote) {
+      signNote = escapeHtml(networkNote);
+      render();
+      return;
+    }
     if (preview.trust && (!account || !hasLine(preview.trust))) return;
     if (preview.orderType !== 'other' && swapRiskBlocked()) return;
     const gen = signGen;
     signing = true;
     const pending = preview;
     const net = getDexNetwork(ledger);
+    let attempted = false;
     const show = (): void => {
       render();
       if (pending.tx.TransactionType === 'TrustSet') revealPreview();
@@ -2010,6 +2033,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       show();
       let res: Awaited<ReturnType<typeof signWithWallet>>;
       try {
+        attempted = true;
         res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick');
       } catch (err) {
         const detail = err instanceof Error ? { name: err.name, message: err.message, stack: err.stack } : err;
@@ -2018,7 +2042,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       if (gen !== signGen) return;
       if (!res.signed) {
-        signNote = escapeHtml(t('dex.rejected'));
+        const why = res.reason === 'network' ? t('xapp.networkMismatch') : res.reason === 'timeout' ? t('xapp.expired') : t('dex.rejected');
+        signNote = escapeHtml(why);
         show();
         return;
       }
@@ -2028,8 +2053,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
       signNote = note;
       preview = null;
-      void refreshAccount();
-      void loadBook();
     } catch (err) {
       if (gen !== signGen) return;
       signNote = escapeHtml(err instanceof Error ? err.message : String(err));
@@ -2037,6 +2060,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (gen === signGen) {
         signing = false;
         render();
+      }
+      if (attempted) {
+        void refreshAccount();
+        void loadBook();
       }
     }
   }
@@ -2098,6 +2125,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const net = el.closest<HTMLElement>('[data-dex-net]');
     if (net) {
       const id = net.dataset.dexNet as LedgerId;
+      if (xappActive()) {
+        const live = currentXappLedger();
+        if (xappUnsupportedNetwork()) showNetNote(t('xapp.onlyMain'));
+        else if (id !== (live ?? ledger)) showNetNote(t('xapp.switchNetwork'));
+        else showNetNote('');
+        return;
+      }
       if (id !== ledger) netSlot.fn(id);
       return;
     }
@@ -2361,6 +2395,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     render();
     void refreshAccount();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !visible) return;
+    if (tab === 'book' || tab === 'trade' || tab === 'swap') void loadBook();
+  });
+  onXappLedgerBlock((kind) => showNetNote(kind ? t('xapp.onlyMain') : ''));
   void initXaman();
   onLangChange(() => {
     if (visible) render();

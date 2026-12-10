@@ -5,6 +5,7 @@
  * Wallet session. Swapwick signs only with Xaman.
  */
 
+import { t } from '../i18n';
 import { connectXaman, disconnectXaman, forgetXamanDevice, inXapp, onXamanChange, signWithXaman, xamanDeviceRemembered, xamanState } from './xaman';
 import type { LedgerId, TxJson } from './tx';
 import type { SignResult } from './xaman';
@@ -93,8 +94,9 @@ export async function disconnectWallet(): Promise<void> {
 }
 
 export async function signWithWallet(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<WalletSignResult> {
-  if (!session.address) throw new Error('Connect Xaman first');
-  if (tx.Account && tx.Account !== session.address) tx.Account = session.address;
+  const address = session.address ?? (inXapp() ? xamanState().account : null);
+  if (!address) throw new Error(inXapp() ? t('xapp.accountMissing') : 'Connect Xaman first');
+  if (tx.Account && tx.Account !== address) tx.Account = address;
   return signWithXaman(ledger, tx, instruction, onOpen);
 }
 
