@@ -234,6 +234,7 @@ export class WatchlistPanel {
   private heldLedger = '';
   private heldLoading = false;
   private heldSeq = 0;
+  private dirQuoteSeq = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -805,6 +806,7 @@ export class WatchlistPanel {
     this.paintPhoneAssets(list);
     this.bindDirectoryScroll();
     requestAnimationFrame(() => this.measureDirectoryRow());
+    void this.refreshDirectoryQuotes();
   }
 
   private ensureXrplDirectory(): void {
@@ -904,14 +906,54 @@ export class WatchlistPanel {
   private directoryRow(pair: DexPairRef): string {
     const label = displayPairName(pair.label);
     const on = this.stars.includes(pair.id);
+    const ticker = this.quotes.get(`dex:${pair.id}`);
+    const last = ticker ? formatPrice(ticker.last) : '—';
+    const chg = ticker ? formatPct(ticker.change24hPct) : '—';
+    const dir = ticker?.change24hPct == null || ticker.change24hPct === 0 ? '' : ticker.change24hPct > 0 ? ' up' : ' down';
     return `<div class="watch-row is-token" role="button" tabindex="0" data-source="dex" data-pair="${escapeHtml(pair.id)}">
       <button type="button" class="watch-star${on ? ' is-on' : ''}" data-star="${escapeHtml(pair.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? t('watch.unstar') : t('watch.star')}">${on ? '★' : '☆'}</button>
       ${assetIconHtml('dex', pair.id, label)}
       <span class="watch-sym">${escapeHtml(label)}${marketBadges(pair.id)}</span>
       <span class="watch-ex">DEX</span>
-      <span class="watch-last">—</span>
-      <span class="watch-chg">—</span>
+      <span class="watch-last">${escapeHtml(last)}</span>
+      <span class="watch-chg${dir}">${escapeHtml(chg)}</span>
     </div>`;
+  }
+
+  /** Visible token rows use the same DEX ticker as the rest of the list. */
+  private async refreshDirectoryQuotes(): Promise<void> {
+    const rows = [...this.root.querySelectorAll<HTMLElement>('.watch-row.is-token[data-pair]')];
+    const seq = ++this.dirQuoteSeq;
+    const src = getSource('dex');
+    if (!src || !rows.length) return;
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < rows.length) {
+        const pairId = rows[cursor++]?.dataset.pair;
+        if (!pairId) continue;
+        const key = `dex:${pairId}`;
+        const known = this.quotes.get(key);
+        if (known) {
+          this.paintDirectoryQuote(pairId, known);
+          continue;
+        }
+        try {
+          const ticker = await src.fetchTicker(pairId as PairId);
+          if (seq !== this.dirQuoteSeq) return;
+          this.quotes.set(key, ticker);
+          this.paintDirectoryQuote(pairId, ticker);
+        } catch {
+          /* leave the dash */
+        }
+      }
+    };
+    const n = Math.min(4, rows.length);
+    await Promise.all(Array.from({ length: n }, () => worker()));
+  }
+
+  private paintDirectoryQuote(pairId: string, ticker: Ticker): void {
+    const sel = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(pairId) : pairId.replace(/"/g, '\\"');
+    this.root.querySelectorAll<HTMLElement>(`.watch-row.is-token[data-pair="${sel}"]`).forEach((row) => this.paintRow(row, ticker));
   }
 
   private xrplDirectoryRows(): string {
@@ -942,6 +984,7 @@ export class WatchlistPanel {
       host.style.setProperty('--dir-start', String(start));
       host.innerHTML = entries.slice(start, end).map((entry) => this.directoryEntryHtml(entry)).join('');
       hydrateAssetIcons(host);
+      void this.refreshDirectoryQuotes();
     });
   }
 
