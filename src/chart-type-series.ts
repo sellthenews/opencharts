@@ -18,6 +18,7 @@ import type {
   IChartApi,
   ICustomSeriesPaneRenderer,
   ICustomSeriesPaneView,
+  AutoscaleInfo,
   ISeriesApi,
   PaneRendererCustomData,
   PriceToCoordinateConverter,
@@ -456,8 +457,101 @@ export function applyPriceSeriesTheme(series: ISeriesApi<SeriesType>, type: Char
   series.applyOptions(priceSeriesThemeOptions(type) as never);
 }
 
+interface OhlcBar {
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+function barPrices(bar: unknown): OhlcBar | null {
+  if (!bar || typeof bar !== 'object') return null;
+  const row = bar as { open?: number; high?: number; low?: number; close?: number; value?: number };
+  if (typeof row.open === 'number' && typeof row.close === 'number' && Number.isFinite(row.open) && Number.isFinite(row.close)) {
+    const o = row.open;
+    const c = row.close;
+    const h = typeof row.high === 'number' && Number.isFinite(row.high) ? row.high : Math.max(o, c);
+    const l = typeof row.low === 'number' && Number.isFinite(row.low) ? row.low : Math.min(o, c);
+    return { o, h, l, c };
+  }
+  if (typeof row.value === 'number' && Number.isFinite(row.value)) return { o: row.value, h: row.value, l: row.value, c: row.value };
+  return null;
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/** Visible price range that keeps every body on screen and drops wick spikes. */
+export function robustPriceBounds(bars: OhlcBar[]): { min: number; max: number } | null {
+  if (!bars.length) return null;
+  let bodyMin = Infinity;
+  let bodyMax = -Infinity;
+  const ranges: number[] = [];
+  for (const bar of bars) {
+    const top = Math.max(bar.o, bar.c);
+    const bot = Math.min(bar.o, bar.c);
+    if (top > bodyMax) bodyMax = top;
+    if (bot < bodyMin) bodyMin = bot;
+    const span = bar.h - bar.l;
+    if (span > 0 && Number.isFinite(span)) ranges.push(span);
+  }
+  if (!Number.isFinite(bodyMin) || !Number.isFinite(bodyMax)) return null;
+  const cap = 3 * median(ranges);
+  const capHi = bodyMax + cap;
+  const capLo = bodyMin - cap;
+  let maxV = bodyMax;
+  let minV = bodyMin;
+  for (const bar of bars) {
+    const hi = Math.min(bar.h, capHi);
+    const lo = Math.max(bar.l, capLo);
+    if (hi > maxV) maxV = hi;
+    if (lo < minV) minV = lo;
+  }
+  if (bodyMax > maxV) maxV = bodyMax;
+  if (bodyMin < minV) minV = bodyMin;
+  let pad = (maxV - minV) * 0.08;
+  if (!(pad > 0)) pad = Math.abs(bodyMax) * 0.02 || 1e-12;
+  let lo = minV - pad;
+  let hi = maxV + pad;
+  if (lo <= 0 && minV > 0) lo = minV * 0.98;
+  if (!(hi > lo)) hi = lo + pad;
+  return { min: lo, max: hi };
+}
+
+function robustAutoscale(chart: IChartApi, series: ISeriesApi<SeriesType>): { priceRange: { minValue: number; maxValue: number } } | null {
+  const data = series.data();
+  if (!data.length) return null;
+  const range = chart.timeScale().getVisibleLogicalRange();
+  let from = 0;
+  let to = data.length - 1;
+  if (range) {
+    from = Math.max(0, Math.floor(range.from));
+    to = Math.min(data.length - 1, Math.ceil(range.to));
+  }
+  const bars: OhlcBar[] = [];
+  for (let i = from; i <= to; i++) {
+    const bar = barPrices(data[i]);
+    if (bar) bars.push(bar);
+  }
+  const bounds = robustPriceBounds(bars);
+  if (!bounds) return null;
+  return { priceRange: { minValue: bounds.min, maxValue: bounds.max } };
+}
+
+function withRobustScale(chart: IChartApi, series: ISeriesApi<SeriesType>): ISeriesApi<SeriesType> {
+  series.applyOptions({
+    autoscaleInfoProvider: (base: () => AutoscaleInfo | null) => robustAutoscale(chart, series) ?? base(),
+  } as never);
+  return series;
+}
+
 export function createPriceSeries(chart: IChartApi, type: ChartTypeId): ISeriesApi<SeriesType> {
   const opts = priceSeriesThemeOptions(type);
+  let series: ISeriesApi<SeriesType>;
   switch (type) {
     case 'hollow':
     case 'renko':
@@ -465,30 +559,41 @@ export function createPriceSeries(chart: IChartApi, type: ChartTypeId): ISeriesA
     case 'range':
     case 'candles':
     case 'heikin':
-      return chart.addSeries(CandlestickSeries, opts as never);
+      series = chart.addSeries(CandlestickSeries, opts as never);
+      break;
     case 'bars':
-      return chart.addSeries(BarSeries, opts as never);
+      series = chart.addSeries(BarSeries, opts as never);
+      break;
     case 'line':
     case 'line-markers':
     case 'stepline':
-      return chart.addSeries(LineSeries, opts as never);
+      series = chart.addSeries(LineSeries, opts as never);
+      break;
     case 'area':
-      return chart.addSeries(AreaSeries, opts as never);
+      series = chart.addSeries(AreaSeries, opts as never);
+      break;
     case 'baseline':
-      return chart.addSeries(BaselineSeries, opts as never);
+      series = chart.addSeries(BaselineSeries, opts as never);
+      break;
     case 'columns':
-      return chart.addSeries(HistogramSeries, opts as never);
+      series = chart.addSeries(HistogramSeries, opts as never);
+      break;
     case 'hlc-area':
-      return chart.addCustomSeries(new HlcAreaSeriesView(), opts as never);
+      series = chart.addCustomSeries(new HlcAreaSeriesView(), opts as never);
+      break;
     case 'high-low':
-      return chart.addCustomSeries(new HighLowSeriesView(), opts as never);
+      series = chart.addCustomSeries(new HighLowSeriesView(), opts as never);
+      break;
     case 'kagi':
-      return chart.addCustomSeries(new KagiSeriesView(), opts as never);
+      series = chart.addCustomSeries(new KagiSeriesView(), opts as never);
+      break;
     case 'pnf':
-      return chart.addCustomSeries(new PnfSeriesView(), opts as never);
+      series = chart.addCustomSeries(new PnfSeriesView(), opts as never);
+      break;
     default:
-      return chart.addSeries(CandlestickSeries, opts as never);
+      series = chart.addSeries(CandlestickSeries, opts as never);
   }
+  return withRobustScale(chart, series);
 }
 
 export function writeSeriesData(series: ISeriesApi<SeriesType>, data: unknown[]): void {
