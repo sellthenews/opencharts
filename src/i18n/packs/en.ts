@@ -363,6 +363,7 @@ export const messages: Record<string, string> = {
     'acct.hideZero': 'Hide zero balances',
     'acct.worth': 'Value',
     'acct.gain': 'Total profit',
+    'xapp.searchToken': 'Search token',
     'acct.realizedProfit': 'Realized profit',
     'acct.unrealizedProfit': 'Unrealized profit',
     'acct.potentialProfit': 'Potential profit',
