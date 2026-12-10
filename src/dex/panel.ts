@@ -11,6 +11,7 @@ import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
 import { snapshotOrderBook } from './market-snapshot';
+import { priceDecimals } from '../ohlc-legend';
 import { afterCandleLoad } from '../sources/candle-priority';
 import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot } from './account';
 import { engineReason } from './result';
@@ -53,6 +54,7 @@ function fmt(n: number | null | undefined, digits = 6): string {
   if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
   if (abs >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
   if (abs >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (abs < 1) return n.toLocaleString('en-US', { maximumFractionDigits: Math.max(digits, priceDecimals(n)) });
   return Number(n.toPrecision(digits)).toString();
 }
 
