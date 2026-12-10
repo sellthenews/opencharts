@@ -132,13 +132,10 @@ test('horizontal line draws, moves by handle, and deletes', async ({ page }) => 
     .toBe(false);
 });
 
-test('collapsing the watchlist keeps bar spacing and does not jump the scale', async ({ page }) => {
+test('the open sidebar keeps bar spacing and does not jump the scale', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
-  await page.locator('#sidebar-btn').click();
-  await page.waitForTimeout(200);
-  await page.locator('#sidebar-btn').click();
-  await page.waitForTimeout(200);
+  await expect(page.locator('#sidebar')).toBeVisible();
 
   const before = await page.evaluate(() => ({
     range: window.__opencharts.getVisibleLogicalRange(),
@@ -147,8 +144,8 @@ test('collapsing the watchlist keeps bar spacing and does not jump the scale', a
   }));
   expect(before.spacing).toBeGreaterThan(0);
 
-  await page.locator('#sidebar-btn').click();
-  await page.waitForTimeout(400);
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await page.waitForTimeout(200);
   const after = await page.evaluate(() => ({
     range: window.__opencharts.getVisibleLogicalRange(),
     spacing: window.__opencharts.getBarSpacing(),

@@ -25,14 +25,12 @@ test('watchlist: default Kraken pairs and opening a chart', async ({ page }) => 
   const before = await page.locator('#chart-wrap').boundingBox();
   expect(before).toBeTruthy();
   await expect(page.locator('#sidebar')).toBeVisible();
-  await page.locator('#sidebar-btn').click();
-  await expect(page.locator('#sidebar')).toBeHidden();
+  await expect(page.locator('#sidebar-btn')).toHaveCount(0);
   const after = await page.locator('#chart-wrap').boundingBox();
   expect(after).toBeTruthy();
-  expect(after!.width).toBeGreaterThan(before!.width + 40);
 
   await page.reload();
   await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true', { timeout: 45_000 });
-  await expect(page.locator('#sidebar')).toBeHidden();
-  await expect(page.locator('#app')).toHaveAttribute('data-sidebar', 'off');
+  await expect(page.locator('#sidebar')).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('data-sidebar', 'on');
 });

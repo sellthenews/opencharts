@@ -143,7 +143,7 @@ test.describe('phone 390x844', () => {
   test('watchlist opens as a full-screen panel', async ({ page }) => {
     await page.goto('/');
     await waitReady(page);
-    await page.locator('#sidebar-btn').click();
+    await page.locator('#mobile-nav [data-dock="market"]').click();
     await expect(page.locator('#app')).toHaveClass(/phone-panel/);
     await expect(page.locator('#sidebar')).toBeVisible();
     await expect(page.locator('#sidebar-close')).toBeVisible();

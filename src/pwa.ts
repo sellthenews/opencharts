@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+/** Chrome's install banner only appears if we let `beforeinstallprompt` through. Swallow it. */
+function suppressInstallPrompt(): void {
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+  });
+}
+
 /** Register the production service worker and look for updates on focus. */
 export function registerPwa(): void {
+  suppressInstallPrompt();
   if (!import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) return;
 

@@ -57,7 +57,7 @@ test('the desktop header keeps the watch field in the bar', async ({ page }) => 
   await expect(page.locator('header.toolbar #watch-wallet')).toBeVisible();
   await expect(page.locator('#more-body #watch-wallet')).toHaveCount(0);
   const gap = await page.evaluate(() => {
-    const panel = document.querySelector('#sidebar-btn')?.getBoundingClientRect();
+    const panel = document.querySelector('#ind-btn')?.getBoundingClientRect();
     const connect = document.querySelector('#connect-wallet-btn')?.getBoundingClientRect();
     if (!panel || !connect) return null;
     return { panelRight: panel.right, connectX: connect.x };

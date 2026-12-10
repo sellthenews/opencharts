@@ -70,8 +70,16 @@ function code(asset: Asset): string {
 }
 
 function num(el: HTMLInputElement | null): number {
-  const v = Number(String(el?.value ?? '').replace(',', '.'));
+  const v = Number(String(el?.value ?? '').replace(',', '.').replace(/\s/g, ''));
   return Number.isFinite(v) ? v : NaN;
+}
+
+function normalizeDecimalInput(input: HTMLInputElement): void {
+  if (!input.value.includes(',') && !/\s/.test(input.value)) return;
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  input.value = input.value.replace(',', '.').replace(/\s/g, '');
+  if (start != null && end != null) input.setSelectionRange(start, end);
 }
 
 export interface DexPanelApi {
@@ -615,17 +623,29 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   function paintSwapQuote(form: HTMLFormElement): void {
     const { from, to } = swapSelection(form);
-    const pay = num(form.querySelector('[name="pay"]'));
-    const unit = bookUnitPrice(from, to);
+    const payEl = form.querySelector<HTMLInputElement>('[name="pay"]');
     const receiveEl = form.querySelector<HTMLInputElement>('[name="receive"]');
+    if (payEl) normalizeDecimalInput(payEl);
+    if (receiveEl) normalizeDecimalInput(receiveEl);
+    const pay = num(payEl);
+    const unit = bookUnitPrice(from, to);
     let receive = num(receiveEl);
     const payingQuote = assetKey(from) === assetKey(quote) && assetKey(to) === assetKey(base);
     const payingBase = assetKey(from) === assetKey(base) && assetKey(to) === assetKey(quote);
-    if (pay > 0 && unit != null && unit > 0 && receiveEl && (payingQuote || payingBase) && document.activeElement !== receiveEl) {
-      const out = payingQuote ? pay / unit : pay * unit;
-      if (Number.isFinite(out) && out > 0) {
-        receiveEl.value = fmt(out, 8);
-        receive = out;
+    const active = document.activeElement;
+    if (unit != null && unit > 0 && payEl && receiveEl && (payingQuote || payingBase)) {
+      if (active === receiveEl) {
+        const got = num(receiveEl);
+        const back = payingQuote ? got * unit : got / unit;
+        if (got > 0 && Number.isFinite(back) && back > 0) payEl.value = fmt(back, 8);
+        else if (!(got > 0)) payEl.value = '';
+        receive = got;
+      } else {
+        const out = payingQuote ? pay / unit : pay * unit;
+        if (pay > 0 && Number.isFinite(out) && out > 0) {
+          receiveEl.value = fmt(out, 8);
+          receive = out;
+        } else if (!(pay > 0)) receiveEl.value = '';
       }
     }
     const quoteEl = form.querySelector<HTMLElement>('[data-dex-quote]');
@@ -914,14 +934,30 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const form = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]');
     const out = body.querySelector<HTMLElement>('[data-dex-est]');
     if (!form) return;
-    const pay = num(form.querySelector('[name="pay"]'));
+    const payEl = form.querySelector<HTMLInputElement>('[name="pay"]');
+    const recvEl = form.querySelector<HTMLInputElement>('[name="receive"]');
+    if (payEl) normalizeDecimalInput(payEl);
+    if (recvEl) normalizeDecimalInput(recvEl);
+    const pay = num(payEl);
     const priceIn = num(form.querySelector('[name="price"]'));
     const unit = side === 'buy' ? (book ? spread(book).ask : null) : (book ? spread(book).bid : null);
     const price = orderType === 'limit' && priceIn > 0 ? priceIn : unit;
-    const size = side === 'sell' ? pay : price && price > 0 ? pay / price : NaN;
+    const active = document.activeElement;
+    if (price && price > 0 && payEl && recvEl) {
+      if (active === recvEl) {
+        const got = num(recvEl);
+        const back = side === 'sell' ? got / price : got * price;
+        payEl.value = got > 0 && Number.isFinite(back) && back > 0 ? fmt(back, 8) : '';
+      } else if (active === payEl) {
+        const got = side === 'sell' ? pay * price : pay / price;
+        recvEl.value = pay > 0 && Number.isFinite(got) && got > 0 ? fmt(got, 8) : '';
+      }
+    }
+    const payNow = num(payEl);
+    const size = side === 'sell' ? payNow : price && price > 0 ? payNow / price : NaN;
     const sum = form.querySelector<HTMLElement>('[data-trade-sum]');
     if (sum) {
-      const notional = side === 'buy' ? pay : (price && size > 0 ? size * price : 0);
+      const notional = side === 'buy' ? payNow : (price && size > 0 ? size * price : 0);
       const bps = orderType === 'market' ? 20 : 0;
       const fee = notional > 0 ? (notional * bps) / 10_000 : 0;
       const minGet = size > 0 ? size * (orderType === 'market' ? 0.995 : 1) : 0;
@@ -1408,9 +1444,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       return;
     }
-    const sideBtn = el.closest<HTMLElement>('[data-side]');
-    if (sideBtn) {
-      side = sideBtn.dataset.side as 'buy' | 'sell';
+    const sideBtn = el.closest<HTMLButtonElement>('button[data-side]');
+    if (sideBtn?.dataset.side === 'buy' || sideBtn?.dataset.side === 'sell') {
+      side = sideBtn.dataset.side;
       preview = null;
       render();
       return;
