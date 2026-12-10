@@ -564,19 +564,24 @@ button.interval.is-active:hover,
 
 .side-tabs button {
   flex: 1;
-  border-radius: 999px;
-  padding: 6px 10px;
-  font-size: 13px;
+  min-height: 36px;
+  border-radius: 14px;
+  padding: 6px 8px;
+  font-size: 12px;
   font-weight: 700;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
+  border: 1px solid #1f2937;
+  background: #121826;
+  color: #cbd5e1;
 }
 
 .side-tabs button.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: #115e59;
+  border-color: #14b8a6;
+  color: #2dd4bf;
+}
+
+#side-watch #alerts-panel {
+  display: none;
 }
 
 .side-panels {
@@ -4428,6 +4433,22 @@ html[data-mode="dex"] #sidebar {
     flex: 1 1 50%;
     min-height: 180px;
     border-top: 1px solid var(--border);
+  }
+
+  html[data-mode="dex"] #sidebar[data-side="tokens"] #dex-panel,
+  html[data-mode="dex"] #sidebar[data-side="draw"] #dex-panel,
+  html[data-mode="dex"] #sidebar[data-side="trade"] .side-panels {
+    display: none;
+  }
+
+  html[data-mode="dex"] #sidebar[data-side="tokens"] .side-panels,
+  html[data-mode="dex"] #sidebar[data-side="draw"] .side-panels,
+  html[data-mode="dex"] #sidebar[data-side="trade"] #dex-panel {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    order: 2;
+    border-top: 0;
   }
 }
 

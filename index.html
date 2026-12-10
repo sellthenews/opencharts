@@ -515,17 +515,19 @@
         </div>
         </div>
       </div>
-      <div id="sidebar">
+      <div id="sidebar" data-side="tokens">
         <div id="sidebar-head" class="sheet-head">
           <h2 data-i18n="toolbar.panel">Panel</h2>
           <button type="button" id="sidebar-close" class="sheet-close" aria-label="Close" data-i18n-aria="mobile.close">×</button>
         </div>
-        <aside id="dex-panel" class="dex-panel" aria-label="DEX" hidden></aside>
         <div class="side-tabs" role="tablist" aria-label="Sidebar">
-          <button type="button" id="side-tab-draw" role="tab" aria-selected="false" aria-controls="side-draw" data-i18n="draw.list">Drawings</button>
+          <button type="button" id="side-tab-draw" role="tab" data-side="draw" aria-selected="false" aria-controls="side-draw" data-i18n="draw.list">Drawings</button>
+          <button type="button" id="side-tab-tokens" role="tab" data-side="tokens" aria-selected="true" aria-controls="side-watch" data-i18n="nav.tokens">Tokens</button>
+          <button type="button" id="side-tab-trade" role="tab" data-side="trade" aria-selected="false" aria-controls="dex-panel" data-i18n="dex.tabTrade">Trade</button>
         </div>
+        <aside id="dex-panel" class="dex-panel" aria-label="DEX" hidden></aside>
         <div class="side-panels">
-        <div id="side-watch" role="tabpanel" aria-labelledby="side-tab-watch">
+        <div id="side-watch" role="tabpanel" aria-labelledby="side-tab-tokens">
         <aside id="watchlist" aria-label="Watchlists" data-i18n-aria="watch.lists"></aside>
         <aside id="alerts-panel" aria-label="Price alerts" data-i18n-aria="alerts.title">
           <div class="alerts-head">
