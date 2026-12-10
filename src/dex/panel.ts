@@ -35,7 +35,7 @@ import {
 } from './tx';
 import { connectXaman, disconnectXaman, initXaman, onXamanChange, xamanState } from './xaman';
 import { signWithWallet, walletSession } from './wallets';
-import { batchSupported, buildBatch, xappActive } from './xapp';
+import { batchPayloadErrors, batchSupported, buildBatch, xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, buildFeePayment, executionPrice, feeInstruction, feeSummary, networkFeeLabel, priceImpactPct, referralPayments, shouldChargeFee, swapOffer, swapPreviewLines, xrpscanTxUrl, type FeeInstruction, type SwapOrderType } from './swap-exec';
 import { FEE_WALLET_ADDRESS, NETWORK_FEE_DROPS, REFERRAL_SHARE, calcAmmDepositFee, calcSwapFees } from '../config/fees';
@@ -768,8 +768,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       quoteEl.textContent = unit != null ? `Book price: ${fmt(unit, 8)} ${code(quote)} / ${code(base)}` : book ? 'Book price: —' : 'Book price: loading';
     }
     const notional = xrpNotional(from, pay, to, receive, unit);
-    const fees = calcSwapFees(notional, 1, swapOrder);
-    const feeText = `${fmt(fees.chargedXrp, 8)} XRP`;
+    const fees = ledger === 'xahau' ? { chargedXrp: 0, bps: 0 } : calcSwapFees(notional, 1, swapOrder);
+    const feeText = ledger === 'xahau' || !(fees.chargedXrp > 0) ? '0%' : `${fmt(fees.chargedXrp, 8)} XRP`;
     const net = networkFeeLabel(NETWORK_FEE_DROPS);
     const total = pay > 0 ? `${fmt(pay)} ${code(from)} + ${feeText} + ${net}` : `— + ${feeText} + ${net}`;
     const feesEl = form.querySelector<HTMLElement>('[data-dex-fees]');
@@ -1076,7 +1076,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const sum = form.querySelector<HTMLElement>('[data-trade-sum]');
     if (sum) {
       const notional = side === 'buy' ? payNow : (price && size > 0 ? size * price : 0);
-      const bps = orderType === 'market' ? 20 : 0;
+      const bps = ledger === 'xahau' || orderType !== 'market' ? 0 : 20;
       const fee = notional > 0 ? (notional * bps) / 10_000 : 0;
       const minGet = size > 0 ? size * (orderType === 'market' ? 0.995 : 1) : 0;
       const impact = book && price ? priceImpactPct(side === 'buy' ? (spread(book).ask ?? price) : (spread(book).bid ?? price), price) : 0;
@@ -1185,7 +1185,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
       let fee: FeeInstruction | null = null;
       let feeBanner: string | null = null;
-      if (orderType === 'market') {
+      if (orderType === 'market' && ledger !== 'xahau') {
         const payAsset = side === 'buy' ? quote : base;
         const recvAsset = side === 'buy' ? base : quote;
         const receive = side === 'buy' ? size : size * price;
@@ -1196,6 +1196,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const xrpPerPay = isNative(payAsset, ledger) ? 1 : isNative(recvAsset, ledger) && price > 0 ? (side === 'buy' ? 1 / price : price) : null;
         fee = feeInstruction({ orderType: 'market', chargedXrp: fees.chargedXrp, pay: payAsset, receive: recvAsset, feeWalletTrustsPay: trusts, xrpPerPay });
         feeBanner = feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd: null });
+      } else if (ledger === 'xahau') {
+        fee = null;
+        feeBanner = '0%';
       }
       setPreview(
         tx,
@@ -1285,19 +1288,24 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const impact = priceImpactPct(expected, fill?.avgPrice && fill.avgPrice > 0 ? fill.avgPrice : expected);
       const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
       const notional = xrpNotional(from, pay > 0 ? pay : size * expected, to, receive > 0 ? receive : size, expected);
-      const fees = calcSwapFees(notional > 0 ? notional : size * (isNative(from, ledger) ? 1 : 0), 1, swapOrder);
-      const trusts = !isNative(from, ledger) && !isNative(to, ledger) ? await feeWalletTrusts(from) : false;
+      const onXahau = ledger === 'xahau';
+      const fees = onXahau
+        ? { bps: 0, chargedXrp: 0 }
+        : calcSwapFees(notional > 0 ? notional : size * (isNative(from, ledger) ? 1 : 0), 1, swapOrder);
+      const trusts = !onXahau && !isNative(from, ledger) && !isNative(to, ledger) ? await feeWalletTrusts(from) : false;
       const xrpPerPay = isNative(from, ledger) ? 1 : isNative(to, ledger) && expected > 0 ? (payingQuote ? 1 / expected : expected) : null;
-      const fee = feeInstruction({
-        orderType: swapOrder,
-        chargedXrp: fees.chargedXrp,
-        pay: from,
-        receive: to,
-        feeWalletTrustsPay: trusts,
-        xrpPerPay,
-      });
-      const usd = feeUsd(fees.chargedXrp, expected);
-      const banner = feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd });
+      const fee = onXahau
+        ? null
+        : feeInstruction({
+            orderType: swapOrder,
+            chargedXrp: fees.chargedXrp,
+            pay: from,
+            receive: to,
+            feeWalletTrustsPay: trusts,
+            xrpPerPay,
+          });
+      const usd = onXahau ? 0 : feeUsd(fees.chargedXrp, expected);
+      const banner = onXahau ? '0%' : feeSummary({ bps: fees.bps, amount: fee?.amount ?? 0, currency: fee?.currency ?? 'XRP', usd });
       const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(from)}`;
       const netLabel = networkFeeLabel(NETWORK_FEE_DROPS);
       const feeAmount = fee ? `${fmt(fee.amount, 8)} ${fee.currency}` : '0 XRP';
@@ -1422,8 +1430,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       const single = Number.isFinite(idx) ? withLastLedger(pending.tx, idx) : pending.tx;
       let tx = single;
-      let feeLeft = pending.fee;
-      const collectsFee = pending.orderType === 'market' || pending.orderType === 'amm';
+      let feeLeft = ledger === 'xahau' ? null : pending.fee;
+      const collectsFee = ledger !== 'xahau' && (pending.orderType === 'market' || pending.orderType === 'amm');
       const useBatch = Boolean(collectsFee && pending.fee && batchSupported(walletSession().kind, ledger));
       if (useBatch && pending.fee) {
         const sender = String(tx.Account);
@@ -1449,6 +1457,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           return;
         }
         const batch = buildBatch(sender, ledger, inners, accountSeq, NETWORK_FEE_DROPS);
+        const problems = batchPayloadErrors(batch);
+        if (problems.length) {
+          console.error('Batch payload is not signable', problems, batch);
+          signNote = escapeHtml(problems.join(' '));
+          render();
+          return;
+        }
         tx = Number.isFinite(idx) ? withLastLedger(batch, idx) : batch;
         feeLeft = null;
       }
@@ -1472,7 +1487,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       try {
         res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick', openSign);
       } catch (err) {
-        console.error('Xaman rejected the transaction', err);
+        const detail = err instanceof Error ? { name: err.name, message: err.message, stack: err.stack } : err;
+        console.error('Xaman error', detail);
         const message = err instanceof Error ? err.message : String(err);
         if (useBatch) {
           signNote = escapeHtml(t('dex.batchRejected', { error: message }));

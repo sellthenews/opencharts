@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OFFER_FLAGS } from '../src/dex/tx.ts';
 import { xamanTypeRejected } from '../src/dex/xaman.ts';
-import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchOuterFeeDrops, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
+import { BATCH_ALL_OR_NOTHING, INNER_BATCH_TXN, batchOuterFeeDrops, batchPayloadErrors, batchSupported, buildBatch, detectXapp, xappTheme } from '../src/dex/xapp.ts';
 
 const closed = { search: '', userAgent: 'Mozilla/5.0', webview: false };
 
@@ -78,4 +78,13 @@ test('a batch is all-or-nothing and inner transactions are unsigned with a zero 
   assert.equal(raw[1]!.RawTransaction.SigningPubKey, '');
   assert.equal(raw[1]!.RawTransaction.Amount, '200000');
   assert.equal((raw[1]!.RawTransaction.Flags as number) & INNER_BATCH_TXN, INNER_BATCH_TXN);
+  assert.deepEqual(batchPayloadErrors(batch), []);
+  assert.throws(() => buildBatch('rSender', 'xahau', [offer, fee], 3, 10), /XRPL/);
+  const broken = { ...batch, Sequence: undefined };
+  assert.ok(batchPayloadErrors(broken).some((line) => /Sequence/.test(line)));
+  const ticketed = buildBatch('rSender', 'xrpl', [offer, fee], 3, 10, 9);
+  assert.equal(ticketed.Sequence, 0);
+  assert.equal(ticketed.TicketSequence, 9);
+  assert.equal((ticketed.RawTransactions as Array<{ RawTransaction: { Sequence: number } }>)[0]!.RawTransaction.Sequence, 4);
+  assert.deepEqual(batchPayloadErrors(ticketed), []);
 });
