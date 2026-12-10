@@ -29,9 +29,9 @@ test('a list imported before timestamps existed is uploaded and reaches the othe
 });
 
 test('newer change wins per key; older device does not overwrite it', () => {
-  const r = mergeSync({ 'opencharts:theme': 'light' }, { ts: { 'opencharts:theme': 100 }, del: {} }, { 'opencharts:theme': 'dark' }, { ts: { 'opencharts:theme': 200 }, del: {} });
-  assert.equal(r.data['opencharts:theme'], 'dark');
-  assert.deepEqual(r.changedLocal, ['opencharts:theme']);
+  const r = mergeSync({ 'opencharts:tz': 'local' }, { ts: { 'opencharts:tz': 100 }, del: {} }, { 'opencharts:tz': 'utc' }, { ts: { 'opencharts:tz': 200 }, del: {} });
+  assert.equal(r.data['opencharts:tz'], 'utc');
+  assert.deepEqual(r.changedLocal, ['opencharts:tz']);
   assert.equal(r.needsPush, false);
 });
 

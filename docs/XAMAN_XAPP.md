@@ -34,16 +34,16 @@ Checked against the Xaman xApp requirements and the publishing review notes.
 | Transparent page from the first paint | `html.xapp` and `body` are `background: transparent` in a style tag in `index.html`, before the stylesheet. The chart itself stays on `--bg`. |
 | `xAppStyle` | `LIGHT`, `DARK`, `MOONLIGHT`, and `ROYAL` set the theme before paint. Royal uses the dark theme so text stays readable in every Xaman theme. |
 | No Connect, Login, or Disconnect inside the xApp | `xAppToken` or `?xapp=1` hides Connect, Disconnect, the Xaman button, Sign in, and the Google / GitHub / email account form. The SDK exchanges the one-time token and fills the watch wallet. Signing is a separate button the user presses. There is no QR. |
-| Privacy, Terms, and Support inside the xApp | `#xapp-legal` sits above the tabs and links to `privacy.html`, `terms.html`, and GitHub issues. The site footer is hidden in the xApp, so these links are not only in the footer. |
-| Independence | The same bar says Swapwick is not XRPL Labs and not Xaman. |
+| Privacy, Terms, and Support inside the xApp | The top-right More menu (`#xapp-more-legal`) has Support (`https://x.com/swapwick` via `openBrowser`), Privacy, and Terms. They are not pinned above the tabs. |
+| Independence | That same menu says Swapwick is not affiliated with XRPL Labs or Xaman. |
 | Fees explained before sign | The preview says one signature, shows the ledger network fee, and notes that Xaman shows its own service fee. Swapwick adds no charge. |
 | No seed entry | The UI never asks for a family seed, secret numbers, or a private key. |
 | Signing only after a click | `openSignRequest` runs from the sign button, not on load. |
 | External links | Links to another host, `target=_blank`, GitHub, explorers, and the X share intent call `xapp.openBrowser` (or `postMessage` `{command:'openBrowser'}`). Same-origin Privacy and Terms stay in the webview. |
-| Close | The policy bar has Support, Privacy, and Terms only. It does not close the xApp. Xaman's own back gesture leaves the app. The page does not push a history entry. |
+| Close | There is no close control in the xApp. Xaman's own back gesture leaves the app. The page does not push a history entry. |
 | Account-scoped chart state | Drawings, templates, indicator settings, and Fib defaults are stored under that r-address. |
 | No payload polling | After the SDK reports `SIGNED`, the app reads the payload once for the hash. |
-| 360px, 16px text, 40px targets | The xApp legal bar and tabs use 16px text and at least 40px targets. |
+| 360px, 16px text, 40px targets | The More-menu links and the bottom tabs use at least 40px targets. The panels sit on the tab bar. |
 
 ## What Mateusz does in the Xaman console
 

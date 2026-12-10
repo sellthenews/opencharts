@@ -329,6 +329,7 @@ export const messages: Record<string, string> = {
     'dex.requireAuth': 'needs approval',
     'dex.reserve': 'reserve',
     'dex.reserveNote': 'Each trust line locks a small owner reserve while it exists.',
+    'dex.lineReserve': '+{n} {code} reserve',
     'dex.review': 'Review order',
     'dex.routeNote': 'Route through {n} path(s) across order books and pools',
     'dex.sell': 'Sell',

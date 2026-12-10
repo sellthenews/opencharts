@@ -24,7 +24,6 @@ import {
   buildCancel,
   buildOffer,
   buildTrustSet,
-  firstMissingTrustline,
   explorerAccountUrl,
   explorerTxUrl,
   isNative,
@@ -152,15 +151,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let side: 'buy' | 'sell' = 'buy';
   let orderType: 'limit' | 'market' = 'limit';
   let swapOrder: SwapOrderType = 'market';
-  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other' } | null = null;
+  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null } | null = null;
   let signNote = '';
   let signing = false;
   let signGen = 0;
-  let resumeSwap: HTMLFormElement | null = null;
   let bookPick: { price: number; side: 'buy' | 'sell' } | null = null;
   let amm: { reserveA: number; reserveB: number; lpSupply: number; lpCurrency: string; lpIssuer: string; fee: number; account: string } | null = null;
   let ammErr = '';
   let pairSeq = 0;
+  let renderedPair = '';
   let riskAccepted = false;
 
   root.innerHTML = `
@@ -205,7 +204,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       b.classList.toggle('is-active', id === tab);
       b.setAttribute('aria-selected', id === tab ? 'true' : 'false');
     });
-    foot.textContent = t('dex.footNote');
+    const inXapp = xappActive();
+    foot.hidden = inXapp;
+    foot.textContent = inXapp ? '' : t('dex.footNote');
     paintXaman();
   }
 
@@ -567,20 +568,36 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return account.lines.some((l) => l.issuer === a.issuer && decodeXrplCurrency(l.currency).toUpperCase() === code(a).toUpperCase());
   }
 
+  /** Issued asset with no trust line on the loaded account. Unknown lines count as missing. */
+  function missingTrust(assets: Asset[]): Asset | null {
+    for (const asset of assets) {
+      if (isNative(asset, ledger) || !asset.issuer) continue;
+      if (!account) return asset;
+      if (!hasLine(asset)) return asset;
+    }
+    return null;
+  }
+
   function previewHtml(): string {
     if (!preview) return signNote ? `<p class="dex-note" role="status">${signNote}</p>` : '';
     const s = xamanState();
     const blocked = preview.tx.TransactionType === 'Payment' && swapRiskBlocked();
-    const reserveNeed = nativeOutXrp(preview.tx) + (preview.tx.TransactionType === 'TrustSet' && account?.exists ? account.reserveInc : 0);
+    const trust = preview.trust && (!account || !hasLine(preview.trust)) ? preview.trust : null;
+    const reserveNeed = nativeOutXrp(trust ? { TransactionType: 'TrustSet', Fee: '12' } : preview.tx) + ((trust || preview.tx.TransactionType === 'TrustSet') && account?.exists ? account.reserveInc : 0);
     const reserveBlocked = Boolean(account?.exists && spendableNative(account.native, account.reserve) + 1e-9 < reserveNeed);
     const signLabel = !s.configured ? t('dex.xamanNotReady') : !s.account ? (xappActive() ? t('dex.sign') : t('dex.connectFirst')) : t('dex.sign');
+    const reserveN = account?.reserveInc && account.reserveInc > 0 ? account.reserveInc : 0.2;
+    const action = trust
+      ? `<p class="dex-note">${escapeHtml(t('dex.lineReserve', { n: fmt(reserveN), code: NATIVE[ledger] }))}</p>
+      <button type="button" class="dex-sign" data-trust-sign ${signing || !(s.configured && s.account && !reserveBlocked) ? 'disabled' : ''}>${escapeHtml(t('dex.addLine', { code: code(trust) }))}</button>`
+      : `<button type="button" class="dex-sign" data-dex-sign ${signing || !(s.configured && s.account && !blocked && !reserveBlocked) ? 'disabled' : ''}>${escapeHtml(signLabel)}</button>`;
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
       ${account?.exists ? `<p class="dex-note">Base reserve ${fmt(account.reserveBase)} ${escapeHtml(NATIVE[ledger])} + owner reserve ${fmt(account.reserveInc)} × ${account.ownerCount}. Spendable ${fmt(spendableNative(account.native, account.reserve))} ${escapeHtml(NATIVE[ledger])}.</p>` : ''}
       ${preview.warn.map((w) => `<p class="dex-warn">${escapeHtml(w)}</p>`).join('')}
       <details><summary>JSON</summary><pre>${escapeHtml(JSON.stringify(preview.tx, null, 2))}</pre></details>
-      <button type="button" class="dex-sign" data-dex-sign ${signing || !(s.configured && s.account && !blocked && !reserveBlocked) ? 'disabled' : ''}>${escapeHtml(signLabel)}</button>
+      ${action}
       ${signNote ? `<p class="dex-note">${signNote}</p>` : ''}
     </div>`;
   }
@@ -625,9 +642,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       </div>
       <div class="trade-sum" data-trade-sum></div>
       <button type="button" class="dex-sign-main" data-sign-main>${escapeHtml(t('xapp.reviewTx'))}</button>
-      <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+      ${custodyNote()}
       ${previewHtml()}
     </form>`;
+  }
+
+  function custodyNote(): string {
+    return xappActive() ? '' : `<p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>`;
   }
 
   function swapAssets(): Asset[] {
@@ -703,7 +724,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       <div class="trade-sum" data-dex-fees></div>
       <label class="slip-edit">${escapeHtml(t('dex.slippage'))} <input name="slip" inputmode="decimal" value="0.5" /></label>
       <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
-      <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+      ${custodyNote()}
       ${previewHtml()}
     </form>`;
   }
@@ -991,12 +1012,16 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     else if (tab === 'swap') html = swapHtml();
     else if (tab === 'amm') html = ammHtml();
     else html = accountHtml();
-    // Keep what the user typed across refreshes of the same form.
+    // Keep what the user typed across refreshes of the same pair. A new pair gets a fresh price.
     parkPnl(null);
+    const paintedPair = pair?.id ?? '';
+    const samePair = paintedPair === renderedPair;
+    renderedPair = paintedPair;
     const kept = new Map<string, string>();
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => kept.set(`${el.form?.dataset.dexForm}:${el.name}`, el.value));
     body.innerHTML = html;
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => {
+      if (!samePair && el.form?.dataset.dexForm === 'trade' && (el.name === 'pay' || el.name === 'receive' || el.name === 'price')) return;
       const v = kept.get(`${el.form?.dataset.dexForm}:${el.name}`);
       if (v !== undefined && v !== '') el.value = v;
     });
@@ -1040,13 +1065,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const size = side === 'sell' ? payNow : price && price > 0 ? payNow / price : NaN;
     const sum = form.querySelector<HTMLElement>('[data-trade-sum]');
     if (sum) {
-      const minGet = size > 0 ? size * (orderType === 'market' ? 0.995 : 1) : 0;
-      const impact = book && price ? priceImpactPct(side === 'buy' ? (spread(book).ask ?? price) : (spread(book).bid ?? price), price) : 0;
-      sum.innerHTML = [
-        `<div><span>${escapeHtml(t('dex.rate'))}</span><strong>1 ${escapeHtml(code(base))} = ${price ? fmt(price, 8) : '—'} ${escapeHtml(code(quote))}</strong></div>`,
-        `<div><span>${escapeHtml(t('dex.impact'))}</span><strong>${impact.toFixed(2)}%</strong></div>`,
-        `<div><span>${escapeHtml(t('dex.minReceive'))}</span><strong>${size > 0 ? `${fmt(minGet)} ${escapeHtml(code(side === 'buy' ? base : quote))}` : '—'}</strong></div>`,
-      ].join('');
+      const market = side === 'buy' ? (book ? spread(book).ask : null) : (book ? spread(book).bid : null);
+      const rows: string[] = [];
+      const line = (label: string, value: string) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+      if (price && price > 0) rows.push(line(t('dex.rate'), `1 ${code(base)} = ${fmt(price, 8)} ${code(quote)}`));
+      if (market && market > 0 && price && price > 0) rows.push(line(t('dex.impact'), `${priceImpactPct(market, price).toFixed(2)}%`));
+      if (size > 0 && price && price > 0) {
+        const received = side === 'buy' ? size : size * price;
+        const haircut = orderType === 'market' ? 0.995 : 1;
+        const minGet = received * haircut;
+        if (minGet > 0) rows.push(line(t('dex.minReceive'), `${fmt(minGet)} ${code(side === 'buy' ? base : quote)}`));
+      }
+      sum.innerHTML = rows.join('');
     }
     if (!(size > 0) || !out) return;
     if (orderType === 'limit') {
@@ -1083,13 +1113,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     body.querySelector('.dex-preview')?.remove();
   }
 
-  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], orderType: SwapOrderType | 'amm' | 'other' = 'other'): void {
+  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], orderType: SwapOrderType | 'amm' | 'other' = 'other', trustTokens?: Asset[]): void {
     signGen += 1;
     signing = false;
     void cancelPendingXamanSign();
-    for (const a of [base, quote]) if (!hasLine(a) && /OfferCreate|Payment|AMMDeposit/.test(tx.TransactionType)) warn.push(t('dex.needLine', { code: code(a) }));
+    const needsLine = tx.TransactionType !== 'TrustSet' && /OfferCreate|Payment|AMMDeposit|AMMWithdraw/.test(tx.TransactionType);
+    const trust = needsLine ? missingTrust(trustTokens ?? [base, quote]) : null;
     if (ledger === 'xahau') summary.push(t('dex.netXahau'));
-    preview = { tx, summary, warn, orderType };
+    preview = { tx, summary, warn, orderType, trust };
     signNote = '';
     render();
     const scroller = document.querySelector<HTMLElement>('#dex-panel');
@@ -1155,6 +1186,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       price = side === 'buy' ? fill.worstPrice * (1 + slip) : fill.worstPrice * (1 - slip);
     }
     const size = side === 'sell' ? pay : price > 0 ? pay / price : NaN;
+    if (!account && CLASSIC_ADDRESS_RE.test(addr)) await loadAccount();
     try {
       const tx = buildOffer({ ledger, account: addr, side, base, quote, size, price, type: orderType });
       const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
@@ -1216,17 +1248,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       return;
     }
     if (!account && CLASSIC_ADDRESS_RE.test(addr)) await loadAccount();
-    const missing = firstMissingTrustline([to, from], ledger, hasLine);
-    if (missing) {
-      resumeSwap = form;
-      setPreview(buildTrustSet(ledger, addr, missing, 1e15), [
-        t('dex.addToken'),
-        t('dex.addLine', { code: code(missing) }),
-        t('dex.reserveNote'),
-      ]);
-      return;
-    }
-    resumeSwap = null;
     try {
       const price = executionPrice(offerSide, expected, slip, swapOrder);
       const fill = book ? estimateFill(book, offerSide, size) : null;
@@ -1247,6 +1268,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         }).concat(t('xapp.oneSign')),
         [],
         swapOrder,
+        [to, from],
       );
     } catch (err) {
       preview = null;
@@ -1320,8 +1342,59 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return null;
   }
 
+  async function signTrustLine(): Promise<void> {
+    if (signing || !preview?.trust) return;
+    const addr = accountAddressForTx();
+    if (!CLASSIC_ADDRESS_RE.test(addr)) return;
+    const token = preview.trust;
+    const gen = signGen;
+    signing = true;
+    render();
+    try {
+      let tx = buildTrustSet(ledger, addr, token, 1e15);
+      const net = getDexNetwork(ledger);
+      if (net) {
+        try {
+          const led = await Promise.race([
+            ledgerRpc<{ ledger_index?: number; ledger?: { ledger_index?: string | number } }>(net, 'ledger', { ledger_index: 'validated' }),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+          ]);
+          const idx = Number(led?.ledger_index ?? led?.ledger?.ledger_index);
+          if (Number.isFinite(idx)) tx = withLastLedger(tx, idx);
+        } catch {
+          /* the wallet can still fill the last ledger */
+        }
+      }
+      if (gen !== signGen) return;
+      const res = await signWithWallet(ledger, tx, t('dex.addLine', { code: code(token) }));
+      if (gen !== signGen) return;
+      if (!res.signed) {
+        signNote = escapeHtml(t('dex.rejected'));
+        return;
+      }
+      const engine = res.engineResult ?? (res.txid ? await confirmedResult(res.txid) : null);
+      if (gen !== signGen || !preview) return;
+      if (engine === 'tesSUCCESS') {
+        await loadAccount();
+        if (preview) preview.trust = null;
+        signNote = '';
+      } else {
+        signNote = escapeHtml(engineReason(engine));
+      }
+    } catch (err) {
+      if (gen !== signGen) return;
+      signNote = escapeHtml(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (gen === signGen) {
+        signing = false;
+        render();
+      }
+    }
+  }
+
   async function sign(): Promise<void> {
     if (signing || !preview) return;
+    if (preview.trust && (!account || !hasLine(preview.trust))) return;
     if (preview.orderType !== 'other' && swapRiskBlocked()) return;
     const gen = signGen;
     signing = true;
@@ -1373,15 +1446,6 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       const engine = res.engineResult ?? (res.txid ? await confirmedResult(res.txid) : null);
       if (gen !== signGen) return;
-      if (pending.tx.TransactionType === 'TrustSet' && resumeSwap && engine === 'tesSUCCESS') {
-        const form = resumeSwap;
-        resumeSwap = null;
-        preview = null;
-        signNote = `<div class="dex-result is-up"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
-        await refreshAccount();
-        await previewSwap(form);
-        return;
-      }
       const ok = engine === 'tesSUCCESS';
       let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
       signNote = note;
@@ -1549,6 +1613,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       orderType = 'limit';
       side = bookPick.side;
       render();
+      return;
+    }
+    if (el.closest('[data-trust-sign]')) {
+      if (!signing) void signTrustLine();
       return;
     }
     if (el.closest('[data-dex-sign]')) {

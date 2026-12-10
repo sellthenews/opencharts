@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildOffer } from '../src/dex/tx.ts';
-import { describeSign, signStatusLabel, userTokenRejected, xamanQrSrc } from '../src/dex/xaman.ts';
+import { accountFromSignPayload, describeSign, signStatusLabel, userTokenRejected, xamanQrSrc } from '../src/dex/xaman.ts';
 
 test('a sell offer is described in plain English', () => {
   const tx = buildOffer({
@@ -31,6 +31,16 @@ test('an invalid push token is not a transaction-type rejection', () => {
   assert.equal(userTokenRejected(new Error('Error code 813, see XUMM Dev Console, reference: abc')), true);
   assert.equal(userTokenRejected(new Error('user_token invalid')), true);
   assert.equal(userTokenRejected(new Error('Error code 711, see XUMM Dev Console, reference: abc')), false);
+});
+
+test('a SignIn request is a connect card and keeps the signed account', () => {
+  const summary = describeSign({ TransactionType: 'SignIn' }, 'xrpl');
+  assert.equal(summary.line, 'Connect Xaman');
+  assert.equal(summary.detail, '');
+  const account = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
+  assert.equal(accountFromSignPayload({ signed: true }, { response: { account } }), account);
+  assert.equal(accountFromSignPayload({ account }, undefined), account);
+  assert.equal(accountFromSignPayload({ signed: true }, { response: { account: 'not-an-address' } }), '');
 });
 
 test('websocket status stays readable', () => {
