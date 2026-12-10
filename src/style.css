@@ -7611,8 +7611,10 @@ html.xapp #xapp-close {
 }
 
 html.xapp #workspace {
-  min-height: 100%;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  height: auto;
+  flex: 1 1 auto;
+  padding-bottom: 0;
 }
 
 html.xapp .dex-panel,
@@ -7832,7 +7834,9 @@ html.xapp[data-xapp-tab="chart"] #sidebar > :not(#dex-panel) {
 
 html.xapp[data-xapp-tab="chart"] #dex-panel {
   display: flex !important;
+  flex: 1 1 42%;
   width: 100%;
+  min-height: 220px;
   max-height: 46dvh;
   overflow: auto;
   border-top: 1px solid var(--border);
