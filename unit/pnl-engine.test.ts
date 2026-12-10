@@ -678,6 +678,7 @@ test('history emits the first page before older pages, then only fetches newer l
     for (let i = 0; i < 50 && results.length < 1; i++) await new Promise((resolve) => setTimeout(resolve, 0));
     assert.ok(results.length >= 1);
     assert.equal(results[0]!.partial, true);
+    assert.equal(results[0]!.settled, false);
     assert.equal(results[0]!.transactions, 1);
     assert.equal(timeouts[0], 1_800);
     assert.equal(calls[0]?.limit, 80);
@@ -687,6 +688,7 @@ test('history emits the first page before older pages, then only fetches newer l
   await pending;
   const done = results.at(-1)!;
   assert.equal(done.historyComplete, true);
+  assert.equal(done.settled, true);
   assert.equal(done.partial, false);
   assert.equal(done.transactions, 2);
   close(done.feesXrp, 0.000024);
@@ -698,7 +700,9 @@ test('history emits the first page before older pages, then only fetches newer l
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.ledger_index_min, 20);
   assert.equal(calls[0]?.forward, true);
+  assert.equal(again[0]?.settled, false);
   assert.equal(again.at(-1)?.historyComplete, true);
+  assert.equal(again.at(-1)?.settled, true);
 });
 
 test('an aborted walk keeps the first page and stops', async () => {
@@ -757,6 +761,7 @@ test('subscribe inline reports progress and a finished result', async () => {
   assert.ok(progress.includes('history'));
   assert.equal(progress.at(-1), 'done');
   assert.equal(results.at(-1)?.historyComplete, true);
+  assert.equal(results.at(-1)?.settled, true);
   assert.equal(results.at(-1)?.transactions, 1);
 });
 
@@ -835,6 +840,7 @@ test('discover reads balances, the RLUSD book, and token marks from the nodes', 
   close(usd.unrealizedXrp, 9.999988);
   close(final.unrealizedUsd ?? 0, 4.999994);
   assert.equal(final.historyComplete, true);
+  assert.equal(final.settled, true);
 });
 
 test('a stale cache version is ignored', async () => {
