@@ -1622,8 +1622,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     preview = { tx, summary, warn, orderType, trust };
     signNote = '';
     render();
-    const scroller = document.querySelector<HTMLElement>('#dex-panel');
-    if (scroller && document.documentElement.classList.contains('xapp')) scroller.scrollTop = 0;
+    if (tx.TransactionType === 'TrustSet') revealPreview();
+    else {
+      const scroller = document.querySelector<HTMLElement>('#dex-panel');
+      if (scroller && document.documentElement.classList.contains('xapp')) scroller.scrollTop = 0;
+    }
+  }
+
+  /** The trust-line preview sits under the form. Keep it on screen after the tap. */
+  function revealPreview(): void {
+    const el = body.querySelector<HTMLElement>('.dex-preview');
+    el?.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
 
   function previewBookLimit(form: HTMLFormElement): void {
@@ -1911,8 +1920,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     signing = true;
     const pending = preview;
     const net = getDexNetwork(ledger);
+    const show = (): void => {
+      render();
+      if (pending.tx.TransactionType === 'TrustSet') revealPreview();
+    };
     signNote = escapeHtml(t('dex.openXaman'));
-    render();
+    show();
     try {
       let idx = NaN;
       if (net) {
@@ -1935,12 +1948,12 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const free = spendableNative(account.native, account.reserve);
         if (free + 1e-9 < need) {
           signNote = escapeHtml(`Not enough spendable ${NATIVE[ledger]}. Base reserve ${fmt(account.reserveBase)} + ${fmt(account.reserveInc)} × ${account.ownerCount} objects. Spendable ${fmt(free)}. This step needs ${fmt(need)}.`);
-          render();
+          show();
           return;
         }
       }
       signNote = `${escapeHtml(t('xapp.oneSign'))}<br>${escapeHtml(t('dex.openXaman'))}`;
-      render();
+      show();
       let res: Awaited<ReturnType<typeof signWithWallet>>;
       try {
         res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick');
@@ -1952,7 +1965,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (gen !== signGen) return;
       if (!res.signed) {
         signNote = escapeHtml(t('dex.rejected'));
-        render();
+        show();
         return;
       }
       const engine = res.engineResult ?? (res.txid ? await confirmedResult(res.txid) : null);
@@ -2154,8 +2167,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const add = el.closest<HTMLElement>('[data-trust-add]');
     if (add) {
       const addr = requireAccount();
-      const a = assetFromKey(add.dataset.trustAdd!);
-      if (addr) setPreview(buildTrustSet(ledger, addr, a, 1e15), [t('dex.addLine', { code: code(a) }), t('dex.reserveNote'), t('xapp.oneSign')]);
+      const a = assetFromKey(add.dataset.trustAdd ?? '');
+      if (addr && a.issuer) {
+        setPreview(buildTrustSet(ledger, addr, a, 1e15), [t('dex.addLine', { code: code(a) }), t('dex.reserveNote'), t('xapp.oneSign')]);
+        void sign();
+      }
       return;
     }
     const rm = el.closest<HTMLElement>('[data-trust-remove]');
