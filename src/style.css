@@ -4639,13 +4639,13 @@ html[data-mode="dex"] .sym-source {
   flex: 1;
   min-height: 44px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 8px 8px 0 0;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   padding: 10px 8px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--text);
+  color: #94a3b8;
 }
 
 .dex-tabs button[hidden] {
@@ -4658,10 +4658,31 @@ html[data-mode="dex"] .sym-source {
 }
 
 .dex-tabs button.is-active {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 28%, var(--panel));
-  border-bottom-color: var(--accent);
+  color: #2dd4bf;
+  background: transparent;
+  border-bottom-color: #2dd4bf;
 }
+
+.sheet-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 10px 0;
+  padding: 12px;
+  background: #121826;
+  border: 1px solid #1f2937;
+  border-radius: 16px;
+}
+.sheet-sym { font-size: 18px; font-weight: 800; }
+.sheet-px { color: #2dd4bf; font-size: 20px; font-weight: 800; }
+.sheet-chg { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.sheet-chg.up { color: #22c55e; background: rgba(34, 197, 94, 0.15); }
+.sheet-chg.down { color: #ef4444; background: rgba(239, 68, 68, 0.15); }
+.tf-chips { position: absolute; z-index: 6; top: 8px; left: 8px; display: flex; gap: 6px; }
+.tf-chips button { min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #94a3b8; font-weight: 700; }
+.tf-chips button.is-on { color: #2dd4bf; border-color: #14b8a6; }
+.book-card { margin-bottom: 10px; padding: 12px; background: #121826; border: 1px solid #1f2937; border-radius: 16px; }
+.book-card h3 { margin: 0 0 8px; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--text); }
 
 .trade-side, .trade-mode { display: flex; gap: 8px; margin-bottom: 10px; }
 .trade-side button, .trade-mode button { flex: 1; min-height: 40px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; }
@@ -4713,7 +4734,7 @@ html[data-mode="dex"] .sym-source {
 .dex-lvl {
   position: relative;
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: 1.2fr 1fr;
   gap: 4px;
   width: 100%;
   padding: 2px 4px;
@@ -4753,9 +4774,10 @@ html[data-mode="dex"] .sym-source {
 .dex-lvl.bid::before {
   content: "";
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: 1px auto 1px 0;
   width: var(--w, 0%);
-  opacity: 0.14;
+  border-radius: 4px;
+  opacity: 0.45;
   pointer-events: none;
 }
 
@@ -4772,20 +4794,24 @@ html[data-mode="dex"] .sym-source {
 }
 
 .dex-spread {
-  margin: 4px 0;
-  padding: 4px;
-  text-align: center;
-  color: var(--muted);
-  font-size: 11px;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  color: #94a3b8;
+  font-size: 12px;
 }
+.dex-spread::before,
+.dex-spread::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #1f2937;
+}
+.dex-spread strong { color: #2dd4bf; font-weight: 700; }
 
 .dex-depth {
-  display: block;
-  width: 100%;
-  height: 140px;
-  margin-top: 10px;
+  display: none;
 }
 
 .dex-form {

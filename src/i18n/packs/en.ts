@@ -333,6 +333,7 @@ export const messages: Record<string, string> = {
     'acct.chart': 'Chart',
     'acct.rows': 'Rows',
     'dex.tabBook': 'Book',
+    'dex.bookTitle': 'Order book',
     'dex.tabSwap': 'Swap',
     'dex.tabTrade': 'Trade',
     'dex.to': 'Receive',

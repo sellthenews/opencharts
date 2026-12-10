@@ -327,6 +327,7 @@ export const messages: Record<string, string> = {
     'acct.chart': 'Wykres',
     'acct.rows': 'Wiersze',
     'dex.tabBook': 'Arkusz',
+    'dex.bookTitle': 'Arkusz zleceń',
     'dex.tabSwap': 'Swap',
     'dex.tabTrade': 'Handel',
     'dex.to': 'Otrzymujesz',

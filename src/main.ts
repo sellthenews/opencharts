@@ -46,6 +46,7 @@ import { beginCandleLoad, endCandleLoad } from './sources/candle-priority';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
+import { assetIconHtml, hydrateAssetIcons } from './asset-icon';
 import { initSymbolSearch } from './symbol-search';
 import { initChartMenu } from './chart-menu';
 import { askConfirm } from './confirm-dialog';
@@ -777,6 +778,9 @@ function fillIntervals(): void {
       return `<button type="button" class="strip-chip${active}" data-interval="${escapeAttr(d.id)}">${escapeAttr(intervalLabel(d.id))}</button>`;
     }).join('');
   }
+  document.querySelectorAll<HTMLButtonElement>('#tf-chips [data-interval]').forEach((btn) => {
+    btn.classList.toggle('is-on', btn.dataset.interval === intervalId);
+  });
   intervalsEl.innerHTML = `<div class="interval-favs">${favHtml}</div>
     <div class="interval-picker">
       <button type="button" id="interval-menu-btn" class="interval-menu-btn" aria-expanded="${menuWasOpen ? 'true' : 'false'}" aria-haspopup="listbox" aria-controls="interval-menu" title="${escapeAttr(t('interval.list'))}" aria-label="${escapeAttr(t('interval.list'))}">${escapeAttr(intervalLabel(intervalId))} <span aria-hidden="true">▾</span></button>
@@ -814,6 +818,7 @@ function applySelection(nextSource: string, nextPair: PairId, reload = true): vo
   watchlist?.highlight(sourceId, pairId);
   if (document.documentElement.dataset.mode === 'dex' && !isDexLedgerPair(sourceId, pairId)) leavingDexMode?.();
   dexPanel?.setPair(sourceId, pairId);
+  paintSheetCard();
   if (reload) void loadChart();
 }
 
@@ -1247,12 +1252,53 @@ function showOhlc(bar: { open: number; high: number; low: number; close: number 
 
 function showLastOhlc(): void {
   const last = lastCandles[lastCandles.length - 1];
+  paintSheetCard();
   if (!last) {
     const el = document.querySelector<HTMLElement>('#ohlc-legend');
     if (el) el.hidden = true;
     return;
   }
   showOhlc(last, lastCandles.length - 1);
+}
+
+function paintSheetCard(): void {
+  const sym = document.querySelector<HTMLElement>('#sheet-sym');
+  const px = document.querySelector<HTMLElement>('#sheet-px');
+  const chg = document.querySelector<HTMLElement>('#sheet-chg');
+  const icon = document.querySelector<HTMLElement>('#sheet-icon');
+  if (!sym || !px || !chg || !icon) return;
+  const ref = sourceId === 'dex' ? lookupDexPair(pairId) : null;
+  const raw = ref?.label || document.querySelector('#pair-btn')?.textContent || pairId;
+  const name = displayPairName(raw);
+  sym.textContent = name;
+  icon.innerHTML = assetIconHtml(sourceId, pairId, name);
+  hydrateAssetIcons(icon);
+  const last = lastCandles[lastCandles.length - 1];
+  const unit = !ref || ref.quote === 'XRP' || ref.quote === 'XAH' ? (ref?.networkId === 'xahau' || ref?.quote === 'XAH' ? 'XAH' : 'XRP') : ref.quote;
+  px.textContent = last ? `${formatOhlcPrice(last.close)} ${unit}` : '—';
+  const move = change24hPct();
+  if (move == null) {
+    chg.hidden = true;
+    chg.textContent = '';
+    return;
+  }
+  chg.hidden = false;
+  chg.textContent = `${move >= 0 ? '+' : ''}${move.toFixed(2)}%`;
+  chg.classList.toggle('up', move >= 0);
+  chg.classList.toggle('down', move < 0);
+}
+
+function change24hPct(): number | null {
+  const last = lastCandles[lastCandles.length - 1];
+  if (!last || !(last.close > 0)) return null;
+  const cutoff = last.time - 86_400;
+  let base: Candle | null = null;
+  for (const candle of lastCandles) {
+    if (candle.time <= cutoff) base = candle;
+    else break;
+  }
+  if (!base || !(base.close > 0) || base.time === last.time) return null;
+  return ((last.close - base.close) / base.close) * 100;
 }
 
 function indicatorSourceBars(): Candle[] {
@@ -1690,6 +1736,12 @@ intervalsEl.addEventListener('keydown', (ev) => {
 
 document.addEventListener('pointerdown', (ev) => {
   if (!intervalsEl.contains(ev.target as Node)) closeIntervalMenu();
+});
+
+document.querySelector('#tf-chips')?.addEventListener('click', (ev) => {
+  const pick = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-interval]');
+  if (!pick?.dataset.interval) return;
+  setChartInterval(pick.dataset.interval as IntervalId);
 });
 
 document.querySelector('#interval-strip')?.addEventListener('click', (ev) => {
