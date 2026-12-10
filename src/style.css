@@ -8645,6 +8645,92 @@ html.xapp select {
 html.xapp[data-xapp-tab="trade"] #app #dex-panel,
 html.xapp[data-xapp-tab="activity"] #app #dex-panel {
   padding-top: 8px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html.xapp .acct-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
+  width: 100%;
+}
+
+html.xapp .acct-pills button {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 2px;
+  font-size: 10px;
+}
+
+html.xapp .dex-watch,
+html.xapp .dex-watch label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html.xapp .dex-form.dex-watch input[name="addr"] {
+  width: 100%;
+  min-width: 0;
+  font-size: 10px;
+  letter-spacing: -0.04em;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+html.xapp[data-xapp-tab="trade"] #app #dex-panel {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.xapp-chart-search,
+.xapp-pair-search {
+  display: none;
+}
+
+html.xapp[data-xapp-tab="chart"] .xapp-chart-search {
+  display: flex;
+  flex: 0 0 auto;
+  width: calc(100% - 16px);
+  max-width: none;
+  margin: 8px 8px 0;
+  min-height: 36px;
+}
+
+html.xapp[data-xapp-tab="chart"] .sheet-card {
+  flex: 0 0 auto;
+}
+
+html.xapp[data-xapp-tab="chart"] .xapp-pair-search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+}
+
+html.xapp[data-xapp-tab="chart"] #app .chart-column {
+  overflow: hidden !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #charts,
+html.xapp[data-xapp-tab="chart"] #chart-wrap,
+html.xapp[data-xapp-tab="chart"] #chart {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+html.xapp[data-xapp-tab="chart"] #chart-wrap,
+html.xapp[data-xapp-tab="chart"] #chart {
+  height: 100% !important;
 }
 
 html.xapp[data-xapp-tab="chart"] #dex-panel {
