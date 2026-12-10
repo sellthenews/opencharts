@@ -44,36 +44,57 @@ export function xappActive(): boolean {
 }
 
 /**
- * One signature for the trade and the Swapwick fee. Xaman signs an XRPL Batch
- * when the app's allowed transaction types include Batch. Error 711 means that
- * permission is missing; the caller then signs the trade and the fee separately.
+ * One signature for the trade and the Swapwick fee. The caller lists the trade
+ * first and the fee Payment second. tfAllOrNothing rolls the trade back when
+ * the fee does not succeed.
  */
 export function batchSupported(kind: string | null, ledger: string): boolean {
   return ledger === 'xrpl' && kind === 'xaman';
 }
 
-function asInner(tx: TxJson, account: string): TxJson {
+/**
+ * Outer network fee in drops: 2× the base fee plus one base fee per inner
+ * transaction. Inner Fee fields stay "0"; their cost is paid on the outer
+ * transaction. Base 10 and two inners is 40 drops, matching the ledger example.
+ */
+export function batchOuterFeeDrops(baseDrops: number, innerCount: number): number {
+  const base = Number.isFinite(baseDrops) && baseDrops > 0 ? Math.round(baseDrops) : 10;
+  const inners = Number.isFinite(innerCount) && innerCount > 0 ? Math.round(innerCount) : 0;
+  return base * 2 + base * inners;
+}
+
+function asInner(tx: TxJson, account: string, sequence?: number): TxJson {
   const inner: TxJson = { ...tx, TransactionType: tx.TransactionType, Account: account };
   delete inner.LastLedgerSequence;
-  delete inner.Sequence;
   delete inner.TxnSignature;
   delete inner.Signers;
   delete inner.NetworkID;
+  delete inner.TicketSequence;
   inner.Flags = (Number(inner.Flags) || 0) | INNER_BATCH_TXN;
   inner.Fee = '0';
   inner.SigningPubKey = '';
+  if (sequence != null && sequence > 0) inner.Sequence = sequence;
+  else delete inner.Sequence;
   return inner;
 }
 
-/** All-or-nothing Batch. Inner transactions are unsigned and carry a zero fee. */
-export function buildBatch(account: string, ledger: LedgerId, txs: TxJson[]): TxJson {
-  if (txs.length < 2) throw new Error('A batch needs at least two transactions');
+/**
+ * All-or-nothing Batch. `txs` keeps the caller's order (trade, then fee).
+ * When `sequence` is the account's next sequence, the outer transaction uses
+ * it and each inner transaction uses the following numbers.
+ */
+export function buildBatch(account: string, ledger: LedgerId, txs: TxJson[], sequence?: number, baseFeeDrops = 10): TxJson {
+  if (txs.length < 2 || txs.length > 8) throw new Error('A batch needs two to eight transactions');
   const tx: TxJson = {
     TransactionType: 'Batch',
     Account: account,
     Flags: BATCH_ALL_OR_NOTHING,
-    RawTransactions: txs.map((item) => ({ RawTransaction: asInner(item, account) })),
+    Fee: String(batchOuterFeeDrops(baseFeeDrops, txs.length)),
+    RawTransactions: txs.map((item, index) => ({
+      RawTransaction: asInner(item, account, sequence != null ? sequence + 1 + index : undefined),
+    })),
   };
+  if (sequence != null && sequence > 0) tx.Sequence = sequence;
   if (ledger === 'xahau') tx.NetworkID = 21337;
   return tx;
 }
