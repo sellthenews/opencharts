@@ -4877,6 +4877,26 @@ html[data-mode="dex"] .sym-source {
   border-bottom-color: var(--accent);
 }
 
+.trade-side, .trade-mode { display: flex; gap: 8px; margin-bottom: 10px; }
+.trade-side button, .trade-mode button { flex: 1; min-height: 40px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 700; }
+.trade-side button.is-on { background: #14b8a6; color: #041311; border-color: #14b8a6; }
+.trade-mode button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.trade-mode button.is-on { color: #2dd4bf; border-bottom-color: #2dd4bf; }
+.pay-stack { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.pay-card { background: #121826; border: 1px solid #1f2937; border-radius: 16px; padding: 12px; }
+.pay-label, .pay-bal { color: #94a3b8; font-size: 12px; }
+.pay-row { display: flex; align-items: center; gap: 8px; }
+.pay-row input { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font-size: 28px; font-weight: 700; }
+.token-pill, .token-pill select { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #1f2937; background: #0b0f17; color: #fff; padding: 6px 10px; }
+.flip-btn { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid #1f2937; background: #0b0f17; color: #2dd4bf; z-index: 1; }
+.trade-sum { margin-top: 10px; border: 1px solid #1f2937; border-radius: 14px; padding: 8px 12px; }
+.trade-sum div, .trade-sum dt { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: #cbd5e1; }
+.pay-chips { display: flex; gap: 6px; margin-top: 8px; }
+.pay-chips button { border-radius: 999px; border: 1px solid #1f2937; background: transparent; color: #fff; min-height: 28px; padding: 0 10px; }
+.pay-chips button.is-max { background: #14b8a6; color: #041311; border-color: #14b8a6; }
+.dex-sign-main { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 14px; color: #fff; font-weight: 800; font-size: 16px; background: linear-gradient(90deg, #14b8a6, #7c3aed); }
+.dex-custody { font-size: 11px; color: #94a3b8; }
+
 .dex-body {
   flex: 1;
   min-height: 0;

@@ -468,24 +468,44 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return xamanState().account ?? watchAddress() ?? '';
   }
 
+  function tokenPill(asset: Asset, selectName?: string, choices?: Asset[]): string {
+    if (selectName && choices) {
+      const opts = choices.map((a) => `<option value="${escapeHtml(assetKey(a))}"${assetKey(a) === assetKey(asset) ? ' selected' : ''}>${escapeHtml(code(a))}</option>`).join('');
+      return `<label class="token-pill"><select name="${selectName}">${opts}</select></label>`;
+    }
+    return `<span class="token-pill"><span class="token-mark">${escapeHtml(code(asset).slice(0, 1))}</span>${escapeHtml(code(asset))}<span class="chev" aria-hidden="true">▾</span></span>`;
+  }
+
+  function amountCard(label: string, name: string, asset: Asset, balance: number | null, extra = '', selectName?: string, choices?: Asset[]): string {
+    return `<div class="pay-card">
+      <div class="pay-label">${escapeHtml(label)}</div>
+      <div class="pay-row"><input name="${name}" inputmode="decimal" autocomplete="off" placeholder="0" /><span class="pay-unit">${escapeHtml(code(asset))}</span>${tokenPill(asset, selectName, choices)}</div>
+      <div class="pay-bal">${escapeHtml(t('dex.balance'))}: ${balance == null ? '—' : fmt(balance)}</div>
+      ${extra}
+    </div>`;
+  }
+
   function tradeHtml(): string {
-    const bal = (a: Asset) => {
-      const v = balanceOf(a);
-      return v == null ? '' : `<span class="dex-muted">${escapeHtml(t('dex.available'))}: ${fmt(v)} ${escapeHtml(code(a))}</span>`;
-    };
+    const payAsset = side === 'buy' ? quote : base;
+    const recvAsset = side === 'buy' ? base : quote;
     const s = book ? spread(book) : { bid: null, ask: null };
     const ref = side === 'buy' ? s.ask : s.bid;
-    return `<form class="dex-form" data-dex-form="trade" novalidate>
-      <div class="dex-seg"><button type="button" data-side="buy" class="${side === 'buy' ? 'is-active buy' : ''}">${escapeHtml(t('dex.buy'))} ${escapeHtml(code(base))}</button><button type="button" data-side="sell" class="${side === 'sell' ? 'is-active sell' : ''}">${escapeHtml(t('dex.sell'))} ${escapeHtml(code(base))}</button></div>
-      <div class="dex-seg small"><button type="button" data-otype="limit" class="${orderType === 'limit' ? 'is-active' : ''}">${escapeHtml(t('dex.limit'))}</button><button type="button" data-otype="market" class="${orderType === 'market' ? 'is-active' : ''}">${escapeHtml(t('dex.market'))}</button></div>
-      ${orderType === 'limit'
-        ? `<label>${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))}) <input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? fmt(ref, 8) : ''}" /></label>`
-        : `<label>${escapeHtml(t('dex.slippage'))} (%) <input name="slip" inputmode="decimal" value="1" /></label>`}
-      <label>${escapeHtml(t('dex.size'))} (${escapeHtml(code(base))}) <input name="size" inputmode="decimal" autocomplete="off" /></label>
-      <p class="dex-est" data-dex-est></p>
-      ${side === 'buy' ? bal(quote) : bal(base)}
-      <button type="submit" class="dex-go ${side}">${escapeHtml(t('dex.review'))}</button>
-    </form>${previewHtml()}`;
+    const priceCard = orderType === 'limit'
+      ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? fmt(ref, 8) : ''}" /></div></div>`
+      : '<input type="hidden" name="slip" value="0.5" />';
+    return `<form class="trade-form" data-dex-form="trade" novalidate>
+      <div class="trade-side"><button type="button" data-side="buy" class="${side === 'buy' ? 'is-on' : ''}">${escapeHtml(t('dex.buy'))} ${escapeHtml(code(base))}</button><button type="button" data-side="sell" class="${side === 'sell' ? 'is-on' : ''}">${escapeHtml(t('dex.sell'))} ${escapeHtml(code(base))}</button></div>
+      <div class="trade-mode"><button type="button" data-otype="limit" class="${orderType === 'limit' ? 'is-on' : ''}">${escapeHtml(t('dex.limit'))}</button><button type="button" data-otype="market" class="${orderType === 'market' ? 'is-on' : ''}">${escapeHtml(t('dex.market'))}</button></div>
+      <div class="pay-stack">
+        ${amountCard(t('dex.youPay'), 'pay', payAsset, balanceOf(payAsset))}
+        <button type="button" class="flip-btn" data-flip aria-label="${escapeHtml(t('dex.flip'))}">⇅</button>
+        ${amountCard(t('dex.youReceive'), 'receive', recvAsset, balanceOf(recvAsset))}
+        ${priceCard}
+      </div>
+      <div class="trade-sum" data-trade-sum></div>
+      <button type="submit" class="dex-sign-main">${escapeHtml(t('dex.sign'))}</button>
+      <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+    </form>`;
   }
 
   function swapAssets(): Asset[] {
@@ -570,23 +590,22 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   function swapHtml(): string {
     const list = swapAssets();
-    const opt = (a: Asset, sel: boolean) => `<option value="${escapeHtml(assetKey(a))}"${sel ? ' selected' : ''}>${escapeHtml(code(a))}${a.issuer ? ` · ${escapeHtml(short(a.issuer))}` : ''}</option>`;
     const from = quote;
     const to = base;
-    return `<form class="dex-form dex-quick" data-dex-form="swap" novalidate>
-      <h3>Quick Swap</h3>
+    const chips = [25, 50, 100].map((n) => `<button type="button" data-chip="${n}" class="${n === 100 ? 'is-max' : ''}">${n === 100 ? 'MAX' : `${n}%`}</button>`).join('');
+    return `<form class="trade-form" data-dex-form="swap" novalidate>
       <div data-dex-risk>${swapRiskHtml(from, to)}</div>
-      <label>${escapeHtml(t('dex.from'))} <select name="from">${list.map((a) => opt(a, assetKey(a) === assetKey(from))).join('')}</select></label>
-      <label>You pay <input name="pay" inputmode="decimal" autocomplete="off" /></label>
-      <label>${escapeHtml(t('dex.to'))} <select name="to">${list.map((a) => opt(a, assetKey(a) === assetKey(to))).join('')}</select></label>
-      <label>You receive <input name="receive" inputmode="decimal" autocomplete="off" /></label>
-      <div class="dex-seg small"><button type="button" data-swap-type="market" class="${swapOrder === 'market' ? 'is-active' : ''}">${escapeHtml(t('dex.market'))}</button><button type="button" data-swap-type="limit" class="${swapOrder === 'limit' ? 'is-active' : ''}">${escapeHtml(t('dex.limit'))}</button></div>
-      <p class="dex-est" data-dex-quote></p>
-      <dl class="dex-fees" data-dex-fees></dl>
-      <label>${escapeHtml(t('dex.slippage'))} (%) <input name="slip" inputmode="decimal" value="0.5" /></label>
-      <p class="dex-muted">${escapeHtml(t('dex.swapNote'))}</p>
-      <button type="submit" class="dex-go" data-dex-swap ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('dex.findRoute'))}</button>
-    </form>${previewHtml()}`;
+      <div class="pay-stack">
+        ${amountCard(t('dex.youPay'), 'pay', from, balanceOf(from), `<div class="pay-chips">${chips}</div>`, 'from', list)}
+        <button type="button" class="flip-btn" data-swap-flip aria-label="${escapeHtml(t('dex.flip'))}">⇅</button>
+        ${amountCard(t('dex.youReceive'), 'receive', to, balanceOf(to), '', 'to', list)}
+      </div>
+      <p class="dex-route" data-dex-quote></p>
+      <div class="trade-sum" data-dex-fees></div>
+      <label class="slip-edit">${escapeHtml(t('dex.slippage'))} <input name="slip" inputmode="decimal" value="0.5" /></label>
+      <button type="submit" class="dex-sign-main" data-dex-swap ${swapRiskBlocked() ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>
+      <p class="dex-custody">${escapeHtml(t('dex.footNote'))}</p>
+    </form>`;
   }
 
   function paintSwapQuote(form: HTMLFormElement): void {
@@ -857,15 +876,30 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function updateEstimate(): void {
     const form = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]');
     const out = body.querySelector<HTMLElement>('[data-dex-est]');
-    if (!form || !out) return;
-    const size = num(form.querySelector('[name="size"]'));
-    if (!(size > 0)) {
-      out.textContent = '';
-      return;
+    if (!form) return;
+    const pay = num(form.querySelector('[name="pay"]'));
+    const priceIn = num(form.querySelector('[name="price"]'));
+    const unit = side === 'buy' ? (book ? spread(book).ask : null) : (book ? spread(book).bid : null);
+    const price = orderType === 'limit' && priceIn > 0 ? priceIn : unit;
+    const size = side === 'sell' ? pay : price && price > 0 ? pay / price : NaN;
+    const sum = form.querySelector<HTMLElement>('[data-trade-sum]');
+    if (sum) {
+      const notional = side === 'buy' ? pay : (price && size > 0 ? size * price : 0);
+      const bps = orderType === 'market' ? 20 : 0;
+      const fee = notional > 0 ? (notional * bps) / 10_000 : 0;
+      const minGet = size > 0 ? size * (orderType === 'market' ? 0.995 : 1) : 0;
+      const impact = book && price ? priceImpactPct(side === 'buy' ? (spread(book).ask ?? price) : (spread(book).bid ?? price), price) : 0;
+      sum.innerHTML = [
+        `<div><span>${escapeHtml(t('dex.rate'))}</span><strong>1 ${escapeHtml(code(base))} = ${price ? fmt(price, 8) : '—'} ${escapeHtml(code(quote))}</strong></div>`,
+        `<div><span>${escapeHtml(t('dex.swapwickFee'))}</span><strong>${bps ? `0.20% (${fmt(fee, 6)} XRP)` : '0%'}</strong></div>`,
+        `<div><span>${escapeHtml(t('dex.impact'))}</span><strong>${impact.toFixed(2)}%</strong></div>`,
+        `<div><span>${escapeHtml(t('dex.minReceive'))}</span><strong>${size > 0 ? `${fmt(minGet)} ${escapeHtml(code(side === 'buy' ? base : quote))}` : '—'}</strong></div>`,
+      ].join('');
     }
+    if (!(size > 0) || !out) return;
     if (orderType === 'limit') {
-      const price = num(form.querySelector('[name="price"]'));
-      out.textContent = price > 0 ? `${t('dex.total')}: ${fmt(size * price)} ${code(quote)}` : '';
+      const limitPrice = num(form.querySelector('[name="price"]'));
+      out.textContent = limitPrice > 0 ? `${t('dex.total')}: ${fmt(size * limitPrice)} ${code(quote)}` : '';
       return;
     }
     const fill = book ? estimateFill(book, side, size) : null;
@@ -927,13 +961,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   function previewTrade(form: HTMLFormElement): void {
     const addr = requireAccount();
     if (!addr) return;
-    const size = num(form.querySelector('[name="size"]'));
+    const pay = num(form.querySelector('[name="pay"]'));
     let price: number;
     const warn: string[] = [];
     if (orderType === 'limit') price = num(form.querySelector('[name="price"]'));
     else {
-      const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 1)) / 100;
-      const fill = book ? estimateFill(book, side, size) : null;
+      const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 0.5)) / 100;
+      const guess = book ? (side === 'buy' ? spread(book).ask : spread(book).bid) : null;
+      const sizeGuess = side === 'sell' ? pay : guess && guess > 0 ? pay / guess : NaN;
+      const fill = book && sizeGuess > 0 ? estimateFill(book, side, sizeGuess) : null;
       if (!fill) {
         signNote = escapeHtml(t('dex.emptyBook'));
         render();
@@ -942,6 +978,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (fill.partial) warn.push(t('dex.partial', { n: fmt(fill.filled) }));
       price = side === 'buy' ? fill.worstPrice * (1 + slip) : fill.worstPrice * (1 - slip);
     }
+    const size = side === 'sell' ? pay : price > 0 ? pay / price : NaN;
     try {
       const tx = buildOffer({ ledger, account: addr, side, base, quote, size, price, type: orderType });
       const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
@@ -1300,6 +1337,35 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       return;
     }
+    if (el.closest('[data-flip]')) {
+      side = side === 'buy' ? 'sell' : 'buy';
+      render();
+      return;
+    }
+    const chip = el.closest<HTMLButtonElement>('[data-chip]');
+    if (chip?.dataset.chip) {
+      const form = chip.closest<HTMLFormElement>('form');
+      const from = form ? swapSelection(form).from : quote;
+      const bal = balanceOf(from);
+      const input = form?.querySelector<HTMLInputElement>('[name="pay"]');
+      if (input && bal != null) {
+        input.value = fmt((bal * Number(chip.dataset.chip)) / 100, 8);
+        if (form) paintSwapQuote(form);
+      }
+      return;
+    }
+    if (el.closest('[data-swap-flip]')) {
+      const form = el.closest<HTMLFormElement>('form');
+      const from = form?.querySelector<HTMLSelectElement>('[name="from"]');
+      const to = form?.querySelector<HTMLSelectElement>('[name="to"]');
+      if (from && to) {
+        const tmp = from.value;
+        from.value = to.value;
+        to.value = tmp;
+        if (form) paintSwapQuote(form);
+      }
+      return;
+    }
     const sideBtn = el.closest<HTMLElement>('[data-side]');
     if (sideBtn) {
       side = sideBtn.dataset.side as 'buy' | 'sell';
@@ -1378,9 +1444,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     ev.preventDefault();
     const form = ev.target as HTMLFormElement;
     const kind = form.dataset.dexForm;
-    if (kind === 'trade') previewTrade(form);
-    else if (kind === 'book-limit') previewBookLimit(form);
-    else if (kind === 'swap') void previewSwap(form);
+    if (kind === 'trade') {
+      previewTrade(form);
+      void sign();
+    } else if (kind === 'book-limit') previewBookLimit(form);
+    else if (kind === 'swap') void previewSwap(form).then(() => { if (preview) void sign(); });
     else if (kind === 'amm-deposit') previewDeposit(form);
     else if (kind === 'amm-withdraw') previewWithdraw(form);
     else if (kind === 'watch') {
