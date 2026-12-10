@@ -593,6 +593,14 @@ export interface PnlTokenRow {
   realizedUsd: number | null;
   unrealizedUsd: number | null;
   roiPct: number | null;
+  /** Quantity still on hand that has a cost basis. Gifts are not included. */
+  basisQty: number;
+  /** Native per unit of `basisQty`. Null when none of the holding has a cost. */
+  basisPerUnit: number | null;
+  /** Quantity still on hand that arrived with no cost. */
+  giftQty: number;
+  /** Quantity a later plain transfer pulled back from the away pool. */
+  basisRestored: number;
   flags: Array<'airdrop/transfer'>;
 }
 
@@ -686,6 +694,135 @@ export function slicePnlCurve(points: readonly PnlCurvePoint[], range: PnlRange,
   const shown = points.filter((point) => point.time >= from).map((point) => ({ time: point.time, pnlXrp: point.pnlXrp - base }));
   if (!shown.length || shown[0]!.time > from) shown.unshift({ time: from, pnlXrp: 0 });
   return shown;
+}
+
+export interface CostLot {
+  currency: string;
+  issuer: string;
+  basisQty: number;
+  basisPerUnit: number | null;
+  giftQty: number;
+}
+
+export interface LimitSell {
+  gives: { currency: string; issuer: string; value: number };
+  receives: { currency: string; issuer: string; value: number };
+}
+
+export interface LimitSellLine {
+  currency: string;
+  issuer: string;
+  /** Offer size filled, capped by the trust-line balance. */
+  filledQty: number;
+  /** Filled quantity that had a cost basis. */
+  basisFilled: number;
+  /** Native profit if those sells filled. Gifts contribute nothing. */
+  profit: number;
+}
+
+function lotKey(currency: string, issuer: string): string {
+  return `${currency}.${issuer}`;
+}
+
+function isNativeAsset(currency: string, issuer: string, native: string): boolean {
+  return !issuer && currency === native;
+}
+
+/**
+ * Profit open limit sells would book if they filled at their limit.
+ * Best price first, and never more than the trust-line balance.
+ * Gift quantity is consumed first and its proceeds are not booked.
+ * Buys (the account gives the native asset) add nothing.
+ */
+export function limitSellProfit(input: {
+  native: string;
+  offers: readonly LimitSell[];
+  balances: readonly { currency: string; issuer: string; qty: number }[];
+  lots: readonly CostLot[];
+  priceOf: (currency: string, issuer: string) => number | null;
+}): { profit: number; lines: LimitSellLine[] } {
+  type Piece = { qty: number; perUnit: number };
+  const grouped = new Map<string, { currency: string; issuer: string; pieces: Piece[] }>();
+  for (const offer of input.offers) {
+    const gives = offer.gives;
+    const receives = offer.receives;
+    if (!(gives.value > EPS) || !(receives.value > EPS)) continue;
+    if (isNativeAsset(gives.currency, gives.issuer, input.native)) continue;
+    let receivedNative: number | null = null;
+    if (isNativeAsset(receives.currency, receives.issuer, input.native)) receivedNative = receives.value;
+    else {
+      const px = input.priceOf(receives.currency, receives.issuer);
+      if (px == null || !Number.isFinite(px) || px < 0) continue;
+      receivedNative = receives.value * px;
+    }
+    const perUnit = receivedNative / gives.value;
+    if (!Number.isFinite(perUnit)) continue;
+    const id = lotKey(gives.currency, gives.issuer);
+    const row = grouped.get(id) ?? { currency: gives.currency, issuer: gives.issuer, pieces: [] };
+    row.pieces.push({ qty: gives.value, perUnit });
+    grouped.set(id, row);
+  }
+  const lines: LimitSellLine[] = [];
+  let profit = 0;
+  for (const row of grouped.values()) {
+    const balance = input.balances.find((item) => item.currency === row.currency && item.issuer === row.issuer)?.qty ?? 0;
+    const cap = Math.max(0, balance);
+    const lot = input.lots.find((item) => item.currency === row.currency && item.issuer === row.issuer);
+    let giftLeft = Math.max(0, lot?.giftQty ?? 0);
+    let basisLeft = Math.max(0, lot?.basisQty ?? 0);
+    const avg = lot?.basisPerUnit;
+    const hasBasis = avg != null && Number.isFinite(avg);
+    row.pieces.sort((a, b) => b.perUnit - a.perUnit);
+    let filled = 0;
+    let basisFilled = 0;
+    let lineProfit = 0;
+    for (const piece of row.pieces) {
+      let room = cap - filled;
+      if (!(room > EPS)) break;
+      let take = Math.min(piece.qty, room);
+      const giftTake = Math.min(take, giftLeft);
+      giftLeft -= giftTake;
+      take -= giftTake;
+      filled += giftTake;
+      room -= giftTake;
+      if (take > EPS && hasBasis && basisLeft > EPS) {
+        const basisTake = Math.min(take, basisLeft, room);
+        if (basisTake > EPS) {
+          lineProfit += (piece.perUnit - avg) * basisTake;
+          basisLeft -= basisTake;
+          basisFilled += basisTake;
+          filled += basisTake;
+          take -= basisTake;
+        }
+      }
+      const leftover = Math.min(Math.max(0, take), Math.max(0, cap - filled));
+      filled += leftover;
+    }
+    if (filled > EPS) {
+      lines.push({ currency: row.currency, issuer: row.issuer, filledQty: filled, basisFilled, profit: lineProfit });
+      profit += lineProfit;
+    }
+  }
+  lines.sort((a, b) => Math.abs(b.profit) - Math.abs(a.profit) || a.currency.localeCompare(b.currency));
+  return { profit, lines };
+}
+
+/** (live price − average cost) × the trust-line quantity that has a cost basis. */
+export function unrealizedFromHoldings(input: {
+  balances: readonly { currency: string; issuer: string; qty: number }[];
+  lots: readonly CostLot[];
+  priceOf: (currency: string, issuer: string) => number | null;
+}): number {
+  let sum = 0;
+  for (const line of input.balances) {
+    if (!(line.qty > EPS)) continue;
+    const lot = input.lots.find((item) => item.currency === line.currency && item.issuer === line.issuer);
+    if (!lot || !(lot.basisQty > EPS) || lot.basisPerUnit == null || !Number.isFinite(lot.basisPerUnit)) continue;
+    const px = input.priceOf(line.currency, line.issuer);
+    if (px == null || !Number.isFinite(px) || px < 0) continue;
+    sum += (px - lot.basisPerUnit) * Math.min(line.qty, lot.basisQty);
+  }
+  return sum;
 }
 
 export interface PnlProgress {
@@ -941,6 +1078,11 @@ interface TokenBook {
   airdrop: number;
   /** Quantity still held that arrived in a one-way transfer. Not a cost basis. */
   gift: number;
+  /** Cost-basis quantity sent out by a plain transfer and not yet received back. */
+  awayQty: number;
+  awayCost: number;
+  /** Quantity restored from the away pool by a later plain transfer. */
+  restored: number;
   realized: number;
   estimatedBasis: boolean;
   flags: Set<'airdrop/transfer'>;
@@ -977,6 +1119,9 @@ function blankToken(currency: string, issuer: string): TokenBook {
     soldXrp: 0,
     airdrop: 0,
     gift: 0,
+    awayQty: 0,
+    awayCost: 0,
+    restored: 0,
     realized: 0,
     estimatedBasis: false,
     flags: new Set(),
@@ -997,12 +1142,16 @@ function snap(token: TokenBook): void {
     token.qty = 0;
     token.cost = 0;
     token.gift = 0;
-    token.estimatedBasis = false;
+    if (token.awayQty <= EPS) token.estimatedBasis = false;
   } else {
     if (token.gift > token.qty) token.gift = token.qty;
     if (token.gift < 0) token.gift = 0;
     if (Math.abs(token.cost) < EPS) token.cost = 0;
   }
+  if (token.awayQty <= EPS) {
+    token.awayQty = 0;
+    token.awayCost = 0;
+  } else if (Math.abs(token.awayCost) < EPS) token.awayCost = 0;
 }
 
 function addPosition(engine: Engine, leg: Leg, costXrp: number, countBuy: boolean, estimated: boolean): CostAdd {
@@ -1027,7 +1176,8 @@ function airdrop(engine: Engine, leg: Leg): void {
   token.flags.add('airdrop/transfer');
 }
 
-function transferOut(engine: Engine, leg: Leg): void {
+/** Drop held quantity with no profit and no away pool. Used when a trade leg cannot be priced. */
+function releaseHeld(engine: Engine, leg: Leg): void {
   const token = tokenOf(engine, leg.currency, leg.issuer);
   let qty = Math.abs(leg.delta);
   const giftTake = Math.min(qty, Math.max(0, token.gift));
@@ -1038,6 +1188,45 @@ function transferOut(engine: Engine, leg: Leg): void {
   const avg = token.qty > EPS ? token.cost / token.qty : 0;
   token.qty -= known;
   token.cost -= avg * known;
+  snap(token);
+}
+
+/** Plain transfer out. Gift quantity leaves with no cost. Cost-basis quantity waits in the away pool. */
+function transferOut(engine: Engine, leg: Leg): void {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  let qty = Math.abs(leg.delta);
+  const giftTake = Math.min(qty, Math.max(0, token.gift));
+  token.gift -= giftTake;
+  token.qty -= giftTake;
+  qty -= giftTake;
+  const known = Math.min(qty, Math.max(0, token.qty));
+  const avg = token.qty > EPS ? token.cost / token.qty : 0;
+  const moved = avg * known;
+  token.qty -= known;
+  token.cost -= moved;
+  if (known > EPS) {
+    token.awayQty += known;
+    token.awayCost += moved;
+  }
+  snap(token);
+}
+
+/** Plain transfer in. Refill the away pool first; only the excess is a gift. */
+function transferIn(engine: Engine, leg: Leg): void {
+  const token = tokenOf(engine, leg.currency, leg.issuer);
+  let qty = Math.abs(leg.delta);
+  const restore = Math.min(qty, Math.max(0, token.awayQty));
+  if (restore > EPS) {
+    const avg = token.awayQty > EPS ? token.awayCost / token.awayQty : 0;
+    const cost = avg * restore;
+    token.awayQty -= restore;
+    token.awayCost -= cost;
+    token.qty += restore;
+    token.cost += cost;
+    token.restored += restore;
+    qty -= restore;
+  }
+  if (qty > EPS) airdrop(engine, { currency: leg.currency, issuer: leg.issuer, delta: qty });
   snap(token);
 }
 
@@ -1179,7 +1368,7 @@ function splitXrp(
 ): void {
   if (!(total > EPS)) {
     for (const leg of tokens) {
-      if (leg.delta > 0) airdrop(engine, leg);
+      if (leg.delta > 0) transferIn(engine, leg);
       else transferOut(engine, leg);
     }
     return;
@@ -1310,7 +1499,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
   }
   if (tokens.length === 1 && Math.abs(xrpDelta) <= EPS) {
     const leg = tokens[0]!;
-    if (leg.delta > 0) airdrop(engine, leg);
+    if (leg.delta > 0) transferIn(engine, leg);
     else transferOut(engine, leg);
     orphan(engine, feeXrp, tx);
     return;
@@ -1322,7 +1511,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
       const notional = Math.abs(xrpDelta);
       if (leg.delta > 0) buys.push(addPosition(engine, leg, notional, true, false));
       else bookSale(trades, engine, leg, notional, false, tx);
-    } else if (leg.delta > 0) airdrop(engine, leg);
+    } else if (leg.delta > 0) transferIn(engine, leg);
     else transferOut(engine, leg);
     payFee(engine, feeXrp, tx, buys, trades);
     return;
@@ -1349,7 +1538,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
   const conversion = (incoming.length > 0 && xrpDelta < -EPS) || (outgoing.length > 0 && xrpDelta > EPS);
   if (oneWay && !conversion) {
     for (const leg of tokens) {
-      if (leg.delta > 0) airdrop(engine, leg);
+      if (leg.delta > 0) transferIn(engine, leg);
       else transferOut(engine, leg);
     }
     orphan(engine, feeXrp, tx);
@@ -1367,7 +1556,7 @@ function applyTx(engine: Engine, tx: ParsedWalletTx, samples: readonly RlusdSamp
     for (const leg of outgoing) {
       const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
       if (val) bookSale(trades, engine, leg, val.xrp, val.estimated, tx);
-      else transferOut(engine, leg);
+      else releaseHeld(engine, leg);
     }
     for (const leg of incoming) {
       const val = legValue(leg, tx.ledgerIndex, samples, marks, near);
@@ -1467,13 +1656,11 @@ export function computePnl(input: ComputePnlInput): PnlReport {
     const mark = marks[key];
     const tradeQty = Math.max(0, token.qty - token.gift);
     const avg = tradeQty > EPS ? token.cost / tradeQty : 0;
+    const held = Math.max(0, remaining);
+    const giftHeld = Math.min(held, Math.max(0, token.gift));
+    const tradeHeld = Math.min(tradeQty, Math.max(0, held - giftHeld));
     let unrealized = 0;
-    if (mark != null && mark > 0 && Number.isFinite(mark)) {
-      const held = Math.max(0, remaining);
-      const giftHeld = Math.min(held, Math.max(0, token.gift));
-      const tradeHeld = Math.min(tradeQty, Math.max(0, held - giftHeld));
-      unrealized = (mark - avg) * tradeHeld;
-    }
+    if (mark != null && mark > 0 && Number.isFinite(mark)) unrealized = (mark - avg) * tradeHeld;
     const invested = token.boughtXrp;
     const pnl = token.realized + unrealized;
     const tokenTrades = engine.trades.filter((trade) => trade.currency === token.currency && trade.issuer === token.issuer);
@@ -1492,6 +1679,10 @@ export function computePnl(input: ComputePnlInput): PnlReport {
       remaining,
       realizedXrp: token.realized,
       unrealizedXrp: unrealized,
+      basisQty: tradeHeld,
+      basisPerUnit: tradeQty > EPS ? avg : null,
+      giftQty: giftHeld,
+      basisRestored: token.restored,
       realizedUsd: realizedTokenUsd,
       unrealizedUsd,
       roiPct: invested > EPS ? (pnl / invested) * 100 : null,

@@ -359,6 +359,7 @@ export const messages: Record<string, string> = {
     'acct.worth': 'Wartość',
     'acct.gain': 'Zysk całkowity',
     'acct.realizedProfit': 'Zysk zrealizowany',
+    'acct.unrealizedProfit': 'Zysk niezrealizowany',
     'acct.potentialProfit': 'Potencjalny zysk',
     'acct.portfolio': 'Wartość portfela',
     'acct.totalPnl': 'Całkowity PnL',

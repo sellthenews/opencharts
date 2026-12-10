@@ -39,7 +39,7 @@ import { formatAmountInput, parseAmount } from './amount';
 import { DEFAULT_SLIPPAGE, NETWORK_FEE_DROPS, executionPrice, networkFeeLabel, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
 import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
-import { computePnl, parseWalletTx, xrpPerTokenFromOffers, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
+import { computePnl, limitSellProfit, parseWalletTx, unrealizedFromHoldings, xrpPerTokenFromOffers, type CostLot, type LimitSell, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
 import { ensureWalletPnl, latestPnlReport, onPnlReport } from './wallet-ui';
 import { xahauTokenInfo } from './xahau-pairs';
 import { lookalikeWarning, type IssuerFlags } from './issuers';
@@ -895,17 +895,48 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     ensureWalletPnl(addr);
   }
 
-  function profitFigures(): { realized: number | null; potential: number | null } {
+  function costLots(report: PnlReport): CostLot[] {
+    return report.tokens.map((token) => ({
+      currency: token.currency,
+      issuer: token.issuer,
+      basisQty: token.basisQty,
+      basisPerUnit: token.basisPerUnit,
+      giftQty: token.giftQty,
+    }));
+  }
+
+  function trustBalances(): { currency: string; issuer: string; qty: number }[] {
+    if (!account) return [];
+    return account.lines.filter((line) => line.value > 1e-12).map((line) => ({
+      currency: decodeXrplCurrency(line.currency),
+      issuer: line.issuer ?? '',
+      qty: line.value,
+    }));
+  }
+
+  function limitSells(): LimitSell[] {
+    return liveOffers.map((offer) => ({
+      gives: { currency: decodeXrplCurrency(offer.gets.currency), issuer: offer.gets.issuer ?? '', value: offer.gets.value },
+      receives: { currency: decodeXrplCurrency(offer.pays.currency), issuer: offer.pays.issuer ?? '', value: offer.pays.value },
+    }));
+  }
+
+  function markPrice(currency: string, issuer: string): number | null {
+    const px = priceOf(currency, issuer);
+    return typeof px === 'number' ? px : null;
+  }
+
+  function accountFigures(): { realized: number | null; unrealized: number | null; potential: number | null } {
     const report = activeReport();
     const addr = watchAddress();
-    if (!report || report.address !== addr || !report.historyComplete) return { realized: null, potential: null };
-    if (!pricesReady) return { realized: report.realizedXrp, potential: null };
-    let unrealized = 0;
-    for (const token of report.tokens) {
-      if (!(Math.abs(token.remaining) > 1e-12)) continue;
-      if (Number.isFinite(token.unrealizedXrp)) unrealized += token.unrealizedXrp;
-    }
-    return { realized: report.realizedXrp, potential: report.realizedXrp + unrealized };
+    if (!report || report.address !== addr || !report.historyComplete) return { realized: null, unrealized: null, potential: null };
+    if (!account || !pricesReady) return { realized: report.realizedXrp, unrealized: null, potential: null };
+    const lots = costLots(report);
+    const balances = trustBalances();
+    const unrealized = unrealizedFromHoldings({ balances, lots, priceOf: markPrice });
+    if (!offersLoaded) return { realized: report.realizedXrp, unrealized, potential: null };
+    const orders = limitSellProfit({ native: NATIVE[ledger], offers: limitSells(), balances, lots, priceOf: markPrice });
+    return { realized: report.realizedXrp, unrealized, potential: orders.profit };
   }
 
   function signedXrp(n: number | null): { text: string; cls: string } {
@@ -1319,8 +1350,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   function accountCard(): string {
     if (!account) return '';
-    const profits = profitFigures();
+    const profits = accountFigures();
     const realized = signedXrp(profits.realized);
+    const unrealized = signedXrp(profits.unrealized);
     const potential = signedXrp(profits.potential);
     const portfolio = portfolioXrp();
     const unpriced = pricesReady ? portfolio.unpriced.join(', ') : '';
@@ -1330,6 +1362,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return `<section class="acct-card">
       <button type="button" class="acct-addr" data-copy-addr="${escapeHtml(addr)}">${escapeHtml(short(addr))}</button>
       ${line('realized', t('acct.realizedProfit'), realized.text, realized.cls)}
+      ${line('unrealized', t('acct.unrealizedProfit'), unrealized.text, unrealized.cls)}
       ${line('potential', t('acct.potentialProfit'), potential.text, potential.cls)}
       ${line('portfolio', t('acct.portfolio'), portfolio.value == null ? t('dex.loading') : `${fmt(portfolio.value)} ${unit()}`, '')}
       ${unpriced ? `<p class="acct-unpriced">${escapeHtml(t('acct.unpriced', { tokens: unpriced }))}</p>` : ''}
@@ -2148,7 +2181,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
-    const profits = profitFigures();
+    const profits = accountFigures();
     const paint = (stat: string, label: string, figure: { text: string; cls: string }) => {
       const el = body.querySelector<HTMLElement>(`[data-acct-stat="${stat}"]`);
       if (!el) return;
@@ -2156,6 +2189,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       el.innerHTML = `${escapeHtml(label)}: <strong>${escapeHtml(figure.text)}</strong>`;
     };
     paint('realized', t('acct.realizedProfit'), signedXrp(profits.realized));
+    paint('unrealized', t('acct.unrealizedProfit'), signedXrp(profits.unrealized));
     paint('potential', t('acct.potentialProfit'), signedXrp(profits.potential));
   });
   document.addEventListener('opencharts:show-pnl', () => {
