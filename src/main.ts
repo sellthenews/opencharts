@@ -40,7 +40,7 @@ import { BUILTIN_INTERVALS, HISTORY_PAGE, MAX_HISTORY, formatPairLabel, getSourc
 import { defaultPairFor, lookupDexPair, rememberDexPair, searchDexSymbols } from './sources/dex';
 import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
-import { onLedgerRetry } from './sources/ledger-rpc';
+import { ledgerUsesSingleProxy, onLedgerRetry } from './sources/ledger-rpc';
 import { snapshotRawMid } from './dex/market-snapshot';
 import { beginCandleLoad, endCandleLoad } from './sources/candle-priority';
 import { isValidCandle } from './sources/aggregate';
@@ -1535,7 +1535,7 @@ async function loadChart(): Promise<void> {
     setStatus('');
   }
 
-  const holdBook = !cached?.length && sourceId === 'dex';
+  const holdBook = !cached?.length && sourceId === 'dex' && ledgerUsesSingleProxy();
   if (holdBook) beginCandleLoad();
   let releasedBook = false;
   const releaseBook = (): void => {

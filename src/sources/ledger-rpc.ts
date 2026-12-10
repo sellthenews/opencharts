@@ -48,6 +48,8 @@ const RPC_TIMEOUT_MS = 8_000;
 const RPC_ATTEMPTS = 3;
 /** One Worker call on a slow link. Fall back to a single public node if it does not answer. */
 const SLOW_PROXY_TIMEOUT_MS = 4_000;
+/** Fast links reuse the race winner, but a stuck node must not hold a request for the full 8s. */
+const FAST_NODE_TIMEOUT_MS = 700;
 const SLOW_RTT_MS = 300;
 
 let forcedSlow: boolean | null = null;
@@ -364,7 +366,7 @@ async function browserLedgerRound(
   proxy: string | null,
 ): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   if (ledgerUsesSingleProxy()) return proxyThenOneNode(urls, payload, proxy);
-  if (winnerUrl) return callWinner(winnerUrl, payload);
+  if (winnerUrl) return winnerThenOther(winnerUrl, [...urls, proxy], payload);
   if (!picking) {
     let release = (): void => {};
     picking = new Promise((resolve) => {
@@ -378,19 +380,23 @@ async function browserLedgerRound(
     }
   }
   await picking;
-  if (winnerUrl) return callWinner(winnerUrl, payload);
+  if (winnerUrl) return winnerThenOther(winnerUrl, [...urls, proxy], payload);
   return raceLedgerRound(urls, payload, proxy);
 }
 
-async function callWinner(url: string, payload: unknown): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+async function callOne(
+  url: string,
+  payload: unknown,
+  timeoutMs: number,
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
   const started = nowMs();
   try {
     if (/\/dex\/rpc|workers\.dev/i.test(url)) {
-      const result = await callWorkerRpc(url, payload);
+      const result = await callWorkerRpc(url, payload, timeoutMs);
       noteLedgerRtt(elapsedMs(started));
       return { result, retryable: false };
     }
-    const outcome = await callOfficialRpc(url, payload);
+    const outcome = await callOfficialRpc(url, payload, timeoutMs);
     if (outcome.ok) {
       noteLedgerRtt(elapsedMs(started));
       return { result: outcome.result, retryable: false };
@@ -399,6 +405,21 @@ async function callWinner(url: string, payload: unknown): Promise<{ result: Reco
   } catch (err) {
     return { result: null, retryable: !isWorkerOverQuota(ledgerErrorMessage(err)) };
   }
+}
+
+/** Fast-link follow-up: the race winner, then the other node if that call does not answer. */
+export async function winnerThenOther(
+  winner: string,
+  others: Array<string | null>,
+  payload: unknown,
+  timeoutMs = FAST_NODE_TIMEOUT_MS,
+): Promise<{ result: Record<string, unknown> | null; retryable: boolean }> {
+  const first = await callOne(winner, payload, timeoutMs);
+  if (first.result) return first;
+  const next = others.find((url) => url && url !== winner) ?? null;
+  if (!next) return first;
+  winnerUrl = next;
+  return callOne(next, payload, timeoutMs);
 }
 
 export async function ledgerRpc<T = Record<string, unknown>>(
