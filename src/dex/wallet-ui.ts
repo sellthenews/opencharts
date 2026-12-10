@@ -328,6 +328,13 @@ export function initWatchWallet(opts: {
     ev.preventDefault();
     void load(walletInput.value);
   });
+  walletForm.dataset.watchReady = '1';
+  const pendingWatch = walletForm.dataset.pendingWatch || '';
+  if (pendingWatch) {
+    delete walletForm.dataset.pendingWatch;
+    walletInput.value = pendingWatch;
+    void load(pendingWatch);
+  }
   demo?.addEventListener('click', () => {
     walletInput.value = DEMO_WHALE_WALLET;
     void load(DEMO_WHALE_WALLET);
