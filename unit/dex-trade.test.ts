@@ -13,9 +13,12 @@ import {
   buildTrustSet,
   firstMissingTrustline,
   formatValue,
+  limitOrderAmounts,
+  roundLedgerAmount,
   toDrops,
   withLastLedger,
 } from '../src/dex/tx.ts';
+import { messages as pl } from '../src/i18n/packs/pl.ts';
 import { depthCurve, estimateFill, levelsFromOffers, spread } from '../src/dex/book.ts';
 import { lookalikeWarning } from '../src/dex/issuers.ts';
 import { HISTORY_PAGE, maxSpendable, mergeHistoryPages, nativeOutXrp, spendableNative, type HistoryRow } from '../src/dex/account.ts';
@@ -32,6 +35,12 @@ test('amounts: drops are integers, token values keep 15 digits', () => {
   assert.throws(() => formatValue(0));
 });
 
+function fillPl(key: string, vars: Record<string, string>): string {
+  let text = pl[key] ?? '';
+  for (const [name, value] of Object.entries(vars)) text = text.replaceAll(`{${name}}`, value);
+  return text;
+}
+
 test('limit buy and market sell offers', () => {
   const buy = buildOffer({ ledger: 'xrpl', account: ACC, side: 'buy', base: { currency: 'XRP' }, quote: RLUSD, size: 10, price: 0.5, type: 'limit' });
   assert.equal(buy.TransactionType, 'OfferCreate');
@@ -45,6 +54,72 @@ test('limit buy and market sell offers', () => {
   assert.equal(sell.NetworkID, 21337);
   assert.deepEqual(sell.TakerGets, { currency: 'EVR', issuer: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8', value: '2' });
   assert.equal(sell.TakerPays, '6000000');
+});
+
+test('limit amount, price and total stay in quote per base and match the offer', () => {
+  const xrp = { currency: 'XRP' };
+  const phnix = { currency: 'PHNIX', issuer: 'rPhnixxExampleIssuerxxxxxxxxxxxx' };
+  const evr = { currency: 'EVR', issuer: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8' };
+  const xah = { currency: 'XAH' };
+
+  const buy = limitOrderAmounts({ edited: 'amount', amount: 10, total: NaN, price: 0.77, base: xrp, quote: RLUSD, ledger: 'xrpl' })!;
+  assert.equal(buy.amount, 10);
+  assert.equal(buy.total, 7.7);
+  const buyTx = buildOffer({ ledger: 'xrpl', account: ACC, side: 'buy', base: xrp, quote: RLUSD, size: buy.amount, price: 0.77, quoteSize: buy.total, type: 'limit' });
+  assert.equal(buyTx.Flags, undefined);
+  assert.equal(buyTx.TakerPays, '10000000');
+  assert.equal((buyTx.TakerGets as { value: string }).value, '7.7');
+  assert.equal(
+    fillPl('dex.limitBuy', { amount: '10', token: 'XRP', price: '0.77', quote: 'RLUSD', receive: '10', got: 'XRP' }),
+    'Kupujesz 10 XRP po 0.77 RLUSD → Dostaniesz 10 XRP',
+  );
+
+  const fromTotal = limitOrderAmounts({ edited: 'total', amount: NaN, total: 7.7, price: 0.77, base: xrp, quote: RLUSD, ledger: 'xrpl' })!;
+  assert.equal(fromTotal.amount, 10);
+  assert.equal(fromTotal.total, 7.7);
+  const fromPrice = limitOrderAmounts({ edited: 'price', amount: 10, total: 7.7, price: 0.8, base: xrp, quote: RLUSD, ledger: 'xrpl' })!;
+  assert.equal(fromPrice.amount, 10);
+  assert.equal(fromPrice.total, 8);
+
+  const sell = limitOrderAmounts({ edited: 'amount', amount: 10, total: NaN, price: 0.77, base: xrp, quote: RLUSD, ledger: 'xrpl' })!;
+  const sellTx = buildOffer({ ledger: 'xrpl', account: ACC, side: 'sell', base: xrp, quote: RLUSD, size: sell.amount, price: 0.77, quoteSize: sell.total, type: 'limit' });
+  assert.equal(sellTx.Flags, OFFER_FLAGS.sell);
+  assert.equal(sellTx.Flags & OFFER_FLAGS.immediateOrCancel, 0);
+  assert.equal(sellTx.TakerGets, '10000000');
+  assert.equal((sellTx.TakerPays as { value: string }).value, '7.7');
+  assert.equal(nativeOutXrp(sellTx), 10);
+  assert.equal(
+    fillPl('dex.limitSell', { amount: '10', token: 'XRP', price: '0.77', quote: 'RLUSD', receive: '7.7', got: 'RLUSD' }),
+    'Sprzedajesz 10 XRP po 0.77 RLUSD → Dostaniesz 7.7 RLUSD',
+  );
+
+  // A token priced in XRP is XRP per token, not tokens per XRP.
+  const token = limitOrderAmounts({ edited: 'amount', amount: 100, total: NaN, price: 0.025, base: phnix, quote: xrp, ledger: 'xrpl' })!;
+  assert.equal(token.amount, 100);
+  assert.equal(token.total, 2.5);
+  const tokenTx = buildOffer({ ledger: 'xrpl', account: ACC, side: 'buy', base: phnix, quote: xrp, size: token.amount, price: 0.025, quoteSize: token.total, type: 'limit' });
+  assert.equal((tokenTx.TakerPays as { value: string }).value, '100');
+  assert.equal(tokenTx.TakerGets, '2500000');
+  assert.notEqual(tokenTx.TakerGets, '4000000000');
+
+  const xahau = limitOrderAmounts({ edited: 'amount', amount: 4, total: NaN, price: 2, base: evr, quote: xah, ledger: 'xahau' })!;
+  assert.equal(xahau.total, 8);
+  const xahauTx = buildOffer({ ledger: 'xahau', account: ACC, side: 'sell', base: evr, quote: xah, size: xahau.amount, price: 2, quoteSize: xahau.total, type: 'limit' });
+  assert.equal(xahauTx.NetworkID, 21337);
+  assert.equal(xahauTx.Flags, OFFER_FLAGS.sell);
+  assert.equal((xahauTx.TakerGets as { value: string }).value, '4');
+  assert.equal(xahauTx.TakerPays, '8000000');
+
+  const rounded = roundLedgerAmount(xrp, 1.9898939, 'xrpl');
+  assert.equal(rounded, 1.989893);
+  const capped = limitOrderAmounts({ edited: 'amount', amount: rounded, total: NaN, price: 0.77645768, base: xrp, quote: RLUSD, ledger: 'xrpl' })!;
+  const cappedTx = buildOffer({ ledger: 'xrpl', account: ACC, side: 'sell', base: xrp, quote: RLUSD, size: capped.amount, price: 0.77645768, quoteSize: capped.total, type: 'limit' });
+  assert.equal(cappedTx.TakerGets, toDrops(capped.amount));
+  assert.equal((cappedTx.TakerPays as { value: string }).value, formatValue(capped.total));
+  assert.equal(nativeOutXrp(cappedTx), capped.amount);
+  assert.ok(capped.amount <= 1.989893);
+  assert.ok(capped.total < 1.6);
+  assert.ok(capped.total > 1.5);
 });
 
 test('holdings cache is keyed by ledger and address, and a Xaman socket becomes JSON-RPC', async () => {

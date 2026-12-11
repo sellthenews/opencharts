@@ -57,6 +57,48 @@ export function amount(asset: Asset, value: number, ledger: LedgerId): Amount {
   return { currency: encodeXrplCurrency(asset.currency), issuer: asset.issuer, value: formatValue(value) };
 }
 
+/** The same number the ledger will store: native to a drop, tokens to 15 significant digits. */
+export function roundLedgerAmount(asset: Asset, value: number, ledger: LedgerId): number {
+  if (!Number.isFinite(value) || !(value > 0)) return NaN;
+  try {
+    if (isNative(asset, ledger)) return Number(toDrops(value)) / 1_000_000;
+    return Number(formatValue(value));
+  } catch {
+    return NaN;
+  }
+}
+
+export type LimitField = 'amount' | 'total' | 'price';
+
+/**
+ * Limit legs in quote-per-base.
+ * Amount is the base. Total is the quote (amount × price).
+ * Editing the amount or the price keeps the amount and recomputes the total.
+ * Editing the total keeps the total and recomputes the amount.
+ * Both legs come back rounded to what OfferCreate will actually carry.
+ */
+export function limitOrderAmounts(input: {
+  edited: LimitField;
+  amount: number;
+  total: number;
+  price: number;
+  base: Asset;
+  quote: Asset;
+  ledger: LedgerId;
+}): { amount: number; total: number } | null {
+  if (!(input.price > 0)) return null;
+  if (input.edited === 'total') {
+    const total = roundLedgerAmount(input.quote, input.total, input.ledger);
+    const amount = roundLedgerAmount(input.base, total / input.price, input.ledger);
+    if (!(total > 0) || !(amount > 0)) return null;
+    return { amount, total };
+  }
+  const amount = roundLedgerAmount(input.base, input.amount, input.ledger);
+  const total = roundLedgerAmount(input.quote, amount * input.price, input.ledger);
+  if (!(amount > 0) || !(total > 0)) return null;
+  return { amount, total };
+}
+
 export function assetSpec(asset: Asset, ledger: LedgerId): Record<string, string> {
   if (isNative(asset, ledger)) return { currency: NATIVE[ledger] === 'XAH' ? 'XAH' : 'XRP' };
   return { currency: encodeXrplCurrency(asset.currency), issuer: asset.issuer ?? '' };
@@ -85,6 +127,12 @@ export interface OrderInput {
   size: number;
   /** Price in quote per base. For market orders this is the worst price allowed (after slippage). */
   price: number;
+  /**
+   * Quote leg to put on the offer. Limit orders pass the rounded total from the form
+   * so the transaction matches the numbers on screen. Market orders leave this empty
+   * and use size × price.
+   */
+  quoteSize?: number;
   type: 'limit' | 'market';
   passive?: boolean;
 }
@@ -95,14 +143,15 @@ export interface OrderInput {
  * Market: immediate-or-cancel at the worst allowed price, nothing stays on the book.
  */
 export function buildOffer(o: OrderInput): TxJson {
-  if (!(o.size > 0) || !(o.price > 0)) throw new Error('Size and price must be greater than zero');
+  const quoteValue = o.quoteSize ?? o.size * o.price;
+  if (!(o.size > 0) || !(o.price > 0) || !(quoteValue > 0)) throw new Error('Size and price must be greater than zero');
   let flags = 0;
   if (o.type === 'market') flags |= OFFER_FLAGS.immediateOrCancel;
   if (o.side === 'sell') flags |= OFFER_FLAGS.sell;
   if (o.passive && o.type === 'limit') flags |= OFFER_FLAGS.passive;
   const tx = base('OfferCreate', o.account, o.ledger, flags);
   const baseAmt = amount(o.base, o.size, o.ledger);
-  const quoteAmt = amount(o.quote, o.size * o.price, o.ledger);
+  const quoteAmt = amount(o.quote, quoteValue, o.ledger);
   if (o.side === 'buy') {
     tx.TakerPays = baseAmt;
     tx.TakerGets = quoteAmt;
