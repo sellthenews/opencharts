@@ -189,7 +189,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let side: 'buy' | 'sell' = 'buy';
   let orderType: 'limit' | 'market' = 'limit';
   let swapOrder: SwapOrderType = 'market';
-  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null } | null = null;
+  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null; watch: Asset[] } | null = null;
+  let reviewSeq = 0;
   let signNote = '';
   let signing = false;
   let signGen = 0;
@@ -623,18 +624,59 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     return account.lines.some((l) => l.issuer === a.issuer && decodeXrplCurrency(l.currency).toUpperCase() === code(a).toUpperCase());
   }
 
-  /** Issued asset with no trust line on the loaded account. Unknown lines count as missing. */
+  /** Issued asset with no trust line. Unknown until the account has loaded. */
   function missingTrust(assets: Asset[]): Asset | null {
+    if (!account?.exists) return null;
     for (const asset of assets) {
       if (isNative(asset, ledger) || !asset.issuer) continue;
-      if (!account) return asset;
       if (!hasLine(asset)) return asset;
     }
     return null;
   }
 
+  const REVIEW_MS = 2500;
+
+  function within(ms: number, work: Promise<unknown>): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean): void => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(ok);
+      };
+      const timer = window.setTimeout(() => finish(false), ms);
+      work.then(() => finish(true), () => finish(false));
+    });
+  }
+
+  /** Trade and Swap only. Empty means the sign button can be pressed. */
+  function reviewProblem(): string {
+    if (!preview || (preview.orderType !== 'limit' && preview.orderType !== 'market')) return '';
+    if (account?.exists) {
+      const missing = missingTrust(preview.watch);
+      if (missing) return t('dex.noTrust', { code: code(missing) });
+      const free = spendableNative(account.native, account.reserve);
+      if (free + 1e-9 < nativeOutXrp(preview.tx)) return t('dex.lowReserve', { code: NATIVE[ledger] });
+    }
+    if (!xappActive()) {
+      const s = xamanState();
+      if (!s.configured) return t('dex.xamanNotReady');
+      if (!s.account) return t('dex.needAddress');
+    }
+    if (preview.tx.TransactionType === 'Payment' && swapRiskBlocked()) return t('dex.badSwap');
+    return '';
+  }
+
+  function bareReview(): string {
+    const problem = reviewProblem();
+    if (problem) return `<div class="dex-preview" role="status"><p class="dex-warn">${escapeHtml(problem)}</p></div>`;
+    return `<div class="dex-preview" role="region"><button type="button" class="dex-sign" data-dex-sign ${signing ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>${signNote ? `<p class="dex-note" role="status">${signNote}</p>` : ''}</div>`;
+  }
+
   function previewHtml(): string {
     if (!preview) return signNote ? `<p class="dex-note" role="status">${signNote}</p>` : '';
+    if (preview.orderType === 'limit' || preview.orderType === 'market') return bareReview();
     const s = xamanState();
     const blocked = preview.tx.TransactionType === 'Payment' && swapRiskBlocked();
     const trust = preview.trust && (!account || !hasLine(preview.trust)) ? preview.trust : null;
@@ -1653,6 +1695,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   function invalidatePreview(): void {
+    reviewSeq += 1;
     if (!preview && !signing) return;
     signGen += 1;
     signing = false;
@@ -1667,9 +1710,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     signing = false;
     void cancelPendingXamanSign();
     const needsLine = tx.TransactionType !== 'TrustSet' && /OfferCreate|Payment|AMMDeposit|AMMWithdraw/.test(tx.TransactionType);
-    const trust = needsLine ? missingTrust(trustTokens ?? [base, quote]) : null;
+    const watch = trustTokens ?? [base, quote];
+    const trust = needsLine ? missingTrust(watch) : null;
     if (ledger === 'xahau') summary.push(t('dex.netXahau'));
-    preview = { tx, summary, warn, orderType, trust };
+    preview = { tx, summary, warn, orderType, trust, watch };
     signNote = '';
     render();
     if (tx.TransactionType === 'TrustSet') {
@@ -1772,46 +1816,71 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
-    await refreshLiveBook();
-    form = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]') ?? form;
-    const pay = num(form.querySelector('[name="pay"]'));
-    let price: number;
-    const warn: string[] = [];
-    if (orderType === 'limit') price = num(form.querySelector('[name="price"]'));
-    else {
-      const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 1)) / 100;
-      const guess = book ? (side === 'buy' ? spread(book).ask : spread(book).bid) : null;
-      const sizeGuess = side === 'sell' ? pay : guess && guess > 0 ? pay / guess : NaN;
-      const fill = book && sizeGuess > 0 ? estimateFill(book, side, sizeGuess) : null;
-      if (!fill) {
-        signNote = escapeHtml(t('dex.emptyBook'));
+    const seq = ++reviewSeq;
+    const fresh = refreshLiveBook();
+    const acct = account ? Promise.resolve() : loadAccount();
+    const tradeReady = (): boolean => {
+      const live = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]');
+      if (!live || !(num(live.querySelector('[name="pay"]')) > 0)) return false;
+      if (orderType === 'limit') return num(live.querySelector('[name="price"]')) > 0;
+      return Boolean(book && (side === 'sell' ? book.bids.length : book.asks.length));
+    };
+    const publish = (): boolean => {
+      const live = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]') ?? form;
+      const pay = num(live.querySelector('[name="pay"]'));
+      let price: number;
+      const warn: string[] = [];
+      if (orderType === 'limit') price = num(live.querySelector('[name="price"]'));
+      else {
+        const slip = Math.max(0, Math.min(50, num(live.querySelector('[name="slip"]')) || 1)) / 100;
+        const guess = book ? (side === 'buy' ? spread(book).ask : spread(book).bid) : null;
+        const sizeGuess = side === 'sell' ? pay : guess && guess > 0 ? pay / guess : NaN;
+        const fill = book && sizeGuess > 0 ? estimateFill(book, side, sizeGuess) : null;
+        if (!fill) return false;
+        if (fill.partial) warn.push(t('dex.partial', { n: fmt(fill.filled) }));
+        price = side === 'buy' ? fill.worstPrice * (1 + slip) : fill.worstPrice * (1 - slip);
+      }
+      const size = side === 'sell' ? pay : price > 0 ? pay / price : NaN;
+      try {
+        const tx = buildOffer({ ledger, account: addr, side, base, quote, size, price, type: orderType });
+        const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
+        setPreview(
+          tx,
+          [
+            `${verb} ${fmt(size)} ${code(base)} ${orderType === 'market' ? t('dex.market').toLowerCase() : t('dex.limit').toLowerCase()}`,
+            `${orderType === 'market' ? t('dex.worstPrice') : t('dex.price')}: ${fmt(price)} ${code(quote)}`,
+            `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
+            orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
+            t('xapp.oneSign'),
+          ],
+          warn,
+          orderType,
+        );
+        return true;
+      } catch (err) {
+        signNote = escapeHtml(err instanceof Error ? err.message : String(err));
+        render();
+        return false;
+      }
+    };
+    if (!tradeReady()) {
+      await within(REVIEW_MS, fresh);
+      if (seq !== reviewSeq) return;
+      if (!tradeReady()) {
+        signNote = escapeHtml(t('dex.quoteTimeout'));
         render();
         return;
       }
-      if (fill.partial) warn.push(t('dex.partial', { n: fmt(fill.filled) }));
-      price = side === 'buy' ? fill.worstPrice * (1 + slip) : fill.worstPrice * (1 - slip);
     }
-    const size = side === 'sell' ? pay : price > 0 ? pay / price : NaN;
-    if (!account && CLASSIC_ADDRESS_RE.test(addr)) await loadAccount();
-    try {
-      const tx = buildOffer({ ledger, account: addr, side, base, quote, size, price, type: orderType });
-      const verb = side === 'buy' ? t('dex.buy') : t('dex.sell');
-      setPreview(
-        tx,
-        [
-          `${verb} ${fmt(size)} ${code(base)} ${orderType === 'market' ? t('dex.market').toLowerCase() : t('dex.limit').toLowerCase()}`,
-          `${orderType === 'market' ? t('dex.worstPrice') : t('dex.price')}: ${fmt(price)} ${code(quote)}`,
-          `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
-          orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
-          t('xapp.oneSign'),
-        ],
-        warn,
-        orderType,
-      );
-    } catch (err) {
-      signNote = escapeHtml(err instanceof Error ? err.message : String(err));
-      render();
-    }
+    if (!publish() || seq !== reviewSeq) return;
+    void within(REVIEW_MS, Promise.all([fresh, acct])).then(() => {
+      if (seq !== reviewSeq || signing) return;
+      if (reviewProblem()) {
+        render();
+        return;
+      }
+      publish();
+    });
   }
 
   async function previewSwap(form: HTMLFormElement): Promise<void> {
@@ -1830,65 +1899,93 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
-    await refreshLiveBook();
-    form = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]') ?? form;
-    const pay = num(form.querySelector('[name="pay"]'));
-    const receive = num(form.querySelector('[name="receive"]'));
-    const slipPct = num(form.querySelector('[name="slip"]'));
-    const slip = slipPct === 0.5 || slipPct === 1 || slipPct === 3 ? slipPct / 100 : 0.01;
-    if (swapRiskBlocked(form)) {
-      signNote = escapeHtml('Tick “I understand the risk” before swapping this token.');
-      render();
-      return;
+    const seq = ++reviewSeq;
+    const fresh = refreshLiveBook();
+    const acct = account ? Promise.resolve() : loadAccount();
+    const current = (): HTMLFormElement => body.querySelector<HTMLFormElement>('[data-dex-form="swap"]') ?? form;
+    const quoteReady = (): boolean => {
+      const live = current();
+      const payNow = num(live.querySelector('[name="pay"]'));
+      const recvNow = num(live.querySelector('[name="receive"]'));
+      const fromNow = assetFromKey(live.querySelector<HTMLSelectElement>('[name="from"]')!.value);
+      const toNow = assetFromKey(live.querySelector<HTMLSelectElement>('[name="to"]')!.value);
+      const unitNow = bookUnitPrice(fromNow, toNow);
+      const paying = assetKey(fromNow) === assetKey(base) && assetKey(toNow) === assetKey(quote);
+      const expected = unitNow ?? (payNow > 0 && recvNow > 0 ? (paying ? recvNow / payNow : payNow / recvNow) : NaN);
+      return expected > 0;
+    };
+    if (!quoteReady()) {
+      await within(REVIEW_MS, fresh);
+      if (seq !== reviewSeq) return;
+      if (!quoteReady()) {
+        signNote = escapeHtml(t('dex.quoteTimeout'));
+        render();
+        return;
+      }
     }
-    if (assetKey(from) === assetKey(to)) {
-      signNote = escapeHtml(t('dex.badSwap'));
-      render();
-      return;
-    }
-    const unit = bookUnitPrice(from, to);
-    const payingBase = assetKey(from) === assetKey(base) && assetKey(to) === assetKey(quote);
-    const expected = unit ?? (pay > 0 && receive > 0 ? (payingBase ? receive / pay : pay / receive) : NaN);
-    if (!(expected > 0)) {
-      signNote = escapeHtml(t('dex.emptyBook'));
-      render();
-      return;
-    }
-    const offerSide: 'buy' | 'sell' = payingBase ? 'sell' : 'buy';
-    const size = payingBase ? (pay > 0 ? pay : receive / expected) : receive > 0 ? receive : pay / expected;
-    if (!(size > 0)) {
-      signNote = escapeHtml(t('dex.badSwap'));
-      render();
-      return;
-    }
-    if (!account && CLASSIC_ADDRESS_RE.test(addr)) await loadAccount();
-    try {
-      const price = executionPrice(offerSide, expected, slip, swapOrder);
-      const fill = book ? estimateFill(book, offerSide, size) : null;
-      const impact = priceImpactPct(expected, fill?.avgPrice && fill.avgPrice > 0 ? fill.avgPrice : expected);
-      const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
-      const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(from)}`;
-      const netLabel = t('dex.feeByXaman', { code: NATIVE[ledger] });
-      setPreview(
-        tx,
-        swapPreviewLines({
-          pair: code(quote) === 'XRP' || code(quote) === 'XAH' ? code(base) : `${code(base)}/${code(quote)}`,
-          amount: `${fmt(size)} ${code(base)}`,
-          rate: `${fmt(expected, 8)} ${code(quote)}`,
-          priceImpactPct: impact,
-          slippagePct: Math.round(slip * 1000) / 10,
-          networkFee: netLabel,
-          total: `${payText} + ${netLabel}`,
-        }).concat(t('xapp.oneSign')),
-        [],
-        swapOrder,
-        [to, from],
-      );
-    } catch (err) {
-      preview = null;
-      signNote = escapeHtml(err instanceof Error ? err.message : String(err));
-      render();
-    }
+    const publish = (): boolean => {
+      const live = current();
+      const fromNow = assetFromKey(live.querySelector<HTMLSelectElement>('[name="from"]')!.value);
+      const toNow = assetFromKey(live.querySelector<HTMLSelectElement>('[name="to"]')!.value);
+      const pay = num(live.querySelector('[name="pay"]'));
+      const receive = num(live.querySelector('[name="receive"]'));
+      const slipPct = num(live.querySelector('[name="slip"]'));
+      const slip = slipPct === 0.5 || slipPct === 1 || slipPct === 3 ? slipPct / 100 : 0.01;
+      if (swapRiskBlocked(live)) {
+        signNote = escapeHtml(t('dex.badSwap'));
+        render();
+        return false;
+      }
+      if (assetKey(fromNow) === assetKey(toNow)) {
+        signNote = escapeHtml(t('dex.badSwap'));
+        render();
+        return false;
+      }
+      const unit = bookUnitPrice(fromNow, toNow);
+      const payingBase = assetKey(fromNow) === assetKey(base) && assetKey(toNow) === assetKey(quote);
+      const expected = unit ?? (pay > 0 && receive > 0 ? (payingBase ? receive / pay : pay / receive) : NaN);
+      if (!(expected > 0)) return false;
+      const offerSide: 'buy' | 'sell' = payingBase ? 'sell' : 'buy';
+      const size = payingBase ? (pay > 0 ? pay : receive / expected) : receive > 0 ? receive : pay / expected;
+      if (!(size > 0)) return false;
+      try {
+        const price = executionPrice(offerSide, expected, slip, swapOrder);
+        const fill = book ? estimateFill(book, offerSide, size) : null;
+        const impact = priceImpactPct(expected, fill?.avgPrice && fill.avgPrice > 0 ? fill.avgPrice : expected);
+        const tx = swapOffer({ ledger, account: addr, side: offerSide, base, quote, size, price, type: swapOrder });
+        const payText = `${fmt(pay > 0 ? pay : size * (offerSide === 'buy' ? price : 1))} ${code(fromNow)}`;
+        const netLabel = t('dex.feeByXaman', { code: NATIVE[ledger] });
+        setPreview(
+          tx,
+          swapPreviewLines({
+            pair: code(quote) === 'XRP' || code(quote) === 'XAH' ? code(base) : `${code(base)}/${code(quote)}`,
+            amount: `${fmt(size)} ${code(base)}`,
+            rate: `${fmt(expected, 8)} ${code(quote)}`,
+            priceImpactPct: impact,
+            slippagePct: Math.round(slip * 1000) / 10,
+            networkFee: netLabel,
+            total: `${payText} + ${netLabel}`,
+          }).concat(t('xapp.oneSign')),
+          [],
+          swapOrder,
+          [toNow, fromNow],
+        );
+        return true;
+      } catch (err) {
+        signNote = escapeHtml(err instanceof Error ? err.message : String(err));
+        render();
+        return false;
+      }
+    };
+    if (!publish() || seq !== reviewSeq) return;
+    void within(REVIEW_MS, Promise.all([fresh, acct])).then(() => {
+      if (seq !== reviewSeq || signing) return;
+      if (reviewProblem()) {
+        render();
+        return;
+      }
+      publish();
+    });
   }
 
   function previewDeposit(form: HTMLFormElement): void {
@@ -2029,7 +2126,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
-    if (preview.trust && (!account || !hasLine(preview.trust))) return;
+    if (preview.trust && account && !hasLine(preview.trust)) return;
     if (preview.orderType !== 'other' && swapRiskBlocked()) return;
     const gen = signGen;
     signing = true;
@@ -2063,7 +2160,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         const need = nativeOutXrp(tx) + extra;
         const free = spendableNative(account.native, account.reserve);
         if (free + 1e-9 < need) {
-          signNote = escapeHtml(`Not enough spendable ${NATIVE[ledger]}. Base reserve ${fmt(account.reserveBase)} + ${fmt(account.reserveInc)} × ${account.ownerCount} objects. Spendable ${fmt(free)}. This step needs ${fmt(need)}.`);
+          signNote = escapeHtml(t('dex.lowReserve', { code: NATIVE[ledger] }));
           show();
           return;
         }
