@@ -8474,6 +8474,19 @@ html.xapp #lang-wrap {
   display: none !important;
 }
 
+/* Xaman draws its own sign sheet in the xApp. Our fixed layers stay out of the way. */
+html.xapp.xapp-signing #xaman-sign,
+html.xapp.xapp-signing #legal-overlay,
+html.xapp.xapp-signing #more-pop,
+html.xapp.xapp-signing #confirm-modal,
+html.xapp.xapp-signing #settings-menu,
+html.xapp.xapp-signing #xapp-tabs,
+html.xapp.xapp-signing #mobile-nav {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 html.xapp {
   --xapp-top: calc(52px + env(safe-area-inset-top, 0px));
   --xapp-bottom: calc(64px + env(safe-area-inset-bottom, 0px));

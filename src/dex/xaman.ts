@@ -365,7 +365,7 @@ export async function connectXaman(): Promise<void> {
     }
     cancelPendingXamanSign();
     await Promise.resolve();
-    const result = await signWithXaman('xrpl', { TransactionType: 'SignIn' }, t('dex.connect'));
+    const result = await signWithXaman('xrpl', { TransactionType: 'SignIn' });
     if (result.signed && result.account) rememberDesktopAccount(result.account);
   } finally {
     state.busy = false;
@@ -607,10 +607,33 @@ export function cancelPendingXamanSign(): void {
   abortXappSign?.();
 }
 
-function payloadOptions(ledger: LedgerId, token: string): Record<string, string> {
-  const options: Record<string, string> = { force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET' };
-  if (token) options.user_token = token;
-  return options;
+/**
+ * The body Xaman signs. `force_network` is the active ledger, so a web QR
+ * cannot be signed on the other network. There is no custom_meta instruction:
+ * Xaman already shows the transaction.
+ */
+export function xamanSignRequest(ledger: LedgerId, tx: TxJson, userToken = ''): {
+  txjson: TxJson;
+  options: { force_network: 'MAINNET' | 'XAHAU'; user_token?: string };
+} {
+  const options: { force_network: 'MAINNET' | 'XAHAU'; user_token?: string } = {
+    force_network: ledger === 'xahau' ? 'XAHAU' : 'MAINNET',
+  };
+  if (userToken) options.user_token = userToken;
+  return { txjson: tx, options };
+}
+
+const XAPP_COVERS = ['xaman-sign', 'legal-overlay', 'more-pop', 'confirm-modal', 'settings-menu'];
+
+/** Hide our own full-screen layers while Xaman's sign sheet is open. */
+function coverXappSign(on: boolean): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('xapp-signing', on);
+  if (!on) return;
+  for (const id of XAPP_COVERS) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = true;
+  }
 }
 
 function keepIssuedToken(source: unknown, signed: unknown, expired: unknown): void {
@@ -644,20 +667,28 @@ function forceNetworkOf(value: unknown, depth = 0): 'MAINNET' | 'XAHAU' | 'TESTN
 }
 
 /** Ask Xaman to sign. The forced network makes Xaman refuse to sign on the wrong ledger. */
-async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instruction: string, token = readUserToken()): Promise<SignResult> {
+async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, token = readUserToken()): Promise<SignResult> {
   if (!s.payload?.create || !s.xapp) throw new Error('Xaman xApp signing is not available');
+  coverXappSign(true);
+  try {
+    return await openXappSign(s, ledger, tx, token);
+  } finally {
+    coverXappSign(false);
+  }
+}
+
+async function openXappSign(s: XummLike, ledger: LedgerId, tx: TxJson, token: string): Promise<SignResult> {
+  const payload = s.payload;
+  const xapp = s.xapp;
+  if (!payload?.create || !xapp) throw new Error('Xaman xApp signing is not available');
   const forced = ledger === 'xahau' ? 'XAHAU' : 'MAINNET';
   let created: { uuid?: string } | null;
   try {
-    created = await s.payload.create({
-      txjson: tx,
-      options: payloadOptions(ledger, token),
-      custom_meta: { instruction: instruction.slice(0, 280) },
-    }, true);
+    created = await payload.create(xamanSignRequest(ledger, tx, token), true);
   } catch (err) {
     if (token && userTokenRejected(err)) {
       forgetXamanDevice();
-      return signViaXapp(s, ledger, tx, instruction, '');
+      return openXappSign(s, ledger, tx, '');
     }
     throw err;
   }
@@ -688,7 +719,7 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
     // Cancel only when the user leaves before the sheet closes. Closing the sheet
     // after a signature must not cancel: Xaman then shows the expired payload page.
     abortXappSign = () => {
-      if (!sawSigned) void s.payload?.cancel?.(uuid).catch(() => undefined);
+      if (!sawSigned) void payload.cancel?.(uuid).catch(() => undefined);
       finish({ signed: false, reason: 'rejected' });
     };
     s.on('payload', onPayload);
@@ -697,7 +728,7 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
     window.setTimeout(() => resolve('timeout'), 90_000);
   });
   // One native sheet. Its promise means the sheet closed, not that the payload expired.
-  const closed = s.xapp.openSignRequest({ uuid }).then(() => 'closed' as const);
+  const closed = xapp.openSignRequest({ uuid }).then(() => 'closed' as const);
   const first = await Promise.race([
     outcome.then((result) => ({ kind: 'done' as const, result })),
     closed.then((kind) => ({ kind })),
@@ -754,14 +785,15 @@ function bindSignCard(): void {
 }
 
 function showSignCard(summary: SignSummary): void {
+  if (inXapp()) return;
   const nodes = signNodes();
   if (!nodes) return;
   nodes.summary.textContent = summary.line;
   nodes.meta.textContent = summary.detail;
   nodes.push.hidden = true;
   nodes.qr.hidden = true;
-    nodes.qr.alt = t('xapp.qrAlt');
-    nodes.qr.removeAttribute('src');
+  nodes.qr.alt = t('xapp.qrAlt');
+  nodes.qr.removeAttribute('src');
   nodes.status.textContent = t('xapp.waiting');
   nodes.status.dataset.state = 'waiting';
   nodes.open.href = '';
@@ -784,18 +816,18 @@ function paintSignStatus(label: string, state: 'bad' | 'ok' | 'waiting' = 'waiti
 let signInflight: Promise<SignResult> | null = null;
 
 /** Ask Xaman to sign. A second call while one payload is open reuses that request. */
-export function signWithXaman(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+export function signWithXaman(ledger: LedgerId, tx: TxJson, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
   if (signInflight) return signInflight;
-  signInflight = signWithXamanOnce(ledger, tx, instruction, onOpen).finally(() => {
+  signInflight = signWithXamanOnce(ledger, tx, onOpen).finally(() => {
     signInflight = null;
   });
   return signInflight;
 }
 
-async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: string, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
+async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, onOpen?: (url: string, qr: string) => void): Promise<SignResult> {
   const s = await ensureSdk();
   if (!s?.payload) throw new Error('Xaman is not connected');
-  if (inXapp()) return signViaXapp(s, ledger, tx, instruction);
+  if (inXapp()) return signViaXapp(s, ledger, tx);
   bindSignCard();
   const summary = describeSign(tx, ledger);
   showSignCard(summary);
@@ -814,9 +846,8 @@ async function signWithXamanOnce(ledger: LedgerId, tx: TxJson, instruction: stri
       finish({ signed: false });
     };
     const subscribe = (token: string): void => {
-      const options = payloadOptions(ledger, token);
       void s.payload!.createAndSubscribe(
-        { txjson: tx, options, custom_meta: { instruction: instruction.slice(0, 280) } },
+        xamanSignRequest(ledger, tx, token),
         (ev) => {
           const event = ev as {
             data: Record<string, unknown>;

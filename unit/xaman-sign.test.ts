@@ -3,8 +3,8 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildOffer } from '../src/dex/tx.ts';
-import { accountFromSignPayload, describeSign, signStatusLabel, userTokenRejected, xamanQrSrc } from '../src/dex/xaman.ts';
+import { buildCancel, buildOffer, buildSwap, buildTrustSet } from '../src/dex/tx.ts';
+import { accountFromSignPayload, describeSign, signStatusLabel, userTokenRejected, xamanQrSrc, xamanSignRequest } from '../src/dex/xaman.ts';
 
 test('a sell offer is described in plain English', () => {
   const tx = buildOffer({
@@ -41,6 +41,32 @@ test('a SignIn request is a connect card and keeps the signed account', () => {
   assert.equal(accountFromSignPayload({ signed: true }, { response: { account } }), account);
   assert.equal(accountFromSignPayload({ account }, undefined), account);
   assert.equal(accountFromSignPayload({ signed: true }, { response: { account: 'not-an-address' } }), '');
+});
+
+test('a sign request forces the active ledger and does not add our own instruction', () => {
+  const account = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
+  const rlusd = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
+  const sell = buildOffer({ ledger: 'xrpl', account, side: 'sell', base: { currency: 'XRP' }, quote: rlusd, size: 1, price: 0.77, type: 'market' });
+  const xrpl = xamanSignRequest('xrpl', sell);
+  assert.equal(xrpl.options.force_network, 'MAINNET');
+  assert.equal('custom_meta' in xrpl, false);
+  assert.equal(xrpl.txjson, sell);
+
+  const limit = buildOffer({ ledger: 'xahau', account, side: 'buy', base: { currency: 'EVR', issuer: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8' }, quote: { currency: 'XAH' }, size: 4, price: 2, type: 'limit' });
+  const xahau = xamanSignRequest('xahau', limit, '01234567-89ab-cdef-0123-456789abcdef');
+  assert.equal(xahau.options.force_network, 'XAHAU');
+  assert.equal(xahau.options.user_token, '01234567-89ab-cdef-0123-456789abcdef');
+  assert.equal('custom_meta' in xahau, false);
+
+  const swap = buildSwap({ ledger: 'xrpl', account, from: rlusd, to: { currency: 'XRP' }, receive: 1, sendMax: 0.8 });
+  const cancel = buildCancel('xahau', account, 42);
+  const trust = buildTrustSet('xrpl', account, rlusd, 1e15);
+  for (const [ledger, tx] of [['xrpl', sell], ['xrpl', swap], ['xrpl', trust], ['xahau', limit], ['xahau', cancel]] as const) {
+    const body = xamanSignRequest(ledger, tx);
+    assert.equal(body.options.force_network, ledger === 'xahau' ? 'XAHAU' : 'MAINNET');
+    assert.equal(JSON.stringify(body).includes('instruction'), false);
+    assert.equal(JSON.stringify(body).includes('custom_meta'), false);
+  }
 });
 
 test('websocket status stays readable', () => {
