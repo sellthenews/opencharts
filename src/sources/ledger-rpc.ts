@@ -510,15 +510,17 @@ export async function ledgerRpc<T = Record<string, unknown>>(
   network: DexNetwork,
   method: LedgerRpcMethod,
   params: Record<string, unknown> = {},
-  opts?: { attempts?: number },
+  opts?: { attempts?: number; fresh?: boolean },
 ): Promise<T> {
   const urls = networkRpcUrls(network, method);
   if (!urls.length) throw new Error(`No official RPC for ${network.name}`);
   const payload = { method, params: [params] };
   const attempts = Math.max(1, opts?.attempts ?? RPC_ATTEMPTS);
   if (typeof window !== 'undefined') {
-    const cached = readRpcCache(network.id, method, params);
-    if (cached) return cached as T;
+    if (!opts?.fresh) {
+      const cached = readRpcCache(network.id, method, params);
+      if (cached) return cached as T;
+    }
     const proxy = workerRpcUrl(network.id);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
