@@ -47,6 +47,16 @@ test('limit buy and market sell offers', () => {
   assert.equal(sell.TakerPays, '6000000');
 });
 
+test('holdings cache is keyed by ledger and address, and a Xaman socket becomes JSON-RPC', async () => {
+  const { holdingsCacheKey } = await import('../src/dex/account.ts');
+  const { httpFromNodeWss } = await import('../src/sources/ledger-rpc.ts');
+  assert.equal(holdingsCacheKey('xahau', 'rTest'), 'opencharts:acct-view:xahau:rTest');
+  assert.equal(holdingsCacheKey('xrpl', 'rTest'), 'opencharts:acct-view:xrpl:rTest');
+  assert.equal(httpFromNodeWss('wss://xrplcluster.com'), 'https://xrplcluster.com/');
+  assert.equal(httpFromNodeWss('wss://s1.ripple.com'), 'https://s1.ripple.com:51234/');
+  assert.equal(httpFromNodeWss('wss://xahau.network'), 'https://xahau.network/');
+});
+
 test('history pages stay at 20 and a scrolled page does not repeat a hash', () => {
   assert.equal(HISTORY_PAGE, 20);
   const row = (hash: string): HistoryRow => ({ hash, type: 'Payment', result: 'tesSUCCESS', time: 1, summary: hash });

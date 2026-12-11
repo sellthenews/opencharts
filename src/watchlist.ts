@@ -13,7 +13,7 @@ import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAU
 import { pinNativeFirst } from './dex/native-first';
 import { rememberDexPair } from './sources/dex';
 import { loadDexNetworkId } from './sources/dex-networks';
-import { fetchAccount } from './dex/account';
+import { fetchAccount, readHoldingsCache } from './dex/account';
 import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
 import { walletTokenPairs } from './dex/trust-tokens';
 import { onXamanChange } from './dex/xaman';
@@ -855,7 +855,14 @@ export class WatchlistPanel {
     const firstLoad = !(account === this.heldAccount && ledger === this.heldLedger && this.heldPairs);
     this.heldAccount = account;
     this.heldLedger = ledger;
-    if (firstLoad) {
+    const native = ledger === 'xahau' ? 'XAH' : 'XRP';
+    const catalog = ledger === 'xahau' ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
+    const cached = readHoldingsCache(ledger, account);
+    if (firstLoad && cached) {
+      this.heldPairs = walletTokenPairs(catalog, cached.account.lines, native);
+      this.heldLoading = false;
+      this.render();
+    } else if (firstLoad) {
       this.heldPairs = null;
       this.heldLoading = true;
       this.render();
@@ -864,8 +871,6 @@ export class WatchlistPanel {
     try {
       const snap = await fetchAccount(ledger, account);
       if (seq !== this.heldSeq || this.heldAccount !== account || this.heldLedger !== ledger) return;
-      const native = ledger === 'xahau' ? 'XAH' : 'XRP';
-      const catalog = ledger === 'xahau' ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
       const rows = walletTokenPairs(catalog, snap.lines, native);
       for (const row of rows) if (row.kind === 'book') rememberDexPair(row);
       this.heldPairs = rows;
