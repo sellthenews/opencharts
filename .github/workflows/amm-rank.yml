@@ -58,6 +58,11 @@ jobs:
             exit 1
           fi
           gh run download "$id" -n github-pages -D site
+          tar -xf site/artifact.tar -C site && rm site/artifact.tar
+          if [ ! -f site/index.html ]; then
+            echo "Pages artifact has no index.html; refusing to deploy"
+            exit 1
+          fi
           cp public/amm-rank.json public/token-snapshot.json public/book-snapshot.json site/
 
       - name: Upload Pages artifact
