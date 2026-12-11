@@ -7,7 +7,7 @@ import { t, onLangChange } from '../i18n';
 import { assetIconHtml, hydrateAssetIcons } from '../asset-icon';
 import { escapeHtml } from '../html';
 import { ledgerRpc, parseAmmInfo, tradesFromAccountTx } from '../sources/ledger-rpc';
-import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
+import { amountValue, getDexNetwork, loadDexNetworkId, type LedgerAmount } from '../sources/dex-networks';
 import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, DEFAULT_PAIRS, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
@@ -167,7 +167,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   host.__dexNet = netSlot;
   clearWatchedAddresses();
   let watchedAddress = '';
-  let ledger: LedgerId = 'xrpl';
+  let ledger: LedgerId = loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
   let pair: DexPairRef | null = null;
   let base: Asset = { currency: 'XRP' };
   let quote: Asset = { currency: 'RLUSD' };
@@ -2722,6 +2722,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   };
   body.addEventListener('scroll', onHistoryScroll, { passive: true });
   root.addEventListener('scroll', onHistoryScroll, { passive: true });
+  document.addEventListener('opencharts:dex-network', (ev) => {
+    const id = (ev as CustomEvent<string>).detail;
+    if (id !== 'xrpl' && id !== 'xahau') return;
+    if (ledger === id && pricedAddr.startsWith(`${id}:`)) return;
+    ledger = id;
+    tokenPrices.clear();
+    pricesReady = false;
+    pricedAddr = '';
+    sidePnl = null;
+    account = null;
+    if (visible) void refreshAccount();
+  });
   document.addEventListener('opencharts:xapp-background', () => {
     if (!xappActive() || document.documentElement.dataset.xappTab !== 'trade') return;
     const addr = watchAddress();

@@ -832,7 +832,8 @@ export class WatchlistPanel {
     const xahau = loadDexNetworkId() === 'xahau';
     const native = xahau ? 'XAH' : 'XRP';
     const catalog = xahau ? [...CURATED_XAHAU_PAIRS] : (this.xrplDirectory ?? []);
-    const rows = this.listMode === 'stars' || !this.heldPairs ? catalog : this.heldPairs;
+    const heldHere = this.heldPairs && this.heldLedger === (xahau ? 'xahau' : 'xrpl');
+    const rows = this.listMode === 'stars' || !heldHere ? catalog : this.heldPairs!;
     const isNative = (pair: DexPairRef) => !pair.baseIssuer && pair.base.toUpperCase() === native;
     const withNative = rows.some(isNative) ? rows : [xahau ? XAHAU_DEFAULT_PAIR : XRPL_DEFAULT_PAIR, ...rows];
     return pinNativeFirst(withNative, isNative);

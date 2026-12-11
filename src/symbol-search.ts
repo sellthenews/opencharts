@@ -101,10 +101,24 @@ export function initSymbolSearch(opts: {
   /* ---- tab and source state ---- */
 
   function dexNetworkId(): string {
+    const live = loadDexNetworkId();
+    if (live === 'xrpl' || live === 'xahau') return live;
     if (src.startsWith('dex:')) return src.slice(4);
-    if (tab === 'xrpl') return 'xrpl';
     if (tab === 'xahau') return 'xahau';
-    return loadDexNetworkId();
+    return 'xrpl';
+  }
+
+  /** Search tabs follow the app switch (web) or Xaman's network (xApp). */
+  function followAppNetwork(): void {
+    const id = dexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
+    const changed = tab !== id || src !== `dex:${id}`;
+    tab = id;
+    src = `dex:${id}`;
+    if (!changed) return;
+    dexHits = [];
+    dexFor = '';
+    dexNet = '';
+    paintControls();
   }
 
   function effective(): { filter: SourceFilter; category: CategoryFilter } {
@@ -329,11 +343,9 @@ export function initSymbolSearch(opts: {
 
   function onThisNetwork(item: SymbolInfo): boolean {
     if (item.sourceId !== 'dex') return true;
-    const net = item.name;
-    if (tab === 'xrpl' || src === 'dex:xrpl') return net === 'xrpl';
-    if (tab === 'xahau' || src === 'dex:xahau') return net === 'xahau';
-    if (tab === 'dex' && src.startsWith('dex:')) return net === src.slice(4);
-    return true;
+    const ref = lookupDexPair(item.id);
+    const net = ref?.networkId ?? item.name;
+    return net === dexNetworkId();
   }
 
   function rowHtml(item: SymbolInfo, i: number, query: string): string {
@@ -394,14 +406,8 @@ export function initSymbolSearch(opts: {
     const title = opts.modal.querySelector('#sym-modal-title');
     if (title) title.textContent = nextMode === 'add' ? t('sym.addToWatch') : t('sym.title');
     if (query !== undefined) opts.input.value = query;
-    // Start from a clean view each time, like a fresh search. DEX mode only knows XRPL and Xahau.
-    if (document.documentElement.dataset.mode === 'dex') {
-      tab = loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
-      src = `dex:${tab}`;
-    } else {
-      tab = 'xrpl';
-      src = 'dex:xrpl';
-    }
+    // Start from the active ledger. XRPL and Xahau stay separate.
+    followAppNetwork();
     paintControls();
     syncPlaceholder();
     active = 0;
@@ -411,6 +417,16 @@ export function initSymbolSearch(opts: {
   }
 
   /* ---- events ---- */
+
+  document.addEventListener('opencharts:dex-network', () => {
+    const before = dexNet;
+    followAppNetwork();
+    if (before === dexNetworkId() && dexHits.length) return;
+    dexHits = [];
+    dexFor = '';
+    dexNet = '';
+    if (open) render();
+  });
 
   opts.pairBtn.addEventListener('click', () => show('', 'chart'));
   opts.closeBtn.addEventListener('click', () => close());

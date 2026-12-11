@@ -294,13 +294,16 @@ export async function initXaman(): Promise<void> {
         state.account = accountFromXamanOtt(ott) || (CLASSIC_ADDRESS_RE.test(fromUser) ? fromUser : null);
         const networkType = (await ready.user.networkType) ?? ott?.nodetype;
         const networkId = (await ready.user.networkId) ?? ott?.networkid;
-        observeXamanNetwork(networkType ?? ott?.nodetype, networkId ?? ott?.networkid, ott?.nodewss);
+        const nodewss = ott?.nodewss;
+        observeXamanNetwork(networkType ?? ott?.nodetype, networkId ?? ott?.networkid, nodewss);
         const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore ?? null;
         rememberXappUserStore(store);
         if (state.account && store) {
           const { hydrateXappState } = await import('./account-scope');
           await hydrateXappState(state.account, store);
         }
+        // Saved xApp state can restore an older network. The live Xaman network wins.
+        observeXamanNetwork(networkType ?? ott?.nodetype, networkId ?? ott?.networkid, nodewss);
       }
     } catch {
       /* stays signed out; do not open a QR */
