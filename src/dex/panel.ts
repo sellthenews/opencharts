@@ -36,7 +36,7 @@ import { cancelPendingXamanSign, connectXaman, currentXappLedger, disconnectXama
 import { signWithWallet, walletSession } from './wallets';
 import { xappActive } from './xapp';
 import { formatAmountInput, parseAmount } from './amount';
-import { DEFAULT_SLIPPAGE, executionPrice, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
+import { executionPrice, priceImpactPct, swapOffer, swapPreviewLines, xrpscanTxUrl, type SwapOrderType } from './swap-exec';
 import { clearWatchedAddresses } from './account-scope';
 import { formatDistancePct, groupOrders, type OrderGroup, type OrderOffer, type PricedOrder } from './order-groups';
 import { computePnl, limitSellProfit, parseWalletTx, unrealizedFromHoldings, xrpPerTokenFromOffers, type CostLot, type LimitSell, type ParsedWalletTx, type PnlReport } from './wallet-pnl';
@@ -116,6 +116,28 @@ function normalizeDecimalInput(input: HTMLInputElement): void {
   const end = input.selectionEnd;
   input.value = plain;
   if (start != null && end != null) input.setSelectionRange(Math.min(start, plain.length), Math.min(end, plain.length));
+}
+
+const SLIP_KEY = 'opencharts:slippage';
+
+function readSlipPct(): number {
+  try {
+    const n = Number(localStorage.getItem(SLIP_KEY));
+    if (n === 0.5 || n === 1 || n === 3) return n;
+  } catch {
+    /* private mode */
+  }
+  return 1;
+}
+
+function rememberSlipPct(pct: number): void {
+  try { localStorage.setItem(SLIP_KEY, String(pct)); } catch { /* private mode */ }
+}
+
+function slipPicker(): string {
+  const current = readSlipPct();
+  const buttons = [0.5, 1, 3].map((n) => `<button type="button" data-slip="${n}" class="${n === current ? 'is-on' : ''}" aria-pressed="${n === current ? 'true' : 'false'}">${n}%</button>`).join('');
+  return `<div class="dex-muted">${escapeHtml(t('dex.slippage'))}</div><div class="trade-mode" role="group" aria-label="${escapeHtml(t('dex.slippage'))}">${buttons}<input type="hidden" name="slip" value="${current}" /></div>`;
 }
 
 function unreadableAmount(form: HTMLFormElement, names: string[]): boolean {
@@ -671,7 +693,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const ref = side === 'buy' ? s.ask : s.bid;
     const priceCard = orderType === 'limit'
       ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
-      : '<input type="hidden" name="slip" value="1" />';
+      : slipPicker();
     const gate = trustGate([base, quote]);
     return `<form class="trade-form" data-dex-form="trade" novalidate>
       ${gate.html}
@@ -765,9 +787,9 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         <button type="button" class="flip-btn" data-swap-flip aria-label="${escapeHtml(t('dex.flip'))}">⇅</button>
         ${amountCard(t('dex.youReceive'), 'receive', to, balanceOf(to), '', 'to', list)}
       </div>
+      ${slipPicker()}
       <p class="dex-route" data-dex-quote></p>
       <div class="trade-sum" data-dex-fees></div>
-      <label class="slip-edit">${escapeHtml(t('dex.slippage'))} <input name="slip" inputmode="decimal" value="0.5" /></label>
       <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() || gate.blocked ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
       ${custodyNote()}
       ${previewHtml()}
@@ -1599,7 +1621,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (market && market > 0 && price && price > 0) rows.push(line(t('dex.impact'), `${priceImpactPct(market, price).toFixed(2)}%`));
       if (size > 0 && price && price > 0) {
         const received = side === 'buy' ? size : size * price;
-        const haircut = orderType === 'market' ? 0.99 : 1;
+        const haircut = orderType === 'market' ? 1 - readSlipPct() / 100 : 1;
         const minGet = received * haircut;
         if (minGet > 0) rows.push(line(t('dex.minReceive'), `${fmt(minGet)} ${code(side === 'buy' ? base : quote)}`));
       }
@@ -1813,7 +1835,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const pay = num(form.querySelector('[name="pay"]'));
     const receive = num(form.querySelector('[name="receive"]'));
     const slipPct = num(form.querySelector('[name="slip"]'));
-    const slip = Number.isFinite(slipPct) && slipPct >= 0 ? Math.min(50, slipPct) / 100 : DEFAULT_SLIPPAGE;
+    const slip = slipPct === 0.5 || slipPct === 1 || slipPct === 3 ? slipPct / 100 : 0.01;
     if (swapRiskBlocked(form)) {
       signNote = escapeHtml('Tick “I understand the risk” before swapping this token.');
       render();
@@ -2243,6 +2265,25 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         from.value = to.value;
         to.value = tmp;
         if (form) paintSwapQuote(form);
+      }
+      return;
+    }
+    const slipBtn = el.closest<HTMLButtonElement>('button[data-slip]');
+    if (slipBtn?.dataset.slip) {
+      const pct = Number(slipBtn.dataset.slip);
+      if (pct === 0.5 || pct === 1 || pct === 3) {
+        rememberSlipPct(pct);
+        const form = slipBtn.closest<HTMLFormElement>('form');
+        const hidden = form?.querySelector<HTMLInputElement>('[name="slip"]');
+        if (hidden) hidden.value = String(pct);
+        form?.querySelectorAll<HTMLButtonElement>('button[data-slip]').forEach((b) => {
+          const on = Number(b.dataset.slip) === pct;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        invalidatePreview();
+        if (form?.dataset.dexForm === 'trade') updateEstimate();
+        if (form?.dataset.dexForm === 'swap') paintSwapQuote(form);
       }
       return;
     }
