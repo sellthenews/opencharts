@@ -2387,6 +2387,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     render();
     void refreshAccount();
   });
+  document.addEventListener('opencharts:xapp-background', () => {
+    if (!xappActive() || document.documentElement.dataset.xappTab !== 'trade') return;
+    const addr = watchAddress();
+    if (!CLASSIC_ADDRESS_RE.test(addr)) return;
+    requestPnl(addr);
+    void loadOffersAndHistory();
+  });
   document.addEventListener('opencharts:show-account', (ev) => {
     const which = (ev as CustomEvent<string>).detail;
     tab = 'account';
