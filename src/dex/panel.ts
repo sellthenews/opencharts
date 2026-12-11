@@ -14,7 +14,7 @@ import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type Ord
 import { snapshotOrderBook } from './market-snapshot';
 import { priceDecimals } from '../ohlc-legend';
 import { afterCandleLoad } from '../sources/candle-priority';
-import { fetchAccount, fetchHistory, fetchOpenOffers, nativeOutXrp, spendableNative, type AccountSnapshot, type OpenOffer } from './account';
+import { fetchAccount, fetchHistory, fetchOpenOffers, HISTORY_PAGE, mergeHistoryPages, nativeOutXrp, spendableNative, type AccountSnapshot, type HistoryRow, type OpenOffer } from './account';
 import { engineReason } from './result';
 import {
   NATIVE,
@@ -1522,7 +1522,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     </form>${acctPills()}`;
     if (!CLASSIC_ADDRESS_RE.test(addr)) return `${top}<p class="dex-muted">${escapeHtml(t('dex.addressHint'))}</p>`;
     if (accountErr) return `${top}<p class="dex-warn">${escapeHtml(accountErr)}</p>`;
-    if (!account) return `${top}<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>${acctTab === 'pnl' ? '<div id="acct-pnl-slot"></div>' : ''}`;
+    if (!account) {
+      const waiting = `<p class="dex-muted">${escapeHtml(t('dex.loading'))}</p>`;
+      const hist = acctTab === 'history' ? `<div data-dex-history>${historyHtml || waiting}</div>` : waiting;
+      return `${top}${hist}${acctTab === 'pnl' ? '<div id="acct-pnl-slot"></div>' : ''}`;
+    }
     if (!account.exists) return `${top}<p class="dex-muted">${escapeHtml(t('dex.notActivated'))}</p>`;
     const need = [base, quote].filter((a) => !hasLine(a));
     const addLine = need
@@ -1566,33 +1570,113 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
+  let historyRows: HistoryRow[] = [];
+  let historyMarker: unknown = null;
+  let historyDone = false;
+  let historyFlight: Promise<void> | null = null;
+  let historyMore: Promise<void> | null = null;
+
+  function historyCacheKey(addr: string): string {
+    return `opencharts:history:${ledger}:${addr}`;
+  }
+
+  function readHistoryCache(addr: string): HistoryRow[] {
+    try {
+      const raw = localStorage.getItem(historyCacheKey(addr));
+      const parsed = raw ? JSON.parse(raw) as HistoryRow[] : [];
+      return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.hash === 'string').slice(0, HISTORY_PAGE) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeHistoryCache(addr: string, rows: HistoryRow[]): void {
+    try {
+      localStorage.setItem(historyCacheKey(addr), JSON.stringify(rows.slice(0, HISTORY_PAGE)));
+    } catch {
+      /* private mode */
+    }
+  }
+
+  function historyTable(rows: HistoryRow[]): string {
+    if (!rows.length) return `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`;
+    return `<table class="dex-table"><tbody>${rows
+      .map(
+        (h) => `<tr><td>${escapeHtml(h.type)}<br><span class="dex-muted">${h.time ? new Date(h.time * 1000).toLocaleString() : ''}</span></td><td>${escapeHtml(h.summary)}</td><td class="${h.result === 'tesSUCCESS' ? 'ok' : 'bad'}"><a href="${explorerTxUrl(ledger, h.hash)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.result === 'tesSUCCESS' ? '✓' : h.result)}</a></td></tr>`,
+      )
+      .join('')}</tbody></table>`;
+  }
+
+  function showHistory(): void {
+    if (tab === 'account' && acctTab === 'history') render();
+  }
+
+  function seedHistory(addr: string): void {
+    historyRows = readHistoryCache(addr);
+    historyMarker = null;
+    historyDone = false;
+    historyHtml = historyRows.length ? historyTable(historyRows) : '';
+  }
+
+  async function loadMoreHistory(): Promise<void> {
+    const addr = watchAddress();
+    if (!CLASSIC_ADDRESS_RE.test(addr) || historyDone || historyMarker == null || historyMore) return;
+    const marker = historyMarker;
+    const seq = priceSeq;
+    historyMore = (async () => {
+      const page = await fetchHistory(ledger, addr, HISTORY_PAGE, marker);
+      if (seq !== priceSeq) return;
+      historyRows = mergeHistoryPages(historyRows, page.rows);
+      historyMarker = page.marker ?? null;
+      historyDone = page.marker == null || page.rows.length === 0;
+      historyHtml = historyTable(historyRows);
+      showHistory();
+    })().finally(() => {
+      historyMore = null;
+    });
+    await historyMore;
+  }
+
   async function loadOffersAndHistory(): Promise<void> {
+    if (historyFlight) return historyFlight;
     const addr = watchAddress();
     const seq = ++priceSeq;
-    if (!CLASSIC_ADDRESS_RE.test(addr) || !account?.exists) return;
-    const [offers, history] = await Promise.allSettled([fetchOpenOffers(ledger, addr), fetchHistory(ledger, addr)]);
-    if (seq !== priceSeq) return;
-    if (offers.status === 'fulfilled') {
-      liveOffers = offers.value;
-      offersErr = '';
-      const priced = await loadTokenPrices(seq);
-      if (seq !== priceSeq) return;
-      if (priced) pricesReady = true;
-      offersLoaded = true;
-    } else {
-      offersErr = String(offers.reason);
-      offersLoaded = true;
-    }
-    if (history.status === 'fulfilled') {
-      historyHtml = history.value.length
-        ? `<table class="dex-table"><tbody>${history.value
-            .map(
-              (h) => `<tr><td>${escapeHtml(h.type)}<br><span class="dex-muted">${h.time ? new Date(h.time * 1000).toLocaleString() : ''}</span></td><td>${escapeHtml(h.summary)}</td><td class="${h.result === 'tesSUCCESS' ? 'ok' : 'bad'}"><a href="${explorerTxUrl(ledger, h.hash)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.result === 'tesSUCCESS' ? '✓' : h.result)}</a></td></tr>`,
-            )
-            .join('')}</tbody></table>`
-        : `<p class="dex-muted">${escapeHtml(t('dex.none'))}</p>`;
-    } else historyHtml = `<p class="dex-warn">${escapeHtml(String(history.reason))}</p>`;
-    if (tab === 'account') render();
+    if (!CLASSIC_ADDRESS_RE.test(addr)) return;
+    seedHistory(addr);
+    showHistory();
+    historyFlight = (async () => {
+      const historyP = fetchHistory(ledger, addr, HISTORY_PAGE).then((page) => {
+        if (seq !== priceSeq) return;
+        historyRows = page.rows;
+        historyMarker = page.marker ?? null;
+        historyDone = page.marker == null;
+        historyHtml = historyTable(historyRows);
+        writeHistoryCache(addr, historyRows);
+        showHistory();
+      }).catch((err: unknown) => {
+        if (seq !== priceSeq || historyRows.length) return;
+        historyHtml = `<p class="dex-warn">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
+        showHistory();
+      });
+      const offersP = fetchOpenOffers(ledger, addr).then(async (offers) => {
+        if (seq !== priceSeq) return;
+        liveOffers = offers;
+        offersErr = '';
+        const priced = await loadTokenPrices(seq);
+        if (seq !== priceSeq) return;
+        if (priced) pricesReady = true;
+        offersLoaded = true;
+        if (tab === 'account' && acctTab === 'orders') render();
+      }).catch((err: unknown) => {
+        if (seq !== priceSeq) return;
+        offersErr = String(err);
+        offersLoaded = true;
+      });
+      await Promise.allSettled([historyP, offersP]);
+    })().finally(() => {
+      historyFlight = null;
+    });
+    await historyFlight;
   }
 
   function render(): void {
@@ -2237,17 +2321,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     liveOffers = [];
     offersLoaded = false;
     offersErr = '';
-    historyHtml = '';
+    if (CLASSIC_ADDRESS_RE.test(addr)) seedHistory(addr);
+    else historyHtml = '';
     account = null;
     accountErr = '';
     const showAccount = xappActive()
       ? document.documentElement.dataset.xappTab === 'activity'
       : tab === 'account';
     if (showAccount) requestPnl(addr);
+    if ((showAccount || xappActive()) && CLASSIC_ADDRESS_RE.test(addr)) void loadOffersAndHistory();
     if (tab === 'account') render();
     await loadAccount();
     render();
-    if (showAccount) void loadOffersAndHistory();
     if (tab === 'amm') {
       await loadAmm();
       render();
@@ -2564,6 +2649,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     render();
     void refreshAccount();
   });
+  const onHistoryScroll = (ev: Event): void => {
+    if (tab !== 'account' || acctTab !== 'history') return;
+    const el = ev.currentTarget;
+    if (!(el instanceof HTMLElement)) return;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 80) return;
+    void loadMoreHistory();
+  };
+  body.addEventListener('scroll', onHistoryScroll, { passive: true });
+  root.addEventListener('scroll', onHistoryScroll, { passive: true });
   document.addEventListener('opencharts:xapp-background', () => {
     if (!xappActive() || document.documentElement.dataset.xappTab !== 'trade') return;
     const addr = watchAddress();
