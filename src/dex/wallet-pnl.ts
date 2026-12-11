@@ -8,7 +8,7 @@
  */
 
 import { ledgerRpc } from '../sources/ledger-rpc';
-import { amountValue, getDexNetwork, rippleToUnix, type LedgerAmount } from '../sources/dex-networks';
+import { amountValue, getDexNetwork, loadDexNetworkId, rippleToUnix, type LedgerAmount } from '../sources/dex-networks';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency, encodeXrplCurrency } from '../sources/ledger-tokens';
 import { createXrplRpc, iterateAccountTx, type XrplRpc } from './xrpl-nodes';
 import { mergeHoldings } from './order-groups';
@@ -379,8 +379,13 @@ interface CacheEntry {
   capped: boolean;
 }
 
-function cacheKey(account: string): string {
-  return `${CACHE_PREFIX}${account}`;
+function walletLedger(): 'xrpl' | 'xahau' {
+  return loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl';
+}
+
+/** Address alone would serve XRPL rows while Xaman is on Xahau. */
+function cacheKey(account: string, ledger: 'xrpl' | 'xahau' = walletLedger()): string {
+  return `${CACHE_PREFIX}${ledger}:${account}`;
 }
 
 async function idbStore(): Promise<IDBObjectStore | null> {
@@ -417,9 +422,9 @@ async function idbStore(): Promise<IDBObjectStore | null> {
   });
 }
 
-async function readCache(account: string): Promise<CacheEntry | null> {
+async function readCache(account: string, ledger: 'xrpl' | 'xahau'): Promise<CacheEntry | null> {
   try {
-    const raw = localStorage.getItem(cacheKey(account));
+    const raw = localStorage.getItem(cacheKey(account, ledger));
     if (raw) {
       const parsed = JSON.parse(raw) as CacheEntry;
       if (parsed && Array.isArray(parsed.txs) && Date.now() - parsed.at < CACHE_MS) return parsed;
@@ -449,7 +454,7 @@ async function readCache(account: string): Promise<CacheEntry | null> {
       try {
         const db = req.result;
         const tx = db.transaction('tx', 'readonly');
-        const get = tx.objectStore('tx').get(account);
+        const get = tx.objectStore('tx').get(cacheKey(account, ledger));
         get.onsuccess = () => {
           clearTimeout(timer);
           resolve((get.result as CacheEntry | undefined) ?? null);
@@ -470,26 +475,28 @@ async function readCache(account: string): Promise<CacheEntry | null> {
   return entry;
 }
 
-async function writeCache(account: string, entry: CacheEntry): Promise<void> {
+async function writeCache(account: string, ledger: 'xrpl' | 'xahau', entry: CacheEntry): Promise<void> {
+  const key = cacheKey(account, ledger);
   try {
-    localStorage.setItem(cacheKey(account), JSON.stringify(entry));
+    localStorage.setItem(key, JSON.stringify(entry));
   } catch {
     /* quota */
   }
   const store = await idbStore();
   if (!store) return;
   try {
-    store.put(entry, account);
+    store.put(entry, key);
   } catch {
     /* ignore */
   }
 }
 
 export async function loadWalletTransactions(account: string): Promise<{ txs: unknown[]; capped: boolean; cached: boolean }> {
-  const hit = await readCache(account);
+  const ledger = walletLedger();
+  const hit = await readCache(account, ledger);
   if (hit) return { txs: hit.txs, capped: hit.capped, cached: true };
-  const network = getDexNetwork('xrpl');
-  if (!network) throw new Error('XRPL network unavailable');
+  const network = getDexNetwork(ledger);
+  if (!network) throw new Error('Ledger network unavailable');
   const { txs, capped } = await collectAccountTx(async (marker) => {
     const params: Record<string, unknown> = {
       account,
@@ -502,7 +509,7 @@ export async function loadWalletTransactions(account: string): Promise<{ txs: un
     if (marker) params.marker = marker;
     return ledgerRpc<{ transactions?: unknown[]; marker?: unknown }>(network, 'account_tx', params);
   });
-  await writeCache(account, { at: Date.now(), txs, capped });
+  await writeCache(account, ledger, { at: Date.now(), txs, capped });
   return { txs, capped, cached: false };
 }
 

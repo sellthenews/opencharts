@@ -2052,6 +2052,7 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
     onNetwork: (id) => {
       const ref = defaultPairFor(id);
       saveDexNetworkId(id);
+      document.dispatchEvent(new CustomEvent('opencharts:dex-network', { detail: id }));
       if (ref) applySelection('dex', ref.id, true);
     },
   });
