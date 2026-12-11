@@ -9,7 +9,7 @@
           var q = new URLSearchParams(location.search);
           var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
           if (!xapp) return;
-          document.documentElement.classList.add('xapp');
+          document.documentElement.classList.add('xapp', 'xapp-hold-font');
           document.documentElement.dataset.xappTab = 'trade';
           document.documentElement.style.background = 'transparent';
           var viewport = document.querySelector('meta[name="viewport"]');
@@ -50,6 +50,11 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://opencharts-proxy.opencharts.workers.dev" crossorigin />
+    <link rel="preconnect" href="https://xrplcluster.com" crossorigin />
+    <link rel="preconnect" href="https://s1.ripple.com" crossorigin />
+    <link rel="preconnect" href="https://xrpl.ws" crossorigin />
+    <link rel="preconnect" href="https://xahau.network" crossorigin />
     <link rel="stylesheet" href="./src/style.css" />
     <style>
       html.xapp, html.xapp body { background: transparent !important; }
@@ -75,7 +80,7 @@
           void home; void deep; void entered; void standalone; void auto;
           var xapp = q.get('xapp') === '1' || q.has('xAppToken') || /xumm\/xapp|xAppBuilder|Xaman\/xapp/i.test(navigator.userAgent || '');
           if (xapp) {
-            document.documentElement.classList.add('xapp');
+            document.documentElement.classList.add('xapp', 'xapp-hold-font');
             document.documentElement.dataset.xappTab = 'trade';
             document.documentElement.dataset.theme = 'swapwick';
           }
@@ -559,7 +564,31 @@
           <button type="button" id="side-tab-tokens" role="tab" data-side="tokens" aria-selected="false" aria-controls="side-watch" data-i18n="nav.tokens">Tokens</button>
           <button type="button" id="side-tab-draw" role="tab" data-side="draw" aria-selected="false" aria-controls="side-draw" data-i18n="draw.list">Drawings</button>
         </div>
-        <aside id="dex-panel" class="dex-panel" aria-label="DEX"></aside>
+        <aside id="dex-panel" class="dex-panel" aria-label="DEX">
+          <div class="xapp-shell">
+            <div class="dex-head">
+              <div class="dex-net" role="tablist" aria-label="Ledger">
+                <button type="button" role="tab" class="is-active" aria-selected="true">XRPL</button>
+                <button type="button" role="tab" aria-selected="false">Xahau</button>
+              </div>
+            </div>
+            <div class="dex-tabs" role="tablist">
+              <button type="button" role="tab">Trade</button>
+            </div>
+            <div class="dex-body">
+              <form class="trade-form" novalidate>
+                <div class="trade-side"><button type="button" class="is-on">Buy</button><button type="button">Sell</button></div>
+                <div class="trade-mode"><button type="button" class="is-on">Limit</button><button type="button">Market</button></div>
+                <div class="pay-stack">
+                  <div class="pay-card"><div class="pay-label">You pay</div><div class="pay-row"><input inputmode="decimal" autocomplete="off" placeholder="0" disabled /></div></div>
+                  <button type="button" class="flip-btn" tabindex="-1">⇅</button>
+                  <div class="pay-card"><div class="pay-label">You receive</div><div class="pay-row"><input inputmode="decimal" autocomplete="off" placeholder="0" disabled /></div></div>
+                  <div class="pay-card"><div class="pay-label">Price</div><div class="pay-row"><input inputmode="decimal" autocomplete="off" placeholder="0" disabled /></div></div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </aside>
         <div class="side-panels">
         <div id="side-watch" role="tabpanel" aria-labelledby="side-tab-tokens" hidden>
         <aside id="watchlist" aria-label="Watchlists" data-i18n-aria="watch.lists"></aside>
