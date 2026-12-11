@@ -6,8 +6,8 @@
 // by Vite, safe to keep). Cross-origin market-data requests are never
 // intercepted. Scope is "./" so this works at root and subpaths.
 
-const CACHE_ASSETS = 'opencharts-assets-v92';
-const CACHE_PAGES = 'opencharts-pages-v92';
+const CACHE_ASSETS = 'opencharts-assets-v93';
+const CACHE_PAGES = 'opencharts-pages-v93';
 
 // Filled at build time with the shell the trade form needs. Empty in dev.
 const PRECACHE = [];

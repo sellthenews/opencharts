@@ -14,7 +14,7 @@ import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type Ord
 import { snapshotOrderBook } from './market-snapshot';
 import { priceDecimals } from '../ohlc-legend';
 import { afterCandleLoad } from '../sources/candle-priority';
-import { fetchAccount, fetchHistory, fetchOpenOffers, HISTORY_PAGE, maxSpendable, mergeHistoryPages, nativeOutXrp, spendableNative, type AccountSnapshot, type HistoryRow, type OpenOffer } from './account';
+import { fetchAccount, fetchHistory, fetchOpenOffers, HISTORY_PAGE, maxSpendable, mergeHistoryPages, nativeOutXrp, readHoldingsCache, spendableNative, writeHoldingsCache, type AccountSnapshot, type HistoryRow, type OpenOffer } from './account';
 import { engineReason } from './result';
 import {
   NATIVE,
@@ -1629,6 +1629,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
+  let historySeq = 0;
   let historyRows: HistoryRow[] = [];
   let historyMarker: unknown = null;
   let historyDone = false;
@@ -1681,10 +1682,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const addr = watchAddress();
     if (!CLASSIC_ADDRESS_RE.test(addr) || historyDone || historyMarker == null || historyMore) return;
     const marker = historyMarker;
-    const seq = priceSeq;
+    const seq = historySeq;
     historyMore = (async () => {
       const page = await fetchHistory(ledger, addr, HISTORY_PAGE, marker);
-      if (seq !== priceSeq) return;
+      if (seq !== historySeq) return;
       historyRows = mergeHistoryPages(historyRows, page.rows);
       historyMarker = page.marker ?? null;
       historyDone = page.marker == null || page.rows.length === 0;
@@ -1699,13 +1700,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   async function loadOffersAndHistory(): Promise<void> {
     if (historyFlight) return historyFlight;
     const addr = watchAddress();
-    const seq = ++priceSeq;
+    const seq = ++historySeq;
     if (!CLASSIC_ADDRESS_RE.test(addr)) return;
     seedHistory(addr);
     showHistory();
     historyFlight = (async () => {
       const historyP = fetchHistory(ledger, addr, HISTORY_PAGE).then((page) => {
-        if (seq !== priceSeq) return;
+        if (seq !== historySeq) return;
         historyRows = page.rows;
         historyMarker = page.marker ?? null;
         historyDone = page.marker == null;
@@ -1713,25 +1714,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         writeHistoryCache(addr, historyRows);
         showHistory();
       }).catch((err: unknown) => {
-        if (seq !== priceSeq || historyRows.length) return;
+        if (seq !== historySeq || historyRows.length) return;
         historyHtml = `<p class="dex-warn">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
         showHistory();
       });
-      const offersP = fetchOpenOffers(ledger, addr).then(async (offers) => {
-        if (seq !== priceSeq) return;
-        liveOffers = offers;
-        offersErr = '';
-        const priced = await loadTokenPrices(seq);
-        if (seq !== priceSeq) return;
-        if (priced) pricesReady = true;
-        offersLoaded = true;
-        if (tab === 'account' && acctTab === 'orders') render();
-      }).catch((err: unknown) => {
-        if (seq !== priceSeq) return;
-        offersErr = String(err);
-        offersLoaded = true;
-      });
-      await Promise.allSettled([historyP, offersP]);
+      await historyP;
     })().finally(() => {
       historyFlight = null;
     });
@@ -2362,6 +2349,65 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
+  let holdingsFlight: Promise<void> | null = null;
+  let holdingsKey = '';
+
+  function paintAccountRows(): void {
+    if (tab !== 'account') return;
+    const top = body.scrollTop;
+    render();
+    body.scrollTop = top;
+  }
+
+  function showCachedHoldings(addr: string): boolean {
+    const cached = readHoldingsCache(ledger, addr);
+    if (!cached) return false;
+    account = cached.account;
+    liveOffers = cached.offers;
+    offersLoaded = true;
+    offersErr = '';
+    accountErr = '';
+    return true;
+  }
+
+  /** Balances, trust lines, and open offers. Prices start as soon as the lines exist. */
+  function loadHoldings(addr: string): Promise<void> {
+    const key = `${ledger}:${addr}`;
+    if (holdingsFlight && holdingsKey === key) return holdingsFlight;
+    holdingsKey = key;
+    const seq = ++priceSeq;
+    const led = ledger;
+    holdingsFlight = (async () => {
+      const [snapR, offersR] = await Promise.allSettled([fetchAccount(led, addr), fetchOpenOffers(led, addr)]);
+      if (seq !== priceSeq) return;
+      if (snapR.status === 'fulfilled') {
+        account = snapR.value;
+        accountErr = '';
+        paintAccountRows();
+        void loadTokenPrices(seq).then((ok) => {
+          if (seq !== priceSeq || !ok) return;
+          pricesReady = true;
+          paintAccountRows();
+        });
+      } else if (!account) {
+        accountErr = snapR.reason instanceof Error ? snapR.reason.message : String(snapR.reason);
+      }
+      if (offersR.status === 'fulfilled') {
+        liveOffers = offersR.value;
+        offersErr = '';
+        offersLoaded = true;
+        paintAccountRows();
+      } else if (!offersLoaded) {
+        offersErr = offersR.reason instanceof Error ? offersR.reason.message : String(offersR.reason);
+        offersLoaded = true;
+      }
+      if (seq === priceSeq && account && offersR.status === 'fulfilled') writeHoldingsCache(led, addr, account, liveOffers);
+    })().finally(() => {
+      holdingsFlight = null;
+    });
+    return holdingsFlight;
+  }
+
   async function refreshAccount(): Promise<void> {
     const addr = watchAddress();
     const scope = `${ledger}:${addr}`;
@@ -2370,22 +2416,25 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       pricesReady = false;
       pricedAddr = scope;
       if (sidePnl && (sidePnl.address !== addr || sidePnl.ledger !== ledger)) sidePnl = null;
+      if (!CLASSIC_ADDRESS_RE.test(addr) || !showCachedHoldings(addr)) {
+        account = null;
+        liveOffers = [];
+        offersLoaded = false;
+        offersErr = '';
+        accountErr = '';
+      }
     }
-    liveOffers = [];
-    offersLoaded = false;
-    offersErr = '';
     if (CLASSIC_ADDRESS_RE.test(addr)) seedHistory(addr);
     else historyHtml = '';
-    account = null;
-    accountErr = '';
     const showAccount = xappActive()
       ? document.documentElement.dataset.xappTab === 'activity'
       : tab === 'account';
     if (showAccount) requestPnl(addr);
-    if ((showAccount || xappActive()) && CLASSIC_ADDRESS_RE.test(addr)) void loadOffersAndHistory();
+    if (CLASSIC_ADDRESS_RE.test(addr) && (showAccount || xappActive() || tab === 'account')) {
+      void loadOffersAndHistory();
+      void loadHoldings(addr);
+    }
     if (tab === 'account') render();
-    await loadAccount();
-    render();
     if (tab === 'amm') {
       await loadAmm();
       render();

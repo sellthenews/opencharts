@@ -255,9 +255,41 @@ function networkRpcUrls(network: DexNetwork, method?: string): string[] {
     : network.rpcs?.length
       ? [...network.rpcs]
       : [network.rpc, network.rpcFallback].filter((u): u is string => Boolean(u));
+  const preferred = method === 'account_tx' ? null : preferredHttp(network.id);
+  const ordered = preferred ? [preferred, ...urls.filter((url) => url !== preferred)] : urls;
   // honeycluster and the Ripple :51234 ports do not send CORS, so the browser only wastes a preflight on them.
-  if (typeof window === 'undefined') return urls;
-  return urls.filter((url) => !/honeycluster\.io|ripple\.com:51234/i.test(url));
+  if (typeof window === 'undefined') return ordered;
+  return ordered.filter((url) => !/honeycluster\.io|ripple\.com:51234/i.test(url));
+}
+
+let preferredLedgerHttp: { networkId: string; url: string } | null = null;
+
+function preferredHttp(networkId: string): string | null {
+  return preferredLedgerHttp?.networkId === networkId ? preferredLedgerHttp.url : null;
+}
+
+/** JSON-RPC URL for a Xaman `nodewss`. Ripple's public sockets answer JSON-RPC on port 51234. */
+export function httpFromNodeWss(nodewss: string): string | null {
+  const raw = nodewss.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:'));
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if ((url.hostname === 's1.ripple.com' || url.hostname === 's2.ripple.com') && !url.port) url.port = '51234';
+    if (url.pathname === '') url.pathname = '/';
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Try this node's JSON-RPC before the public list. `account_tx` stays on full-history nodes. */
+export function setPreferredLedgerHttp(networkId: string, url: string | null): void {
+  if (!url) {
+    if (preferredLedgerHttp?.networkId === networkId) preferredLedgerHttp = null;
+    return;
+  }
+  preferredLedgerHttp = { networkId, url };
 }
 
 type LedgerAttempt = { ok: true; result: Record<string, unknown> } | { ok: false; retryable: boolean };

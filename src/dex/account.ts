@@ -105,27 +105,26 @@ export async function fetchReserves(ledger: LedgerId): Promise<{ base: number; i
 
 export async function fetchAccount(ledger: LedgerId, account: string): Promise<AccountSnapshot> {
   const n = net(ledger);
-  let info: { account_data?: { Balance?: string; OwnerCount?: number } };
-  try {
-    info = await ledgerRpc(n, 'account_info', { account, ledger_index: 'validated' });
-  } catch (err) {
-    if (/actNotFound|Account not found/i.test(String(err instanceof Error ? err.message : err))) {
-      return { exists: false, native: 0, reserve: 0, reserveBase: 0, reserveInc: 0, ownerCount: 0, lines: [] };
-    }
-    throw err;
+  const infoP = ledgerRpc<{ account_data?: { Balance?: string; OwnerCount?: number } }>(n, 'account_info', { account, ledger_index: 'validated' }).then(
+    (info) => ({ missing: false as const, info }),
+    (err: unknown) => {
+      if (/actNotFound|Account not found/i.test(String(err instanceof Error ? err.message : err))) return { missing: true as const, info: null };
+      throw err;
+    },
+  );
+  const linesP = ledgerRpc<{ lines?: Array<{ currency: string; account: string; balance: string; limit: string; no_ripple?: boolean; freeze?: boolean; freeze_peer?: boolean }> }>(n, 'account_lines', {
+    account,
+    ledger_index: 'validated',
+    limit: 400,
+  }).catch(() => ({ lines: [] as Array<{ currency: string; account: string; balance: string; limit: string; no_ripple?: boolean; freeze?: boolean; freeze_peer?: boolean }> }));
+  const [infoRes, linesRes, reserves] = await Promise.all([infoP, linesP, fetchReserves(ledger)]);
+  if (infoRes.missing || !infoRes.info) {
+    return { exists: false, native: 0, reserve: 0, reserveBase: 0, reserveInc: 0, ownerCount: 0, lines: [] };
   }
-  const [linesRes, reserves] = await Promise.all([
-    ledgerRpc<{ lines?: Array<{ currency: string; account: string; balance: string; limit: string; no_ripple?: boolean; freeze?: boolean; freeze_peer?: boolean }> }>(n, 'account_lines', {
-      account,
-      ledger_index: 'validated',
-      limit: 400,
-    }),
-    fetchReserves(ledger),
-  ]);
-  const ownerCount = Number(info.account_data?.OwnerCount ?? 0);
+  const ownerCount = Number(infoRes.info.account_data?.OwnerCount ?? 0);
   return {
     exists: true,
-    native: Number(info.account_data?.Balance ?? 0) / 1_000_000,
+    native: Number(infoRes.info.account_data?.Balance ?? 0) / 1_000_000,
     ownerCount,
     reserveBase: reserves.base,
     reserveInc: reserves.inc,
@@ -158,6 +157,37 @@ export async function fetchOpenOffers(ledger: LedgerId, account: string): Promis
     marker = res.marker;
   }
   return out;
+}
+
+const HOLDINGS_KEY = 'opencharts:acct-view:';
+
+export interface HoldingsCache {
+  account: AccountSnapshot;
+  offers: OpenOffer[];
+}
+
+export function holdingsCacheKey(ledger: LedgerId, address: string): string {
+  return `${HOLDINGS_KEY}${ledger}:${address}`;
+}
+
+export function readHoldingsCache(ledger: LedgerId, address: string): HoldingsCache | null {
+  try {
+    const raw = localStorage.getItem(holdingsCacheKey(ledger, address));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as HoldingsCache;
+    if (!parsed?.account || !Array.isArray(parsed.account.lines) || !Array.isArray(parsed.offers)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeHoldingsCache(ledger: LedgerId, address: string, account: AccountSnapshot, offers: OpenOffer[]): void {
+  try {
+    localStorage.setItem(holdingsCacheKey(ledger, address), JSON.stringify({ account, offers }));
+  } catch {
+    /* quota or private mode */
+  }
 }
 
 function fmtAmount(a: LedgerAmount | undefined, native: string): string {

@@ -13,6 +13,7 @@
 import { getStocksProxyUrl } from '../config';
 import { setXappOttLocale, t } from '../i18n';
 import { CLASSIC_ADDRESS_RE, decodeXrplCurrency } from '../sources/ledger-tokens';
+import { httpFromNodeWss, setPreferredLedgerHttp } from '../sources/ledger-rpc';
 import type { LedgerId, TxJson } from './tx';
 import { NATIVE } from './tx';
 import { xappActive } from './xapp';
@@ -253,10 +254,16 @@ function publishXappLedger(ledger: 'xrpl' | 'xahau'): void {
 
 function observeXamanNetwork(nodetype: unknown, networkId: unknown, nodewss?: unknown): void {
   const kind = ledgerFromXamanNetwork(nodetype, networkId, nodewss);
+  const http = typeof nodewss === 'string' ? httpFromNodeWss(nodewss) : null;
   if (kind === 'xrpl' || kind === 'xahau') {
+    const host = http ? new URL(http).hostname : '';
+    const matches = http && (kind === 'xahau' ? host.includes('xahau') : !host.includes('xahau'));
+    setPreferredLedgerHttp(kind, matches ? http : null);
     publishXappLedger(kind);
     return;
   }
+  setPreferredLedgerHttp('xrpl', null);
+  setPreferredLedgerHttp('xahau', null);
   if (kind === 'testnet' || kind === 'devnet') {
     xappLedger = null;
     xappBlocked = kind;
