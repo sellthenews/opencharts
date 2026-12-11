@@ -4735,6 +4735,13 @@ html[data-mode="dex"] .sym-source {
   border-bottom: 1px solid var(--border);
 }
 
+/* Desktop and mobile web only. The xApp bottom bar is a different list, and the xApp trade strip stays in its current order. */
+html:not(.xapp) .dex-tabs button[data-dex-tab="trade"] { order: 1; }
+html:not(.xapp) .dex-tabs button[data-dex-tab="swap"] { order: 2; }
+html:not(.xapp) .dex-tabs button[data-dex-tab="account"] { order: 3; }
+html:not(.xapp) .dex-tabs button[data-dex-tab="book"] { order: 4; }
+html:not(.xapp) .dex-tabs button[data-dex-tab="amm"] { order: 5; }
+
 .dex-tabs button {
   flex: 1;
   min-height: 44px;
