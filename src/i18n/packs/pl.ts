@@ -315,6 +315,8 @@ export const messages: Record<string, string> = {
     'dex.holders': '{n} posiadaczy',
     'dex.limit': 'Limit',
     'dex.limitNote': 'Zostaje w arkuszu do wykonania albo anulowania.',
+    'dex.limitBuy': 'Kupujesz {amount} {token} po {price} {quote} → Dostaniesz {receive} {got}',
+    'dex.limitSell': 'Sprzedajesz {amount} {token} po {price} {quote} → Dostaniesz {receive} {got}',
     'dex.loading': 'Wczytuję…',
     'dex.lookalike': 'Uwaga: ten {code} nie pochodzi od znanego emitenta. Każdy może wydać token o dowolnej nazwie; sprawdź adres emitenta.',
     'dex.market': 'Rynkowe',

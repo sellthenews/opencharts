@@ -320,6 +320,8 @@ export const messages: Record<string, string> = {
     'dex.holders': '{n} holders',
     'dex.limit': 'Limit',
     'dex.limitNote': 'Stays on the order book until filled or cancelled.',
+    'dex.limitBuy': 'You buy {amount} {token} at {price} {quote} → You receive {receive} {got}',
+    'dex.limitSell': 'You sell {amount} {token} at {price} {quote} → You receive {receive} {got}',
     'dex.loading': 'Loading…',
     'dex.lookalike': 'Careful: this {code} is not from a well-known issuer. Anyone can issue a token with any name; check the issuer address.',
     'dex.market': 'Market',

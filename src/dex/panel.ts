@@ -24,6 +24,7 @@ import {
   buildCancel,
   buildOffer,
   buildTrustSet,
+  limitOrderAmounts,
   explorerAccountUrl,
   explorerTxUrl,
   isNative,
@@ -200,6 +201,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let pairSeq = 0;
   let renderedPair = '';
   let priceTouched = false;
+  /** Which limit field the user last edited. Amount is the base, total is the quote. */
+  let limitEdit: 'amount' | 'total' | 'price' = 'amount';
   let riskAccepted = false;
 
   root.innerHTML = `
@@ -796,7 +799,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const s = book ? spread(book) : { bid: null, ask: null };
     const ref = side === 'buy' ? s.ask : s.bid;
     const priceCard = orderType === 'limit'
-      ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
+      ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))} / ${escapeHtml(code(base))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
       : slipPicker();
     const gate = trustGate([base, quote]);
     return `<form class="trade-form" data-dex-form="trade" novalidate>
@@ -1763,18 +1766,97 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     parkPnl(tab === 'account' && acctTab === 'pnl' ? body.querySelector<HTMLElement>('#acct-pnl-slot') : null);
   }
 
+  function limitRoles(form: HTMLFormElement): { amountEl: HTMLInputElement | null; totalEl: HTMLInputElement | null; priceEl: HTMLInputElement | null } {
+    const payEl = form.querySelector<HTMLInputElement>('[name="pay"]');
+    const recvEl = form.querySelector<HTMLInputElement>('[name="receive"]');
+    const priceEl = form.querySelector<HTMLInputElement>('[name="price"]');
+    return side === 'buy' ? { amountEl: recvEl, totalEl: payEl, priceEl } : { amountEl: payEl, totalEl: recvEl, priceEl };
+  }
+
+  /** One row, same style as the other trade lines. Price is quote per base. */
+  function paintLimitLine(form: HTMLFormElement, amount: number, total: number, price: number): void {
+    const sum = form.querySelector<HTMLElement>('[data-trade-sum]');
+    if (!sum) return;
+    if (!(amount > 0) || !(total > 0) || !(price > 0)) {
+      sum.replaceChildren();
+      return;
+    }
+    const receive = side === 'buy' ? amount : total;
+    const got = code(side === 'buy' ? base : quote);
+    const sentence = t(side === 'buy' ? 'dex.limitBuy' : 'dex.limitSell', {
+      amount: formatAmountInput(amount, 8),
+      token: code(base),
+      price: formatAmountInput(price, 8),
+      quote: code(quote),
+      receive: formatAmountInput(receive, 8),
+      got,
+    });
+    const arrow = sentence.indexOf('→');
+    const left = arrow >= 0 ? sentence.slice(0, arrow).trim() : sentence;
+    const right = arrow >= 0 ? sentence.slice(arrow).trim() : '';
+    const row = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = left;
+    const value = document.createElement('strong');
+    value.textContent = right;
+    row.append(label, value);
+    sum.replaceChildren(row);
+  }
+
+  /**
+   * Limit only. Amount is base, total is quote, price is quote per base.
+   * The field being edited stays put; the other one is rewritten from it.
+   */
+  function syncLimit(form: HTMLFormElement): void {
+    const { amountEl, totalEl, priceEl } = limitRoles(form);
+    if (amountEl) normalizeDecimalInput(amountEl);
+    if (totalEl) normalizeDecimalInput(totalEl);
+    if (priceEl) normalizeDecimalInput(priceEl);
+    const price = num(priceEl);
+    const active = document.activeElement;
+    const edited = active === priceEl ? 'price' : active === totalEl ? 'total' : active === amountEl ? 'amount' : limitEdit;
+    const legs = limitOrderAmounts({
+      edited,
+      amount: num(amountEl),
+      total: num(totalEl),
+      price,
+      base,
+      quote,
+      ledger,
+    });
+    if (!legs) {
+      if (price > 0 && edited !== 'total' && totalEl && active !== totalEl) totalEl.value = '';
+      if (price > 0 && edited === 'total' && amountEl && active !== amountEl) amountEl.value = '';
+      paintLimitLine(form, NaN, NaN, price);
+    } else {
+      if (amountEl && active !== amountEl) {
+        const next = formatAmountInput(legs.amount, 8);
+        if (amountEl.value !== next) amountEl.value = next;
+      }
+      if (totalEl && active !== totalEl) {
+        const next = formatAmountInput(legs.total, 8);
+        if (totalEl.value !== next) totalEl.value = next;
+      }
+      paintLimitLine(form, legs.amount, legs.total, price);
+    }
+    paintSpendNote(form, side === 'buy' ? quote : base);
+  }
+
   function updateEstimate(): void {
     const form = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]');
     const out = body.querySelector<HTMLElement>('[data-dex-est]');
     if (!form) return;
+    if (orderType === 'limit') {
+      syncLimit(form);
+      return;
+    }
     const payEl = form.querySelector<HTMLInputElement>('[name="pay"]');
     const recvEl = form.querySelector<HTMLInputElement>('[name="receive"]');
     if (payEl) normalizeDecimalInput(payEl);
     if (recvEl) normalizeDecimalInput(recvEl);
     const pay = num(payEl);
-    const priceIn = num(form.querySelector('[name="price"]'));
     const unit = side === 'buy' ? (book ? spread(book).ask : null) : (book ? spread(book).bid : null);
-    const price = orderType === 'limit' && priceIn > 0 ? priceIn : unit;
+    const price = unit;
     const active = document.activeElement;
     if (price && price > 0 && payEl && recvEl) {
       if (active === recvEl) {
@@ -1798,18 +1880,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (market && market > 0 && price && price > 0) rows.push(line(t('dex.impact'), `${priceImpactPct(market, price).toFixed(2)}%`));
       if (size > 0 && price && price > 0) {
         const received = side === 'buy' ? size : size * price;
-        const haircut = orderType === 'market' ? 1 - readSlipPct() / 100 : 1;
+        const haircut = 1 - readSlipPct() / 100;
         const minGet = received * haircut;
         if (minGet > 0) rows.push(line(t('dex.minReceive'), `${fmt(minGet)} ${code(side === 'buy' ? base : quote)}`));
       }
       sum.innerHTML = rows.join('');
     }
     if (!(size > 0) || !out) return;
-    if (orderType === 'limit') {
-      const limitPrice = num(form.querySelector('[name="price"]'));
-      out.textContent = limitPrice > 0 ? `${t('dex.total')}: ${fmt(size * limitPrice)} ${code(quote)}` : '';
-      return;
-    }
     const fill = book ? estimateFill(book, side, size) : null;
     out.textContent = fill
       ? `≈ ${fmt(fill.cost)} ${code(quote)} · ${t('dex.avgPrice')} ${fmt(fill.avgPrice)}${fill.partial ? ` · ${t('dex.partial', { n: fmt(fill.filled) })}` : ''}`
@@ -1986,10 +2063,64 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const ref = touchOf();
       if (ref == null || !(pay > 0)) return false;
       const typed = num(live.querySelector('[name="price"]'));
-      if (orderType === 'limit' && !(typed > 0)) return false;
+      if (orderType === 'limit') {
+        if (!(typed > 0)) return false;
+        const roles = limitRoles(live);
+        let used = typed;
+        try {
+          used = protectivePrice(side, ref, slipFraction(live), 'limit', typed);
+        } catch {
+          return false;
+        }
+        const anchor = Math.abs(used - typed) / typed > 1e-9 ? 'price' : limitEdit === 'total' ? 'total' : 'amount';
+        const legs = limitOrderAmounts({
+          edited: anchor,
+          amount: num(roles.amountEl),
+          total: num(roles.totalEl),
+          price: used,
+          base,
+          quote,
+          ledger,
+        });
+        if (!legs) return false;
+        const payAsset = side === 'buy' ? quote : base;
+        const spend = side === 'buy' ? legs.total : legs.amount;
+        if (payIsOver(payAsset, spend)) return false;
+        if (roles.amountEl) roles.amountEl.value = formatAmountInput(legs.amount, 8);
+        if (roles.totalEl) roles.totalEl.value = formatAmountInput(legs.total, 8);
+        if (roles.priceEl && used !== typed) roles.priceEl.value = formatAmountInput(used, 8);
+        try {
+          const tx = buildOffer({
+            ledger,
+            account: addr,
+            side,
+            base,
+            quote,
+            size: legs.amount,
+            price: used,
+            quoteSize: legs.total,
+            type: 'limit',
+          });
+          const receive = side === 'buy' ? legs.amount : legs.total;
+          const sentence = t(side === 'buy' ? 'dex.limitBuy' : 'dex.limitSell', {
+            amount: formatAmountInput(legs.amount, 8),
+            token: code(base),
+            price: formatAmountInput(used, 8),
+            quote: code(quote),
+            receive: formatAmountInput(receive, 8),
+            got: code(side === 'buy' ? base : quote),
+          });
+          setPreview(tx, [sentence, t('dex.limitNote'), t('xapp.oneSign')], [], 'limit');
+          return true;
+        } catch (err) {
+          signNote = escapeHtml(err instanceof Error ? err.message : String(err));
+          render();
+          return false;
+        }
+      }
       let price: number;
       try {
-        price = protectivePrice(side, ref, slipFraction(live), orderType, orderType === 'limit' ? typed : undefined);
+        price = protectivePrice(side, ref, slipFraction(live), 'market');
       } catch {
         return false;
       }
@@ -2006,14 +2137,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         setPreview(
           tx,
           [
-            `${verb} ${fmt(size)} ${code(base)} ${orderType === 'market' ? t('dex.market').toLowerCase() : t('dex.limit').toLowerCase()}`,
-            `${orderType === 'market' ? t('dex.worstPrice') : t('dex.price')}: ${fmt(price)} ${code(quote)}`,
+            `${verb} ${fmt(size)} ${code(base)} ${t('dex.market').toLowerCase()}`,
+            `${t('dex.worstPrice')}: ${fmt(price)} ${code(quote)}`,
             `${side === 'buy' ? t('dex.youPayMax') : t('dex.youGetMin')}: ${fmt(size * price)} ${code(quote)}`,
-            orderType === 'limit' ? t('dex.limitNote') : t('dex.marketNote'),
+            t('dex.marketNote'),
             t('xapp.oneSign'),
           ],
           warn,
-          orderType,
+          'market',
         );
         return true;
       } catch (err) {
@@ -2555,6 +2686,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const input = form?.querySelector<HTMLInputElement>('[name="pay"]');
       if (input && form) {
         input.value = spend.dataset.spendMax;
+        if (form.dataset.dexForm === 'trade') limitEdit = side === 'buy' ? 'total' : 'amount';
         if (form.dataset.dexForm === 'swap') paintSwapQuote(form);
         else updateEstimate();
       }
@@ -2606,6 +2738,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const sideBtn = el.closest<HTMLButtonElement>('button[data-side]');
     if (sideBtn?.dataset.side === 'buy' || sideBtn?.dataset.side === 'sell') {
       side = sideBtn.dataset.side;
+      limitEdit = 'amount';
       invalidatePreview();
       render();
       return;
@@ -2666,7 +2799,13 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   root.addEventListener('input', (ev) => {
     const target = ev.target as HTMLElement;
-    if (target instanceof HTMLInputElement && target.name === 'price' && target.closest('[data-dex-form="trade"]')) priceTouched = true;
+    if (target instanceof HTMLInputElement && target.closest('[data-dex-form="trade"]')) {
+      if (target.name === 'price') {
+        priceTouched = true;
+        limitEdit = 'price';
+      } else if (target.name === 'pay') limitEdit = side === 'buy' ? 'total' : 'amount';
+      else if (target.name === 'receive') limitEdit = side === 'buy' ? 'amount' : 'total';
+    }
     if (target.closest('[data-dex-form="trade"]')) updateEstimate();
     const swap = target.closest<HTMLFormElement>('[data-dex-form="swap"]');
     if (swap) paintSwapQuote(swap);
@@ -2823,6 +2962,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       pairSeq += 1;
       const seq = pairSeq;
       priceTouched = false;
+      limitEdit = 'amount';
       book = null;
       bookIsLive = false;
       bookErr = '';
