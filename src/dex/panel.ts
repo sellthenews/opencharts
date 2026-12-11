@@ -190,7 +190,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let side: 'buy' | 'sell' = 'buy';
   let orderType: 'limit' | 'market' = 'limit';
   let swapOrder: SwapOrderType = 'market';
-  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null; watch: Asset[] } | null = null;
+  let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null; watch: Asset[]; signLine: string } | null = null;
   let reviewSeq = 0;
   let signNote = '';
   let signing = false;
@@ -752,12 +752,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       ? `<p class="dex-note">${escapeHtml(t('dex.lineReserve', { n: fmt(reserveN), code: NATIVE[ledger] }))}</p>
       <button type="button" class="dex-sign" data-trust-sign ${signing || !(s.configured && s.account && !reserveBlocked) ? 'disabled' : ''}>${escapeHtml(t('dex.addLine', { code: code(trust) }))}</button>`
       : `<button type="button" class="dex-sign" data-dex-sign ${signing || !(s.configured && s.account && !blocked && !reserveBlocked) ? 'disabled' : ''}>${escapeHtml(signLabel)}</button>`;
+    const feeLine = preview.signLine ? `<div class="trade-sum">${signRow(preview.signLine)}</div>` : '';
     return `<div class="dex-preview" role="region" aria-label="${escapeHtml(t('dex.preview'))}">
       <h3>${escapeHtml(t('dex.preview'))}</h3>
       <ul>${preview.summary.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
       ${account?.exists ? `<p class="dex-note">Base reserve ${fmt(account.reserveBase)} ${escapeHtml(NATIVE[ledger])} + owner reserve ${fmt(account.reserveInc)} × ${account.ownerCount}. Spendable ${fmt(spendableNative(account.native, account.reserve))} ${escapeHtml(NATIVE[ledger])}.</p>` : ''}
       ${preview.warn.map((w) => `<p class="dex-warn">${escapeHtml(w)}</p>`).join('')}
       <details><summary>JSON</summary><pre>${escapeHtml(JSON.stringify(preview.tx, null, 2))}</pre></details>
+      ${feeLine}
       ${action}
       ${signNote ? `<p class="dex-note">${signNote}</p>` : ''}
     </div>`;
@@ -1968,7 +1970,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     body.querySelector('.dex-preview')?.remove();
   }
 
-  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], orderType: SwapOrderType | 'amm' | 'other' = 'other', trustTokens?: Asset[]): void {
+  function setPreview(tx: TxJson, summary: string[], warn: string[] = [], orderType: SwapOrderType | 'amm' | 'other' = 'other', trustTokens?: Asset[], signLine = ''): void {
     signGen += 1;
     signing = false;
     void cancelPendingXamanSign();
@@ -1976,7 +1978,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const watch = trustTokens ?? [base, quote];
     const trust = needsLine ? missingTrust(watch) : null;
     if (ledger === 'xahau') summary.push(t('dex.netXahau'));
-    preview = { tx, summary, warn, orderType, trust, watch };
+    preview = { tx, summary, warn, orderType, trust, watch, signLine };
     signNote = '';
     render();
     if (tx.TransactionType === 'TrustSet') {
@@ -2317,11 +2319,19 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         [
           `${t('dex.deposit')}: ${fmt(a)} ${code(base)} + ${fmt(b)} ${code(quote)}`,
           t('dex.ammNote'),
-          t('dex.feeByXaman', { code: NATIVE[ledger] }),
           t('xapp.oneSign'),
         ],
         [],
         'amm',
+        undefined,
+        t('dex.signAmmDeposit', {
+          a: shownQty(a),
+          base: code(base),
+          b: shownQty(b),
+          quote: code(quote),
+          fee: networkFeeShown(),
+          native: NATIVE[ledger],
+        }),
       );
     } catch (err) {
       signNote = escapeHtml(err instanceof Error ? err.message : String(err));
@@ -2339,7 +2349,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
     const lp = num(form.querySelector('[name="lp"]'));
     const tx = lp > 0 ? buildAmmWithdraw(addr, base, quote, { lpTokens: lp, lpCurrency: amm.lpCurrency, lpIssuer: amm.lpIssuer }) : buildAmmWithdraw(addr, base, quote, { all: true });
-    setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), t('xapp.oneSign')], [], 'other');
+    const signLine = lp > 0
+      ? t('dex.signAmmWithdraw', { detail: `${shownQty(lp)} LP`, fee: networkFeeShown(), native: NATIVE[ledger] })
+      : t('dex.signAmmWithdrawAll', { fee: networkFeeShown(), native: NATIVE[ledger] });
+    setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), t('xapp.oneSign')], [], 'other', undefined, signLine);
   }
 
   function txLink(hash: string): string {
