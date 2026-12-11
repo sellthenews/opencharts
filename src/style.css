@@ -55,6 +55,14 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* Until the trade script arrives, skip the webfont so it does not share the connection. */
+html.xapp-hold-font {
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.xapp-shell { display: none; }
+html.xapp .xapp-shell { display: contents; }
+
 #app {
   display: flex;
   flex-direction: row;

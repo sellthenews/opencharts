@@ -472,6 +472,40 @@ export async function winnerThenOther(
   return callOne(next, payload, timeoutMs);
 }
 
+const RPC_CACHE_MS = 30_000;
+const RPC_CACHE_METHODS = new Set(['server_info', 'ledger', 'book_offers']);
+const rpcMemory = new Map<string, { at: number; result: Record<string, unknown> }>();
+
+function rpcCacheKey(networkId: string, method: string, params: Record<string, unknown>): string {
+  return `${networkId}:${method}:${JSON.stringify(params)}`;
+}
+
+function readRpcCache(networkId: string, method: string, params: Record<string, unknown>): Record<string, unknown> | null {
+  if (!RPC_CACHE_METHODS.has(method)) return null;
+  const key = rpcCacheKey(networkId, method, params);
+  const now = Date.now();
+  const mem = rpcMemory.get(key);
+  if (mem && now - mem.at < RPC_CACHE_MS) return mem.result;
+  try {
+    const raw = sessionStorage.getItem(`opencharts:rpc:${key}`);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { at: number; result: Record<string, unknown> };
+    if (!saved || now - saved.at >= RPC_CACHE_MS) return null;
+    rpcMemory.set(key, saved);
+    return saved.result;
+  } catch {
+    return null;
+  }
+}
+
+function writeRpcCache(networkId: string, method: string, params: Record<string, unknown>, result: Record<string, unknown>): void {
+  if (!RPC_CACHE_METHODS.has(method)) return;
+  const key = rpcCacheKey(networkId, method, params);
+  const saved = { at: Date.now(), result };
+  rpcMemory.set(key, saved);
+  try { sessionStorage.setItem(`opencharts:rpc:${key}`, JSON.stringify(saved)); } catch { /* private mode */ }
+}
+
 export async function ledgerRpc<T = Record<string, unknown>>(
   network: DexNetwork,
   method: LedgerRpcMethod,
@@ -483,12 +517,17 @@ export async function ledgerRpc<T = Record<string, unknown>>(
   const payload = { method, params: [params] };
   const attempts = Math.max(1, opts?.attempts ?? RPC_ATTEMPTS);
   if (typeof window !== 'undefined') {
+    const cached = readRpcCache(network.id, method, params);
+    if (cached) return cached as T;
     const proxy = workerRpcUrl(network.id);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
       const round = await browserLedgerRound(urls, payload, proxy);
       if (!round.result && winnerUrl) winnerUrl = null;
-      if (round.result) return round.result as T;
+      if (round.result) {
+        writeRpcCache(network.id, method, params, round.result);
+        return round.result as T;
+      }
       lastErr = new Error(round.error || `${network.name} RPC unavailable`);
       if (!round.retryable || attempt === attempts - 1) break;
       ledgerRetryListener?.(attempt + 1);

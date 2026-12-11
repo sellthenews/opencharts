@@ -7,7 +7,10 @@ if (document.documentElement.classList.contains('xapp')) {
   // Paint Trade before the chart bundle shares the connection.
   void import('./xapp-boot')
     .then((mod) => { mod.startXappTrade(); })
-    .finally(() => { void import('./main'); });
+    .finally(() => {
+      document.documentElement.classList.remove('xapp-hold-font');
+      void import('./main');
+    });
 } else {
   void import('./main');
 }

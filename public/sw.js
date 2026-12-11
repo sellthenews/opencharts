@@ -6,11 +6,22 @@
 // by Vite, safe to keep). Cross-origin market-data requests are never
 // intercepted. Scope is "./" so this works at root and subpaths.
 
-const CACHE_ASSETS = 'opencharts-assets-v80';
-const CACHE_PAGES = 'opencharts-pages-v80';
+const CACHE_ASSETS = 'opencharts-assets-v81';
+const CACHE_PAGES = 'opencharts-pages-v81';
 
-// Install does not precache. Hashed chunks are stored only after the page asks for them.
-self.addEventListener('install', () => {
+// Filled at build time with the shell the trade form needs. Empty in dev.
+const PRECACHE = [];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    if (!PRECACHE.length) return;
+    const pages = await caches.open(CACHE_PAGES);
+    const assets = await caches.open(CACHE_ASSETS);
+    const docs = PRECACHE.filter((path) => !path.includes('/assets/'));
+    const files = PRECACHE.filter((path) => path.includes('/assets/'));
+    if (docs.length) await pages.addAll(docs);
+    if (files.length) await assets.addAll(files);
+  })());
   self.skipWaiting();
 });
 
@@ -77,6 +88,19 @@ self.addEventListener('fetch', (event) => {
 
   if (isAlwaysFresh(url)) {
     event.respondWith(fetch(request).catch(() => caches.match(request).then((r) => r || fetch(request))));
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_PAGES);
+      const cached = (await cache.match('./index.html')) || (await cache.match('./'));
+      const fresh = fetch(request).then((res) => {
+        if (res.ok) cache.put('./index.html', res.clone());
+        return res;
+      }).catch(() => cached);
+      return cached || fresh;
+    })());
     return;
   }
 
