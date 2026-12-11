@@ -1103,7 +1103,8 @@ async function serveSite(request: Request, runtime: WorkerRuntime, env?: Env): P
     return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers });
   }
   const incoming = new URL(request.url);
-  const target = `${origin}${incoming.pathname}${incoming.search}`;
+  const path = incoming.pathname === '/support' ? '/support/index.html' : incoming.pathname;
+  const target = `${origin}${path}${incoming.search}`;
   const doFetch = runtime.fetch ?? fetch;
   const upstream = await doFetch(target, {
     method: request.method,
