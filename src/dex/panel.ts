@@ -2344,7 +2344,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         }
       }
       if (gen !== signGen) return;
-      const res = await signWithWallet(ledger, tx, t('dex.addLine', { code: code(token) }));
+      const res = await signWithWallet(ledger, tx);
       if (gen !== signGen) return;
       if (!res.signed) {
         signNote = escapeHtml(t('dex.rejected'));
@@ -2444,7 +2444,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       let res: Awaited<ReturnType<typeof signWithWallet>>;
       try {
         attempted = true;
-        res = await signWithWallet(ledger, tx, pending.summary[0] ?? 'Swapwick');
+        res = await signWithWallet(ledger, tx);
       } catch (err) {
         const detail = err instanceof Error ? { name: err.name, message: err.message, stack: err.stack } : err;
         console.error('Xaman error', detail);
