@@ -32,14 +32,40 @@ export function spendableNative(native: number, reserve: number): number {
   return Math.max(0, native - Math.max(0, reserve));
 }
 
+/**
+ * Most of an asset a form may spend.
+ * Native: balance minus the base and owner reserve, minus one network fee.
+ * Token: the trust-line balance.
+ */
+export function maxSpendable(input: { native: number; reserve: number } | { token: number }, feeDrops = 12): number {
+  if ('token' in input) return Number.isFinite(input.token) ? Math.max(0, input.token) : 0;
+  const freeDrops = Math.floor((spendableNative(input.native, input.reserve) + 1e-12) * 1_000_000);
+  const fee = Number.isFinite(feeDrops) ? Math.max(0, Math.floor(feeDrops)) : 0;
+  return Math.max(0, freeDrops - fee) / 1_000_000;
+}
+
 /** Native XRP this transaction sends, including its fee, in XRP not drops. */
-export function nativeOutXrp(tx: { Fee?: unknown; TakerPays?: unknown; Amount?: unknown; SendMax?: unknown; TransactionType?: unknown }): number {
-  let drops = 0;
-  if (typeof tx.Fee === 'string' || typeof tx.Fee === 'number') drops += Number(tx.Fee);
-  if (typeof tx.TakerPays === 'string') drops += Number(tx.TakerPays);
-  if (tx.TransactionType === 'Payment' && typeof tx.Amount === 'string') drops += Number(tx.Amount);
-  if (typeof tx.SendMax === 'string') drops += Number(tx.SendMax);
-  return Number.isFinite(drops) && drops > 0 ? drops / 1_000_000 : 0;
+function dropsOf(value: unknown): number {
+  if (typeof value !== 'string' && typeof value !== 'number') return 0;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * Native the account pays. On OfferCreate that is TakerGets (what the creator gives),
+ * never TakerPays (what the creator receives). A payment spends SendMax when set,
+ * otherwise Amount when that amount is native.
+ */
+export function nativeOutXrp(tx: { Fee?: unknown; TakerGets?: unknown; TakerPays?: unknown; Amount?: unknown; SendMax?: unknown; TransactionType?: unknown }): number {
+  let drops = dropsOf(tx.Fee);
+  if (tx.TransactionType === 'OfferCreate') {
+    drops += dropsOf(tx.TakerGets);
+  } else if (dropsOf(tx.SendMax) > 0) {
+    drops += dropsOf(tx.SendMax);
+  } else if (tx.SendMax == null) {
+    drops += dropsOf(tx.Amount);
+  }
+  return drops > 0 ? drops / 1_000_000 : 0;
 }
 
 export interface OpenOffer {

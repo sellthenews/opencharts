@@ -18,7 +18,7 @@ import {
 } from '../src/dex/tx.ts';
 import { depthCurve, estimateFill, levelsFromOffers, spread } from '../src/dex/book.ts';
 import { lookalikeWarning } from '../src/dex/issuers.ts';
-import { HISTORY_PAGE, mergeHistoryPages, nativeOutXrp, spendableNative, type HistoryRow } from '../src/dex/account.ts';
+import { HISTORY_PAGE, maxSpendable, mergeHistoryPages, nativeOutXrp, spendableNative, type HistoryRow } from '../src/dex/account.ts';
 
 const ACC = 'rJJKbp9fXL9AR4kZwVzHLNkUCvY7D1kjCa';
 const RLUSD = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
@@ -52,6 +52,39 @@ test('history pages stay at 20 and a scrolled page does not repeat a hash', () =
   const row = (hash: string): HistoryRow => ({ hash, type: 'Payment', result: 'tesSUCCESS', time: 1, summary: hash });
   const merged = mergeHistoryPages([row('a'), row('b')], [row('b'), row('c'), row('')]);
   assert.deepEqual(merged.map((item) => item.hash), ['a', 'b', 'c']);
+});
+
+test('a sell cannot spend more native than the reserve and fee leave free', () => {
+  // rfA7… at ledger 108912538: 9.069673 XRP, reserve 1 + 0.2×36, fee 12 drops.
+  const max = maxSpendable({ native: 9.069673, reserve: 8.2 });
+  assert.equal(max, 0.869661);
+  const sell = buildOffer({
+    ledger: 'xrpl',
+    account: ACC,
+    side: 'sell',
+    base: { currency: 'XRP' },
+    quote: RLUSD,
+    size: 1,
+    price: 0.77645768,
+    type: 'limit',
+  });
+  assert.equal(nativeOutXrp(sell), 1);
+  assert.ok(nativeOutXrp(sell) > max);
+  assert.ok(Math.abs(max * 0.77645768 - 0.675358) < 0.001);
+  const buy = buildOffer({
+    ledger: 'xrpl',
+    account: ACC,
+    side: 'buy',
+    base: { currency: 'XRP' },
+    quote: RLUSD,
+    size: 1,
+    price: 0.78,
+    type: 'limit',
+  });
+  assert.equal(nativeOutXrp(buy), 0);
+  assert.equal(nativeOutXrp({ TransactionType: 'Payment', Amount: '1000000', SendMax: { currency: 'RLUSD', value: '1' } }), 0);
+  assert.equal(maxSpendable({ token: 15.225 }), 15.225);
+  assert.equal(maxSpendable({ token: 0 }), 0);
 });
 
 test('cancel, trust line, swap, AMM and expiry', () => {

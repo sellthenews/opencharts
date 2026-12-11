@@ -4792,6 +4792,8 @@ html[data-mode="dex"] .sym-source {
 .pay-stack { position: relative; display: flex; flex-direction: column; gap: 24px; }
 .pay-card { background: #121826; border: 1px solid #1f2937; border-radius: 16px; padding: 12px; }
 .pay-label, .pay-bal { color: #94a3b8; font-size: 12px; }
+[data-spend-note]:empty { display: none; }
+.spend-max { display: block; margin: 4px 0 0; padding: 0; border: 0; background: none; color: #2dd4bf; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
 .pay-row { display: flex; align-items: center; gap: 8px; }
 .pay-row input { position: relative; z-index: 1; pointer-events: auto; flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font-size: 28px; font-weight: 700; }
 .token-pill, .token-pill select { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid #1f2937; background: #0b0f17; color: #fff; padding: 6px 10px; }
