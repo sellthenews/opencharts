@@ -6,8 +6,8 @@
 // by Vite, safe to keep). Cross-origin market-data requests are never
 // intercepted. Scope is "./" so this works at root and subpaths.
 
-const CACHE_ASSETS = 'opencharts-assets-v99';
-const CACHE_PAGES = 'opencharts-pages-v99';
+const CACHE_ASSETS = 'opencharts-assets-v100';
+const CACHE_PAGES = 'opencharts-pages-v100';
 
 // Filled at build time with the shell the trade form needs. Empty in dev.
 const PRECACHE = [];
@@ -47,6 +47,53 @@ function isAlwaysFresh(url) {
   return /\/(version\.json|sw\.js|manifest\.webmanifest|amm-rank\.json|token-snapshot\.json|book-snapshot\.json)$/i.test(url.pathname);
 }
 
+function isSupportPage(url) {
+  return /\/support\/?$/i.test(url.pathname) || /\/support\/index\.html$/i.test(url.pathname);
+}
+
+function supportUnavailable(status) {
+  return new Response('Support page is unavailable.', {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+// Navigation requests are redirect:manual. /support answers 301 to /support/,
+// and returning that opaqueredirect response leaves the WebView loading forever.
+// A separate GET follows the redirect and must never be swapped for the app shell.
+async function supportNavigation(request) {
+  const cache = await caches.open(CACHE_PAGES);
+  const timer = new AbortController();
+  const timeout = setTimeout(() => timer.abort(), 8000);
+  try {
+    const fresh = await fetch(new Request(request.url, {
+      method: 'GET',
+      redirect: 'follow',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    }), { signal: timer.signal });
+    if (fresh.type === 'opaqueredirect' || fresh.status === 0 || !fresh.ok) {
+      throw new Error('support redirect');
+    }
+    // A followed 301 stays flagged as redirected. Handing that response to a
+    // navigation (redirect:manual) fails the load. Copy it into a plain 200.
+    const headers = new Headers(fresh.headers);
+    headers.delete('location');
+    const clean = new Response(await fresh.arrayBuffer(), {
+      status: fresh.status,
+      statusText: fresh.statusText,
+      headers,
+    });
+    try { await cache.put(request.url, clean.clone()); } catch { /* ignore a cache miss on the way out */ }
+    return clean;
+  } catch {
+    const cached = await cache.match(request.url);
+    return cached || supportUnavailable(504);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function networkFirst(request, cacheName) {
   try {
     const fresh = await fetch(request);
@@ -58,7 +105,7 @@ async function networkFirst(request, cacheName) {
   } catch (err) {
     const cached = await caches.match(request);
     if (cached) return cached;
-    if (request.mode === 'navigate') {
+    if (request.mode === 'navigate' && !isSupportPage(new URL(request.url))) {
       const scope = self.registration.scope;
       const fallback =
         (await caches.match(new URL('./', scope))) ||
@@ -85,6 +132,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/cdn-cgi/')) return;
+
+  if (request.mode === 'navigate' && isSupportPage(url)) {
+    event.respondWith(supportNavigation(request));
+    return;
+  }
 
   if (isAlwaysFresh(url)) {
     event.respondWith(fetch(request).catch(() => caches.match(request).then((r) => r || fetch(request))));
