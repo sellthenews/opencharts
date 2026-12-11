@@ -1,0 +1,17 @@
+# Edge cache for the default XRPL and Xahau book. No secrets.
+# Deploy from this directory: npx wrangler deploy
+# See DEPLOY.md for the account, name, and route to fill in.
+
+name = "swapwick-edge"
+main = "index.ts"
+compatibility_date = "2025-09-01"
+
+# account_id = ""  # wrangler fills this on the operator's machine; do not commit
+
+[vars]
+CACHE_SECONDS = "20"
+
+# Same-origin route, once the zone is on this account. Leave commented until then.
+# [[routes]]
+# pattern = "swapwick.com/edge/*"
+# zone_name = "swapwick.com"
