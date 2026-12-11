@@ -49,14 +49,13 @@ function openLegalOverlay(title: string, href: string): void {
 const XAPP_TAB_KEY = 'opencharts:xapp-tab';
 type XappPanel = 'trade' | 'chart' | 'tokens' | 'stars' | 'activity';
 
-function readXappPanel(): XappPanel {
-  try {
-    const raw = localStorage.getItem(XAPP_TAB_KEY);
-    if (raw === 'chart' || raw === 'tokens' || raw === 'stars' || raw === 'activity' || raw === 'trade') return raw;
-  } catch {
-    /* ignore */
-  }
-  return 'trade';
+/** Every launch opens Trade. Activity, the chart, and the lists fill in after that. */
+function startOnTrade(): void {
+  setXappPanel('trade');
+  window.setTimeout(() => {
+    if (!xappActive() || document.documentElement.dataset.xappTab !== 'trade') return;
+    document.dispatchEvent(new CustomEvent('opencharts:xapp-background'));
+  }, 700);
 }
 
 function clickControl(selector: string): void {
@@ -171,12 +170,12 @@ export function initXappChrome(): void {
     if (panel === 'trade' || panel === 'chart' || panel === 'tokens' || panel === 'stars' || panel === 'activity') setXappPanel(panel);
   });
   document.addEventListener('opencharts:xapp-hydrated', () => {
-    if (xappActive()) setXappPanel(readXappPanel());
+    if (xappActive()) startOnTrade();
   });
   document.addEventListener('focusin', liftFocusedField);
   window.visualViewport?.addEventListener('resize', liftFocusedField);
   window.addEventListener('resize', placeXappFrame);
-  setXappPanel(readXappPanel());
+  startOnTrade();
   const support = 'https://x.com/swapwick';
   document.addEventListener('click', (ev) => {
     if (!xappActive()) return;
