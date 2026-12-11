@@ -244,6 +244,12 @@ export class WatchlistPanel {
     private readonly onRequestAdd?: () => void,
   ) {
     this.state = loadWatchState();
+    document.addEventListener('opencharts:dex-network', () => {
+      this.heldPairs = null;
+      this.heldLedger = '';
+      this.render();
+      if (this.heldAccount) void this.syncHeldTokens(this.heldAccount, true);
+    });
     document.addEventListener('opencharts:list-mode', (ev) => {
       const mode = (ev as CustomEvent<string>).detail;
       this.listMode = mode === 'stars' ? 'stars' : 'all';

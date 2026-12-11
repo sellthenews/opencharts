@@ -251,6 +251,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const tabRow = root.querySelector<HTMLElement>('.dex-tabs');
     if (tabRow) tabRow.hidden = xappActivity;
     const inXapp = xappActive();
+    const netRow = root.querySelector<HTMLElement>('.dex-net');
+    if (netRow) netRow.hidden = inXapp;
     foot.hidden = inXapp;
     foot.textContent = inXapp ? '' : t('dex.footNote');
     paintXaman();

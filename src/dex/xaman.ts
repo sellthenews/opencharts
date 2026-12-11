@@ -162,7 +162,7 @@ async function ensureSdk(): Promise<XummLike | null> {
   sdk.on('retrieved', () => void refresh());
   sdk.on('networkswitch', (...args: unknown[]) => {
     const data = (args[0] ?? {}) as Record<string, unknown>;
-    observeXamanNetwork(data.networkType ?? data.network ?? data.nodetype, data.networkId ?? data.networkid);
+    observeXamanNetwork(data.networkType ?? data.network ?? data.nodetype, data.networkId ?? data.networkid, data.nodewss ?? data.nodeWss);
   });
   sdk.on('logout', () => {
     if (!inXapp()) forgetDesktopAccount();
@@ -188,6 +188,7 @@ export interface XamanOtt {
   accountaccess?: string;
   nodetype?: string;
   networkid?: number;
+  nodewss?: string;
   locale?: string;
   language?: string;
   account_info?: { account?: string };
@@ -203,13 +204,18 @@ export function accountFromXamanOtt(ott: XamanOtt | null | undefined): string | 
 /** The xApp OTT names the ledger. Testnet and Devnet are not treated as XRPL mainnet. */
 export type XamanNetworkKind = 'xrpl' | 'xahau' | 'testnet' | 'devnet';
 
-export function ledgerFromXamanNetwork(nodetype: unknown, networkId: unknown): XamanNetworkKind | null {
+export function ledgerFromXamanNetwork(nodetype: unknown, networkId: unknown, nodewss?: unknown): XamanNetworkKind | null {
   const name = String(nodetype ?? '').toUpperCase();
-  if (name.includes('TESTNET')) return 'testnet';
-  if (name.includes('DEVNET')) return 'devnet';
-  const id = Number(networkId);
-  if (id === 21337 || name.includes('XAHAU')) return 'xahau';
-  if (name.includes('MAINNET') || name.includes('XRPL')) return 'xrpl';
+  const socket = String(nodewss ?? '').toLowerCase();
+  if (name.includes('TESTNET') || socket.includes('testnet')) return 'testnet';
+  if (name.includes('DEVNET') || socket.includes('devnet') || socket.includes('altnet')) return 'devnet';
+  const id = typeof networkId === 'number'
+    ? networkId
+    : typeof networkId === 'string' && networkId.trim() !== ''
+      ? Number(networkId)
+      : NaN;
+  if (id === 21337 || name.includes('XAHAU') || socket.includes('xahau')) return 'xahau';
+  if (id === 0 || name.includes('MAINNET') || name.includes('XRPL') || /xrpl|ripple\.com/.test(socket)) return 'xrpl';
   return null;
 }
 
@@ -245,8 +251,8 @@ function publishXappLedger(ledger: 'xrpl' | 'xahau'): void {
   for (const fn of blockListeners) fn(null);
 }
 
-function observeXamanNetwork(nodetype: unknown, networkId: unknown): void {
-  const kind = ledgerFromXamanNetwork(nodetype, networkId);
+function observeXamanNetwork(nodetype: unknown, networkId: unknown, nodewss?: unknown): void {
+  const kind = ledgerFromXamanNetwork(nodetype, networkId, nodewss);
   if (kind === 'xrpl' || kind === 'xahau') {
     publishXappLedger(kind);
     return;
@@ -288,7 +294,7 @@ export async function initXaman(): Promise<void> {
         state.account = accountFromXamanOtt(ott) || (CLASSIC_ADDRESS_RE.test(fromUser) ? fromUser : null);
         const networkType = (await ready.user.networkType) ?? ott?.nodetype;
         const networkId = (await ready.user.networkId) ?? ott?.networkid;
-        observeXamanNetwork(networkType, networkId);
+        observeXamanNetwork(networkType ?? ott?.nodetype, networkId ?? ott?.networkid, ott?.nodewss);
         const store = (ready as XummLike & { userstore?: { get: (key: string) => Promise<unknown>; set: (key: string, value: unknown) => Promise<unknown> } }).userstore ?? null;
         rememberXappUserStore(store);
         if (state.account && store) {

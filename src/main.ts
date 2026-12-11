@@ -2022,8 +2022,9 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
 });
 
   onXappLedger((id) => {
-    if (lookupDexPair(pairId)?.networkId === id) return;
     saveDexNetworkId(id);
+    document.dispatchEvent(new CustomEvent('opencharts:dex-network', { detail: id }));
+    if (lookupDexPair(pairId)?.networkId === id) return;
     const ref = defaultPairFor(id);
     if (ref) applySelection('dex', ref.id, true);
   });
