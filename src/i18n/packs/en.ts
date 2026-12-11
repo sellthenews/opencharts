@@ -178,6 +178,7 @@ export const messages: Record<string, string> = {
     'toolbar.openSource': 'Open source (AGPL-3.0)',
     'toolbar.sourceCode': 'Source code (GitHub)',
     'toolbar.privacy': 'Privacy',
+    'toolbar.support': 'Support',
     'toolbar.dataFrom': 'Data:',
     'toolbar.language': 'Language',
     'tools.aria': 'Drawing tools',

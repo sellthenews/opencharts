@@ -180,7 +180,6 @@ export function initXappChrome(): void {
   window.visualViewport?.addEventListener('resize', liftFocusedField);
   window.addEventListener('resize', placeXappFrame);
   startOnTrade();
-  const support = 'https://x.com/swapwick';
   document.addEventListener('click', (ev) => {
     if (!xappActive()) return;
     const hit = (ev.target as HTMLElement).closest<HTMLElement>('[data-xapp-legal]');
@@ -188,7 +187,7 @@ export function initXappChrome(): void {
     if (!kind) return;
     if (kind === 'privacy') openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
     else if (kind === 'terms') openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
-    else if (kind === 'support') void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(support));
+    else if (kind === 'support') openLegalOverlay('Support', new URL('./support/', location.href).href);
   });
   document.addEventListener(
     'click',
@@ -204,9 +203,10 @@ export function initXappChrome(): void {
       }
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
       const sameHost = url.host === location.host;
-      if (sameHost && (url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/terms.html'))) {
+      if (sameHost && (url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/terms.html') || url.pathname.endsWith('/support') || url.pathname.endsWith('/support/'))) {
         ev.preventDefault();
-        openLegalOverlay(url.pathname.endsWith('/terms.html') ? 'Terms' : 'Privacy', url.href);
+        const title = url.pathname.endsWith('/terms.html') ? 'Terms' : url.pathname.includes('/support') ? 'Support' : 'Privacy';
+        openLegalOverlay(title, url.href);
         return;
       }
       if (sameHost && link.target !== '_blank') return;
