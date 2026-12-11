@@ -11,6 +11,8 @@ import { candlesFromOhlcvList, geckoTimeframe, poolFromGecko } from '../src/sour
 import { dex, parseDexPairId } from '../src/sources/dex';
 import { displayPairName } from '../src/sources/catalog';
 import { formatOhlcPrice, priceDecimals } from '../src/ohlc-legend';
+import { buildOffer, OFFER_FLAGS } from '../src/dex/tx';
+import { executionPrice } from '../src/dex/swap-exec';
 
 test('getDexNetwork lists XRPL AMM and Xahau books only', () => {
   assert.equal(getDexNetwork('xrpl')?.kind, 'amm');
@@ -537,4 +539,41 @@ test('mergeDexPairs dedupes the AMM XRP/RLUSD entry and the GeckoTerminal pool',
   const merged = mergeDexPairs([amm], [gt]);
   assert.equal(merged.length, 1);
   assert.equal(merged[0]?.id, amm.id);
+});
+
+test('a market sell is immediate-or-cancel and cannot fill below the slipped price', () => {
+  const quoted = 0.5;
+  const worst = executionPrice('sell', quoted, 0.01, 'market');
+  assert.equal(worst, quoted * 0.99);
+  const tx = buildOffer({
+    ledger: 'xrpl',
+    account: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh',
+    side: 'sell',
+    base: { currency: 'XRP' },
+    quote: { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' },
+    size: 10,
+    price: worst,
+    type: 'market',
+  });
+  assert.equal(tx.Flags, OFFER_FLAGS.immediateOrCancel | OFFER_FLAGS.sell);
+  assert.equal(tx.TakerGets, '10000000');
+  const pays = tx.TakerPays as { value: string };
+  assert.ok(Math.abs(Number(pays.value) - 4.95) < 1e-9);
+});
+
+test('a limit sell rests at its price and will not take less', () => {
+  const tx = buildOffer({
+    ledger: 'xrpl',
+    account: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh',
+    side: 'sell',
+    base: { currency: 'XRP' },
+    quote: { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' },
+    size: 10,
+    price: 0.5,
+    type: 'limit',
+  });
+  assert.equal(tx.Flags, OFFER_FLAGS.sell);
+  assert.equal(Number(tx.Flags) & OFFER_FLAGS.immediateOrCancel, 0);
+  const pays = tx.TakerPays as { value: string };
+  assert.ok(Math.abs(Number(pays.value) - 5) < 1e-9);
 });

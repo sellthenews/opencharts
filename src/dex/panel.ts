@@ -157,6 +157,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let holdPage = 0;
   const holdPageSize = 15;
   let book: OrderBook | null = null;
+  let bookIsLive = false;
   let bookErr = '';
   let visible = false;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -347,27 +348,36 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     paintPair();
   }
 
-  async function loadBook(): Promise<void> {
+  /** Live book only. The published snapshot is for the first paint, not a later quote. */
+  async function refreshLiveBook(): Promise<void> {
     const seq = pairSeq;
-    const snap = await snapshotOrderBook(base, quote);
-    if (seq !== pairSeq) return;
-    if (snap) {
-      book = snap;
-      bookErr = '';
-      refreshBookView();
-    }
-    await afterCandleLoad();
-    if (seq !== pairSeq) return;
     try {
-      const next = await fetchOrderBook(ledger, base, quote);
+      const next = await fetchOrderBook(ledger, base, quote, 60, true);
       if (seq !== pairSeq) return;
       book = next;
       bookErr = '';
+      bookIsLive = true;
+      refreshBookView();
     } catch (err) {
       if (seq !== pairSeq) return;
       bookErr = err instanceof Error ? err.message : String(err);
     }
-    refreshBookView();
+  }
+
+  async function loadBook(): Promise<void> {
+    const seq = pairSeq;
+    if (!bookIsLive) {
+      const snap = await snapshotOrderBook(base, quote);
+      if (seq !== pairSeq) return;
+      if (snap && !bookIsLive) {
+        book = snap;
+        bookErr = '';
+        refreshBookView();
+      }
+    }
+    await afterCandleLoad();
+    if (seq !== pairSeq) return;
+    await refreshLiveBook();
   }
 
   async function loadAccount(): Promise<void> {
@@ -661,7 +671,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     const ref = side === 'buy' ? s.ask : s.bid;
     const priceCard = orderType === 'limit'
       ? `<div class="pay-card"><div class="pay-label">${escapeHtml(t('dex.price'))} (${escapeHtml(code(quote))})</div><div class="pay-row"><input name="price" inputmode="decimal" autocomplete="off" value="${ref != null ? formatAmountInput(ref, 8) : ''}" /></div></div>`
-      : '<input type="hidden" name="slip" value="0.5" />';
+      : '<input type="hidden" name="slip" value="1" />';
     const gate = trustGate([base, quote]);
     return `<form class="trade-form" data-dex-form="trade" novalidate>
       ${gate.html}
@@ -1589,7 +1599,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       if (market && market > 0 && price && price > 0) rows.push(line(t('dex.impact'), `${priceImpactPct(market, price).toFixed(2)}%`));
       if (size > 0 && price && price > 0) {
         const received = side === 'buy' ? size : size * price;
-        const haircut = orderType === 'market' ? 0.995 : 1;
+        const haircut = orderType === 'market' ? 0.99 : 1;
         const minGet = received * haircut;
         if (minGet > 0) rows.push(line(t('dex.minReceive'), `${fmt(minGet)} ${code(side === 'buy' ? base : quote)}`));
       }
@@ -1740,12 +1750,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
+    await refreshLiveBook();
+    form = body.querySelector<HTMLFormElement>('[data-dex-form="trade"]') ?? form;
     const pay = num(form.querySelector('[name="pay"]'));
     let price: number;
     const warn: string[] = [];
     if (orderType === 'limit') price = num(form.querySelector('[name="price"]'));
     else {
-      const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 0.5)) / 100;
+      const slip = Math.max(0, Math.min(50, num(form.querySelector('[name="slip"]')) || 1)) / 100;
       const guess = book ? (side === 'buy' ? spread(book).ask : spread(book).bid) : null;
       const sizeGuess = side === 'sell' ? pay : guess && guess > 0 ? pay / guess : NaN;
       const fill = book && sizeGuess > 0 ? estimateFill(book, side, sizeGuess) : null;
@@ -1796,6 +1808,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       render();
       return;
     }
+    await refreshLiveBook();
+    form = body.querySelector<HTMLFormElement>('[data-dex-form="swap"]') ?? form;
     const pay = num(form.querySelector('[name="pay"]'));
     const receive = num(form.querySelector('[name="receive"]'));
     const slipPct = num(form.querySelector('[name="slip"]'));
@@ -2432,6 +2446,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       const seq = pairSeq;
       priceTouched = false;
       book = null;
+      bookIsLive = false;
       bookErr = '';
       flags = [];
       invalidatePreview();
