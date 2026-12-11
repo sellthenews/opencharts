@@ -18,7 +18,7 @@ import {
 } from '../src/dex/tx.ts';
 import { depthCurve, estimateFill, levelsFromOffers, spread } from '../src/dex/book.ts';
 import { lookalikeWarning } from '../src/dex/issuers.ts';
-import { nativeOutXrp, spendableNative } from '../src/dex/account.ts';
+import { HISTORY_PAGE, mergeHistoryPages, nativeOutXrp, spendableNative, type HistoryRow } from '../src/dex/account.ts';
 
 const ACC = 'rJJKbp9fXL9AR4kZwVzHLNkUCvY7D1kjCa';
 const RLUSD = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
@@ -45,6 +45,13 @@ test('limit buy and market sell offers', () => {
   assert.equal(sell.NetworkID, 21337);
   assert.deepEqual(sell.TakerGets, { currency: 'EVR', issuer: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8', value: '2' });
   assert.equal(sell.TakerPays, '6000000');
+});
+
+test('history pages stay at 20 and a scrolled page does not repeat a hash', () => {
+  assert.equal(HISTORY_PAGE, 20);
+  const row = (hash: string): HistoryRow => ({ hash, type: 'Payment', result: 'tesSUCCESS', time: 1, summary: hash });
+  const merged = mergeHistoryPages([row('a'), row('b')], [row('b'), row('c'), row('')]);
+  assert.deepEqual(merged.map((item) => item.hash), ['a', 'b', 'c']);
 });
 
 test('cancel, trust line, swap, AMM and expiry', () => {

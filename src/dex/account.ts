@@ -140,13 +140,27 @@ function fmtAmount(a: LedgerAmount | undefined, native: string): string {
   return `${Number(v.value.toPrecision(6))} ${decodeXrplCurrency(v.currency)}`;
 }
 
-/** Recent DEX-related transactions of an account. */
-export async function fetchHistory(ledger: LedgerId, account: string, limit = 40): Promise<HistoryRow[]> {
+/** First screen of history. Further rows load as the list scrolls. */
+export const HISTORY_PAGE = 20;
+
+/** Append a page, dropping a hash that is already on screen. */
+export function mergeHistoryPages(prev: HistoryRow[], next: HistoryRow[]): HistoryRow[] {
+  const seen = new Set(prev.map((row) => row.hash));
+  return prev.concat(next.filter((row) => row.hash && !seen.has(row.hash)));
+}
+
+/**
+ * One page of DEX-related transactions.
+ * The call uses the full-history nodes (xrplcluster, then xrpl.ws). A recent-history node cannot serve this.
+ */
+export async function fetchHistory(ledger: LedgerId, account: string, limit = HISTORY_PAGE, marker?: unknown): Promise<{ rows: HistoryRow[]; marker?: unknown }> {
   const n = net(ledger);
-  const res = await ledgerRpc<{ transactions?: Array<{ tx?: Record<string, unknown>; tx_json?: Record<string, unknown>; hash?: string; meta?: { TransactionResult?: string; delivered_amount?: LedgerAmount } }> }>(
+  const params: Record<string, unknown> = { account, limit, ledger_index_min: -1, ledger_index_max: -1, forward: false, binary: false };
+  if (marker != null) params.marker = marker;
+  const res = await ledgerRpc<{ transactions?: Array<{ tx?: Record<string, unknown>; tx_json?: Record<string, unknown>; hash?: string; meta?: { TransactionResult?: string; delivered_amount?: LedgerAmount } }>; marker?: unknown }>(
     n,
     'account_tx',
-    { account, limit, ledger_index_min: -1, ledger_index_max: -1, forward: false },
+    params,
   );
   const rows: HistoryRow[] = [];
   for (const item of res.transactions ?? []) {
@@ -172,7 +186,7 @@ export async function fetchHistory(ledger: LedgerId, account: string, limit = 40
       summary,
     });
   }
-  return rows;
+  return { rows, marker: res.marker };
 }
 
 export interface PathQuote {
