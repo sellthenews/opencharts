@@ -1076,6 +1076,10 @@ async function dispatch(request: Request, runtime: WorkerRuntime = {}, env?: Env
   }
 }
 
+function isSupportPath(pathname: string): boolean {
+  return pathname === '/support' || pathname === '/support/' || pathname === '/support/index.html';
+}
+
 function pagesOrigin(env?: Env): string | null {
   const raw = (env?.PAGES_ORIGIN ?? '').trim();
   if (!raw) return null;
@@ -1103,16 +1107,37 @@ async function serveSite(request: Request, runtime: WorkerRuntime, env?: Env): P
     return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers });
   }
   const incoming = new URL(request.url);
-  const path = incoming.pathname === '/support' ? '/support/index.html' : incoming.pathname;
-  const target = `${origin}${path}${incoming.search}`;
   const doFetch = runtime.fetch ?? fetch;
+  const pageHeaders = {
+    Accept: request.headers.get('Accept') ?? 'text/html,application/xhtml+xml,*/*',
+    'User-Agent': UA,
+  };
+  if (isSupportPath(incoming.pathname)) {
+    const manual = { method: request.method, redirect: 'manual' as const, headers: pageHeaders };
+    let upstream = await doFetch(`${origin}/support/index.html${incoming.search}`, manual);
+    if (upstream.status >= 300 && upstream.status < 400) {
+      upstream = await doFetch(`${origin}/support/${incoming.search}`, manual);
+    }
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const headers = new Headers({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      applyPageSecurityHeaders(headers);
+      return new Response(request.method === 'HEAD' ? null : 'Support page is unavailable.', { status: 502, headers });
+    }
+    const headers = new Headers(upstream.headers);
+    headers.delete('set-cookie');
+    headers.delete('location');
+    applyPageSecurityHeaders(headers);
+    return new Response(request.method === 'HEAD' ? null : upstream.body, {
+      status: upstream.ok ? 200 : upstream.status,
+      statusText: upstream.statusText,
+      headers,
+    });
+  }
+  const target = `${origin}${incoming.pathname}${incoming.search}`;
   const upstream = await doFetch(target, {
     method: request.method,
     redirect: 'follow',
-    headers: {
-      Accept: request.headers.get('Accept') ?? 'text/html,application/xhtml+xml,*/*',
-      'User-Agent': UA,
-    },
+    headers: pageHeaders,
   });
   const headers = new Headers(upstream.headers);
   headers.delete('set-cookie');
