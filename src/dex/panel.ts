@@ -1526,15 +1526,18 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         roi: hit?.roiPct ?? null,
       });
     }
-    const visible = rows.filter((row) => !hideZero || Math.abs(row.amount) > 1e-12);
+    const isNativeRow = (row: Row) => isNativeCode(row.currency, row.issuer, native) || isNativeCode(row.name, row.issuer, native);
+    // Hide-zero must not drop XRP/XAH. The native row stays first even when its value is below every token.
+    const visible = rows.filter((row) => isNativeRow(row) || !hideZero || Math.abs(row.amount) > 1e-12);
     const known = visible.reduce((sum, row) => sum + (row.xrp ?? 0), 0);
-    visible.sort((a, b) => {
+    const rest = visible.filter((row) => !isNativeRow(row));
+    rest.sort((a, b) => {
       if (a.xrp == null && b.xrp == null) return a.name.localeCompare(b.name);
       if (a.xrp == null) return 1;
       if (b.xrp == null) return -1;
       return b.xrp - a.xrp || a.name.localeCompare(b.name);
     });
-    const ordered = pinNativeFirst(visible, (row) => isNativeCode(row.name, row.issuer, native));
+    const ordered = [...visible.filter(isNativeRow), ...rest];
     const pages = Math.max(1, Math.ceil(visible.length / holdPageSize));
     if (holdPage >= pages) holdPage = 0;
     const slice = ordered.slice(holdPage * holdPageSize, holdPage * holdPageSize + holdPageSize);
