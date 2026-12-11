@@ -126,6 +126,22 @@ export function invertCandles<T extends { open: number; high: number; low: numbe
   return out;
 }
 
+/**
+ * USD paid for 1 XAH. The Xahau data API stores `rate` as XAH per USD (~131)
+ * and the amounts as USD (`base_amount`) and XAH (`counter_amount`).
+ */
+export function usdPerXahFromExchange(row: { base_amount?: unknown; counter_amount?: unknown; rate?: unknown }): number | null {
+  const base = Number(row.base_amount);
+  const counter = Number(row.counter_amount);
+  if (base > 0 && counter > 0) {
+    const price = base / counter;
+    if (Number.isFinite(price) && price > 0) return price;
+  }
+  const rate = Number(row.rate);
+  if (rate > 0 && Number.isFinite(rate)) return 1 / rate;
+  return null;
+}
+
 const RLUSD_ISSUER = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
 const RLUSD_HEX = '524C555344000000000000000000000000000000';
 const RLUSD_AMM = 'rhWTXC2m2gGGA9WozUaoMm6kLAVPb1tcS3';
@@ -181,7 +197,7 @@ function bookPair(
 
 const RLUSD_ADDR = `${RLUSD_HEX}.${RLUSD_ISSUER}_XRP`;
 
-/** Default XRPL chart: kept as the AMM id so existing bookmarks and tests stay valid. */
+/** Default XRPL chart: XRP priced in RLUSD. GeckoTerminal's pool is RLUSD/XRP (~1.31 XRP per RLUSD), so candles are inverted to RLUSD per XRP (~0.77). */
 export const XRPL_DEFAULT_PAIR: DexPairRef = {
   id: `amm:xrpl:${RLUSD_AMM}`,
   networkId: 'xrpl',
@@ -196,7 +212,8 @@ export const XRPL_DEFAULT_PAIR: DexPairRef = {
   invert: true,
 };
 
-export const XAHAU_DEFAULT_PAIR: DexPairRef = bookPair('xahau', 'XAH', 'EVR', EVR_ISSUER);
+/** Most liquid on-ledger Xahau USD: GateHub USD. The chart is XAH priced in USD, not XAH per USD. */
+export const XAHAU_DEFAULT_PAIR: DexPairRef = bookPair('xahau', 'XAH', 'USD', GATEHUB, 'XAH/USD');
 
 export const ETH_DEFAULT_PAIR: DexPairRef = {
   id: 'gt:eth:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640',
@@ -258,8 +275,8 @@ export const CURATED_XRPL_PAIRS: DexPairRef[] = [
 
 export const CURATED_XAHAU_PAIRS: DexPairRef[] = [
   XAHAU_DEFAULT_PAIR,
+  bookPair('xahau', 'XAH', 'EVR', EVR_ISSUER),
   bookPair('xahau', 'XAH', 'CLV', CLV_ISSUER),
-  bookPair('xahau', 'XAH', 'USD', GATEHUB, 'XAH/USD (GateHub)'),
 ];
 
 export const DEFAULT_PAIRS: Record<string, DexPairRef> = {
