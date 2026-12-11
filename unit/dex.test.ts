@@ -440,6 +440,8 @@ test('DEX candles stay available when a later account_tx page is rate limited', 
 
 import {
   CURATED_XRPL_PAIRS,
+  XAHAU_DEFAULT_PAIR,
+  XRPL_DEFAULT_PAIR,
   curatedPairsFor,
   encodeXrplCurrency,
   geckoXrplPoolAddress,
@@ -448,6 +450,7 @@ import {
   parseClassicAddress,
   parseGeckoXrplAddress,
   parseLedgerTokenInput,
+  usdPerXahFromExchange,
 } from '../src/sources/ledger-tokens';
 import { defaultPairsForNetwork, searchDexSymbols } from '../src/sources/dex';
 
@@ -502,6 +505,26 @@ test('tiny prices keep significant digits', () => {
   assert.equal(formatOhlcPrice(0.00000612).replace(/,/g, ''), '0.00000612');
   assert.ok(priceDecimals(0.00000612) >= 8);
   assert.ok(priceDecimals(0.8) >= 4 && priceDecimals(0.8) <= 6);
+});
+
+test('the XRP chart is RLUSD per XRP, and the XAH chart is USD per XAH', () => {
+  assert.equal(XRPL_DEFAULT_PAIR.base, 'XRP');
+  assert.equal(XRPL_DEFAULT_PAIR.quote, 'RLUSD');
+  assert.equal(XRPL_DEFAULT_PAIR.invert, true);
+  const gecko = invertCandles([{ time: 1, open: 1.30895, high: 1.31354, low: 1.29484, close: 1.30895, volume: 10 }]);
+  assert.ok(gecko[0]!.close > 0.7 && gecko[0]!.close < 0.8);
+  const phnix = CURATED_XRPL_PAIRS.find((pair) => pair.base === 'PHNIX');
+  assert.equal(phnix?.quote, 'XRP');
+  assert.equal(Boolean(phnix?.invert), false);
+
+  assert.equal(XAHAU_DEFAULT_PAIR.base, 'XAH');
+  assert.equal(XAHAU_DEFAULT_PAIR.quote, 'USD');
+  assert.equal(XAHAU_DEFAULT_PAIR.quoteIssuer, 'rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq');
+  assert.equal(Boolean(XAHAU_DEFAULT_PAIR.invert), false);
+  const price = usdPerXahFromExchange({ base_amount: 0.038003, counter_amount: 5, rate: 131.56856037681234 });
+  assert.ok(price != null && Math.abs(price - 0.038003 / 5) < 1e-12);
+  assert.ok(price < 0.02);
+  assert.ok(Math.abs(price - 1 / 131.56856037681234) < 1e-6);
 });
 
 test('native quotes are hidden and other quotes stay in the label', () => {

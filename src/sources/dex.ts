@@ -39,6 +39,8 @@ import {
   parseClassicAddress,
   parseLedgerTokenInput,
   pairFromPastedToken,
+  usdPerXahFromExchange,
+  XAHAU_DEFAULT_PAIR,
   type DexPairRef,
 } from './ledger-tokens';
 
@@ -225,6 +227,24 @@ async function candlesFromPool(network: DexNetwork, pair: DexPairRef, step: numb
   return candles;
 }
 
+/** Recent GateHub USD/XAH trades, priced as USD per XAH. `rate` on that feed is the inverse. */
+async function candlesFromXahauUsd(step: number): Promise<Candle[]> {
+  const issuer = XAHAU_DEFAULT_PAIR.quoteIssuer;
+  const url = `https://data.xahau.network/v1/iou/exchanges/${issuer}_USD/XAH?limit=1000&descending=true`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Xahau USD history HTTP ${res.status}`);
+  const rows = (await res.json()) as Array<{ base_amount?: unknown; counter_amount?: unknown; rate?: unknown; executed_time?: string }>;
+  const trades: { time: number; price: number; volume: number }[] = [];
+  for (const row of rows) {
+    const price = usdPerXahFromExchange(row);
+    const time = row.executed_time ? Date.parse(row.executed_time) / 1000 : NaN;
+    if (price == null || !Number.isFinite(time)) continue;
+    const volume = Number(row.counter_amount);
+    trades.push({ time, price, volume: Number.isFinite(volume) && volume > 0 ? volume : 0 });
+  }
+  return aggregateTrades(trades, step);
+}
+
 async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interval: IntervalId, opts?: CandleQuery): Promise<Candle[]> {
   const step = bucketSeconds(interval);
   const slow = ledgerUsesSingleProxy();
@@ -233,6 +253,14 @@ async function fetchLedgerCandles(network: DexNetwork, pair: DexPairRef, interva
   // snapshot/sample path. A short AMM account_tx page is only the fallback: it
   // must not replace that series, and a ledger error must not skip it.
   let candles: Candle[] = [];
+  if (pair.id === XAHAU_DEFAULT_PAIR.id) {
+    try {
+      const usd = await candlesFromXahauUsd(step);
+      if (usd.length >= 2) candles = usd;
+    } catch {
+      /* the order book still prices the header */
+    }
+  }
   if (pair.address) {
     const fromGecko = await fetchCandlesPreferringGecko(pair, interval, opts);
     if (fromGecko && fromGecko.length >= 2) candles = fromGecko;
