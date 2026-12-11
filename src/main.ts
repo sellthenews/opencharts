@@ -42,7 +42,7 @@ import { XAHAU_DEFAULT_PAIR, XRPL_DEFAULT_PAIR } from './sources/ledger-tokens';
 import { DEX_NETWORKS, getDexNetwork, loadDexNetworkId, saveDexNetworkId, saveDexPairId } from './sources/dex-networks';
 import { ledgerUsesSingleProxy, onLedgerRetry } from './sources/ledger-rpc';
 import { snapshotRawMid } from './dex/market-snapshot';
-import { beginCandleLoad, endCandleLoad } from './sources/candle-priority';
+import { beginCandleLoad, endCandleLoad, releaseLiveBookShell } from './sources/candle-priority';
 import { isValidCandle } from './sources/aggregate';
 import { lookupSymbol } from './sources/catalog';
 import type { Candle, IntervalId, PairId } from './sources';
@@ -2033,6 +2033,7 @@ document.querySelector('#mobile-nav')?.addEventListener('click', (ev) => {
     chartStarted = true;
     void loadChart();
   };
+  releaseLiveBookShell();
   if (!xappActive() || document.documentElement.dataset.xappTab === 'chart') startChart();
   else {
     const onChartTab = (ev: Event): void => {

@@ -3,7 +3,7 @@
 
 import { initLang } from './i18n';
 import { initDexPanel } from './dex/panel';
-import { defaultPairFor } from './sources/dex';
+import { currentDexNetwork, defaultPairFor } from './sources/dex';
 import { saveDexNetworkId } from './sources/dex-networks';
 import type { LedgerId } from './dex/tx';
 
@@ -21,4 +21,6 @@ export function startXappTrade(): void {
     },
   });
   api.setVisible(true);
+  const ref = defaultPairFor(currentDexNetwork().id);
+  if (ref) api.setPair('dex', ref.id);
 }

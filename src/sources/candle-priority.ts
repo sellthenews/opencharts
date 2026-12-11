@@ -11,6 +11,8 @@ const RELEASE_MS = 8_000;
 
 let depth = 0;
 let waiters: Array<() => void> = [];
+let shellGate: Promise<void> = Promise.resolve();
+let releaseShellHold: (() => void) | null = null;
 
 function flush(): void {
   const pending = waiters;
@@ -31,18 +33,43 @@ export function candleLoadPending(): boolean {
   return depth > 0;
 }
 
+/**
+ * The xApp paints the snapshot book before main.js arrives. Hold the live
+ * ledger book until that script releases it, so the book requests do not
+ * share the pipe with the shell. A stuck shell must not hold the book forever.
+ */
+export function holdLiveBookForShell(): void {
+  if (releaseShellHold) return;
+  let release!: () => void;
+  shellGate = new Promise((resolve) => {
+    release = () => resolve();
+  });
+  const timer = setTimeout(release, RELEASE_MS);
+  releaseShellHold = () => {
+    clearTimeout(timer);
+    release();
+    releaseShellHold = null;
+  };
+}
+
+export function releaseLiveBookShell(): void {
+  releaseShellHold?.();
+}
+
 /** Resolves immediately when no candle load is in flight. */
 export function afterCandleLoad(): Promise<void> {
-  if (depth === 0) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      waiters = waiters.filter((fn) => fn !== done);
-      resolve();
-    }, RELEASE_MS);
-    const done = (): void => {
-      clearTimeout(timer);
-      resolve();
-    };
-    waiters.push(done);
-  });
+  const candles = depth === 0
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          waiters = waiters.filter((fn) => fn !== done);
+          resolve();
+        }, RELEASE_MS);
+        const done = (): void => {
+          clearTimeout(timer);
+          resolve();
+        };
+        waiters.push(done);
+      });
+  return shellGate.then(() => candles);
 }

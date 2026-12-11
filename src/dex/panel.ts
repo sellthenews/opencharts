@@ -175,6 +175,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let ammErr = '';
   let pairSeq = 0;
   let renderedPair = '';
+  let priceTouched = false;
   let riskAccepted = false;
 
   root.innerHTML = `
@@ -1536,6 +1537,8 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (tab === 'account') body.scrollTop = keepScroll;
     body.querySelectorAll<HTMLInputElement | HTMLSelectElement>('form [name]').forEach((el) => {
       if (!samePair && el.form?.dataset.dexForm === 'trade' && (el.name === 'pay' || el.name === 'receive' || el.name === 'price')) return;
+      // A new book replaces the price it painted. A price the user typed stays.
+      if (samePair && el.name === 'price' && el.form?.dataset.dexForm === 'trade' && !priceTouched) return;
       const v = kept.get(`${el.form?.dataset.dexForm}:${el.name}`);
       if (v !== undefined && v !== '') el.value = v;
     });
@@ -2292,6 +2295,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   root.addEventListener('input', (ev) => {
     const target = ev.target as HTMLElement;
+    if (target instanceof HTMLInputElement && target.name === 'price' && target.closest('[data-dex-form="trade"]')) priceTouched = true;
     if (target.closest('[data-dex-form="trade"]')) updateEstimate();
     const swap = target.closest<HTMLFormElement>('[data-dex-form="swap"]');
     if (swap) paintSwapQuote(swap);
@@ -2426,6 +2430,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       pairSeq += 1;
       const seq = pairSeq;
+      priceTouched = false;
       book = null;
       bookErr = '';
       flags = [];

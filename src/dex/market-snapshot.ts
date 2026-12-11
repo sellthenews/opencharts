@@ -26,6 +26,11 @@ interface BookFile {
 
 let loading: Promise<BookFile | null> | null = null;
 
+/** Start the snapshot download. Later book reads share this request. */
+export function preloadBookSnapshot(): void {
+  void loadFile();
+}
+
 function loadFile(): Promise<BookFile | null> {
   if (!loading) {
     loading = (async () => {
