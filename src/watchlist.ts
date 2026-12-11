@@ -13,6 +13,7 @@ import { CURATED_XAHAU_PAIRS, CURATED_XRPL_PAIRS, XAHAU_DEFAULT_PAIR, XRPL_DEFAU
 import { pinNativeFirst } from './dex/native-first';
 import { rememberDexPair } from './sources/dex';
 import { loadDexNetworkId } from './sources/dex-networks';
+import { edgeDefaultTicker } from './sources/edge-quote';
 import { fetchAccount } from './dex/account';
 import { loadXrplTokenPairs, xrplVolumeGroupSize } from './dex/xrpl-tokens';
 import { walletTokenPairs } from './dex/trust-tokens';
@@ -929,6 +930,12 @@ export class WatchlistPanel {
   private async refreshDirectoryQuotes(): Promise<void> {
     const rows = [...this.root.querySelectorAll<HTMLElement>('.watch-row.is-token[data-pair]')];
     const seq = ++this.dirQuoteSeq;
+    const edge = await edgeDefaultTicker(loadDexNetworkId() === 'xahau' ? 'xahau' : 'xrpl');
+    if (edge && seq === this.dirQuoteSeq && !this.quotes.has(`dex:${edge.id}`)) {
+      const ticker = { last: edge.last, change24hPct: null };
+      this.quotes.set(`dex:${edge.id}`, ticker);
+      this.paintDirectoryQuote(edge.id, ticker);
+    }
     const src = getSource('dex');
     if (!src || !rows.length) return;
     let cursor = 0;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Swapwick contributors
 
+import { edgeOrderBook } from '../sources/edge-quote';
 import { ledgerRpc } from '../sources/ledger-rpc';
 import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-networks';
 import { currencyCode } from '../sources/dex-networks';
@@ -52,6 +53,8 @@ export function levelsFromOffers(offers: RawOffer[], base: Asset, quote: Asset, 
 export async function fetchOrderBook(ledger: LedgerId, base: Asset, quote: Asset, limit = 60): Promise<OrderBook> {
   const network = getDexNetwork(ledger);
   if (!network) throw new Error('Unknown ledger');
+  const cached = await edgeOrderBook(ledger, base, quote);
+  if (cached) return cached;
   const b = assetSpec(base, ledger);
   const q = assetSpec(quote, ledger);
   const [askRes, bidRes] = await Promise.all([

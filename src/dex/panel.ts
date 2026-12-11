@@ -11,6 +11,7 @@ import { amountValue, getDexNetwork, type LedgerAmount } from '../sources/dex-ne
 import { lookupDexPair } from '../sources/dex';
 import { CLASSIC_ADDRESS_RE, DEFAULT_PAIRS, decodeXrplCurrency, encodeXrplCurrency, type DexPairRef } from '../sources/ledger-tokens';
 import { depthCurve, estimateFill, fetchOrderBook, groupLevels, spread, type OrderBook } from './book';
+import { edgeOrderBook } from '../sources/edge-quote';
 import { snapshotOrderBook } from './market-snapshot';
 import { priceDecimals } from '../ohlc-legend';
 import { afterCandleLoad } from '../sources/candle-priority';
@@ -348,15 +349,25 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
 
   async function loadBook(): Promise<void> {
     const seq = pairSeq;
-    const snap = await snapshotOrderBook(base, quote);
-    if (seq !== pairSeq) return;
-    if (snap) {
+    let usedEdge = false;
+    const snapP = snapshotOrderBook(base, quote);
+    const edgeP = edgeOrderBook(ledger, base, quote);
+    void snapP.then((snap) => {
+      if (seq !== pairSeq || usedEdge || !snap) return;
       book = snap;
+      bookErr = '';
+      refreshBookView();
+    });
+    const edge = await edgeP;
+    if (seq !== pairSeq) return;
+    if (edge) {
+      usedEdge = true;
+      book = edge;
       bookErr = '';
       refreshBookView();
     }
     await afterCandleLoad();
-    if (seq !== pairSeq) return;
+    if (seq !== pairSeq || edge) return;
     try {
       const next = await fetchOrderBook(ledger, base, quote);
       if (seq !== pairSeq) return;
