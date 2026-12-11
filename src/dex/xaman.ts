@@ -364,9 +364,12 @@ export async function connectXaman(): Promise<void> {
       return;
     }
     cancelPendingXamanSign();
-    await Promise.resolve();
-    const result = await signWithXaman('xrpl', { TransactionType: 'SignIn' });
-    if (result.signed && result.account) rememberDesktopAccount(result.account);
+    // The browser SDK will not create a later payload (OfferCreate and the rest)
+    // until this OAuth login resolves. SignIn is not a website connect.
+    const login = await s.authorize();
+    if (login instanceof Error) throw login;
+    const account = (await s.user.account) || null;
+    if (account) rememberDesktopAccount(account);
   } finally {
     state.busy = false;
     emit();
