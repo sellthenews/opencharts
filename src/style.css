@@ -4808,6 +4808,10 @@ html:not(.xapp) .dex-tabs button[data-dex-tab="amm"] { order: 5; }
 .trade-sum { margin-top: 10px; border: 1px solid #1f2937; border-radius: 14px; padding: 8px 12px; }
 .trade-sum:empty { display: none; }
 .trade-sum div, .trade-sum dt { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; color: #cbd5e1; }
+.trade-sum [data-sign-line] { flex-wrap: wrap; }
+.trade-sum [data-sign-line] span { flex: 1 1 12em; }
+.trade-sum [data-sign-line] { flex-wrap: wrap; }
+.trade-sum [data-sign-line] span { flex: 1 1 12em; }
 .trade-sum strong { margin-left: auto; text-align: right; color: var(--text); font-weight: 700; }
 .pay-chips { display: flex; gap: 6px; margin-top: 8px; }
 .pay-chips button { border-radius: 999px; border: 1px solid #1f2937; background: transparent; color: #fff; min-height: 28px; padding: 0 10px; }

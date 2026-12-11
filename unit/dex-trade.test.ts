@@ -22,6 +22,7 @@ import { messages as pl } from '../src/i18n/packs/pl.ts';
 import { depthCurve, estimateFill, levelsFromOffers, spread } from '../src/dex/book.ts';
 import { lookalikeWarning } from '../src/dex/issuers.ts';
 import { HISTORY_PAGE, maxSpendable, mergeHistoryPages, nativeOutXrp, spendableNative, type HistoryRow } from '../src/dex/account.ts';
+import { NETWORK_FEE_DROPS } from '../src/dex/swap-exec.ts';
 
 const ACC = 'rJJKbp9fXL9AR4kZwVzHLNkUCvY7D1kjCa';
 const RLUSD = { currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' };
@@ -224,4 +225,17 @@ test('look-alike tokens get a warning, real ones do not', () => {
   assert.equal(lookalikeWarning(RLUSD_HEX, RLUSD.issuer), false);
   assert.equal(lookalikeWarning('RLUSD', 'rDCoqEkGfyjCZRi67cVYpUmgR5U2LdcztB'), true);
   assert.equal(lookalikeWarning('ABC', 'rDCoqEkGfyjCZRi67cVYpUmgR5U2LdcztB'), false);
+});
+
+test('a trade signs one offer and the pre-sign line names only the 12-drop network fee', () => {
+  assert.equal(NETWORK_FEE_DROPS, 12);
+  assert.equal((NETWORK_FEE_DROPS / 1_000_000).toFixed(6), '0.000012');
+  const offer = buildOffer({ ledger: 'xrpl', account: ACC, side: 'sell', base: { currency: 'XRP' }, quote: RLUSD, size: 1, price: 0.76, type: 'market' });
+  assert.equal(offer.TransactionType, 'OfferCreate');
+  assert.equal(offer.Destination, undefined);
+  assert.equal(JSON.stringify(offer).includes('Batch'), false);
+  for (const key of ['dex.signMarketSell', 'dex.signLimitBuy', 'dex.signSwap', 'dex.signCancel'] as const) {
+    assert.match(pl[key] ?? '', /opłata sieci/);
+    assert.equal((pl[key] ?? '').includes('Swapwick'), false);
+  }
 });
