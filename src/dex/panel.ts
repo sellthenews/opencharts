@@ -191,6 +191,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   let swapOrder: SwapOrderType = 'market';
   let preview: { tx: TxJson; summary: string[]; warn: string[]; orderType: SwapOrderType | 'amm' | 'other'; trust: Asset | null; watch: Asset[] } | null = null;
   let reviewSeq = 0;
+  let walletOpened = false;
   let signNote = '';
   let signing = false;
   let signGen = 0;
@@ -669,9 +670,10 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
   }
 
   function bareReview(): string {
-    const problem = reviewProblem();
-    if (problem) return `<div class="dex-preview" role="status"><p class="dex-warn">${escapeHtml(problem)}</p></div>`;
-    return `<div class="dex-preview" role="region"><button type="button" class="dex-sign" data-dex-sign ${signing ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>${signNote ? `<p class="dex-note" role="status">${signNote}</p>` : ''}</div>`;
+    const problem = signing ? '' : reviewProblem();
+    if (problem) return `<p class="dex-warn" role="status">${escapeHtml(problem)}</p>`;
+    if (!signNote) return '';
+    return `<div class="dex-note" role="status">${signNote}</div>`;
   }
 
   function previewHtml(): string {
@@ -748,7 +750,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         ${priceCard}
       </div>
       <div class="trade-sum" data-trade-sum></div>
-      <button type="button" class="dex-sign-main" data-sign-main ${gate.blocked ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main ${gate.blocked || signing ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>
       ${custodyNote()}
       ${previewHtml()}
     </form>`;
@@ -832,7 +834,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       ${slipPicker()}
       <p class="dex-route" data-dex-quote></p>
       <div class="trade-sum" data-dex-fees></div>
-      <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() || gate.blocked ? 'disabled' : ''}>${escapeHtml(t('xapp.reviewTx'))}</button>
+      <button type="button" class="dex-sign-main" data-sign-main ${swapRiskBlocked() || gate.blocked || signing ? 'disabled' : ''}>${escapeHtml(t('dex.sign'))}</button>
       ${custodyNote()}
       ${previewHtml()}
     </form>`;
@@ -1872,14 +1874,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         return;
       }
     }
-    if (!publish() || seq !== reviewSeq) return;
+    if (!publish() || seq !== reviewSeq || reviewProblem()) return;
+    void sign();
     void within(REVIEW_MS, Promise.all([fresh, acct])).then(() => {
-      if (seq !== reviewSeq || signing) return;
-      if (reviewProblem()) {
-        render();
-        return;
-      }
-      publish();
+      if (seq !== reviewSeq || walletOpened) return;
+      const problem = reviewProblem();
+      if (!problem) return;
+      signGen += 1;
+      signing = false;
+      preview = null;
+      signNote = escapeHtml(problem);
+      render();
     });
   }
 
@@ -1977,14 +1982,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
         return false;
       }
     };
-    if (!publish() || seq !== reviewSeq) return;
+    if (!publish() || seq !== reviewSeq || reviewProblem()) return;
+    void sign();
     void within(REVIEW_MS, Promise.all([fresh, acct])).then(() => {
-      if (seq !== reviewSeq || signing) return;
-      if (reviewProblem()) {
-        render();
-        return;
-      }
-      publish();
+      if (seq !== reviewSeq || walletOpened) return;
+      const problem = reviewProblem();
+      if (!problem) return;
+      signGen += 1;
+      signing = false;
+      preview = null;
+      signNote = escapeHtml(problem);
+      render();
     });
   }
 
@@ -2165,7 +2173,15 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
           return;
         }
       }
-      signNote = `${escapeHtml(t('xapp.oneSign'))}<br>${escapeHtml(t('dex.openXaman'))}`;
+      signNote = escapeHtml(t('dex.openXaman'));
+      const problem = reviewProblem();
+      if (problem) {
+        signNote = escapeHtml(problem);
+        signing = false;
+        show();
+        return;
+      }
+      walletOpened = true;
       show();
       let res: Awaited<ReturnType<typeof signWithWallet>>;
       try {
@@ -2195,6 +2211,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     } finally {
       if (gen === signGen) {
         signing = false;
+        walletOpened = false;
         render();
       }
       if (attempted) {
