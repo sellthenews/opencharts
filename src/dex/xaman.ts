@@ -55,8 +55,8 @@ export function signOutcomeFromPayloadEvent(
   const engine = textField(data.dispatched_result) || textField(response?.dispatched_result);
   const txid = textField(data.txid) || textField(response?.txid) || undefined;
   const reason = textField(data.reason);
-  const declined = data.signed === false || data.expired === true || reason === 'DECLINED';
-  if (declined) return { signed: false, txid, engineResult: engine || undefined };
+  if (data.expired === true) return { signed: false, reason: 'timeout', txid, engineResult: engine || undefined };
+  if (data.signed === false || reason === 'DECLINED') return { signed: false, reason: 'rejected', txid, engineResult: engine || undefined };
   const signed = data.signed === true || reason === 'SIGNED';
   if (signed && engine) return { signed: true, txid, engineResult: engine };
   return undefined;
@@ -654,6 +654,7 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
   const uuid = created?.uuid;
   if (!uuid) throw new Error('Xaman did not create a sign request');
   let settled = false;
+  let sawSigned = false;
   const outcome = new Promise<SignResult>((resolve) => {
     const finish = (result: SignResult) => {
       if (settled) return;
@@ -665,6 +666,7 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
     const onPayload = (...args: unknown[]) => {
       const data = (args[0] ?? {}) as Record<string, unknown>;
       if (typeof data.uuid === 'string' && data.uuid !== uuid) return;
+      if (data.signed === true || data.reason === 'SIGNED') sawSigned = true;
       keepIssuedToken(data, data.signed, data.expired);
       keepIssuedToken(data.payload, data.signed, data.expired);
       const result = signOutcomeFromPayloadEvent(data);
@@ -673,25 +675,40 @@ async function signViaXapp(s: XummLike, ledger: LedgerId, tx: TxJson, instructio
       if (result.signed && seen && seen !== forced) finish({ signed: false, reason: 'network', network: seen });
       else finish(result);
     };
+    // Cancel only when the user leaves before the sheet closes. Closing the sheet
+    // after a signature must not cancel: Xaman then shows the expired payload page.
     abortXappSign = () => {
-      void s.payload?.cancel?.(uuid).catch(() => undefined);
-      finish({ signed: false });
+      if (!sawSigned) void s.payload?.cancel?.(uuid).catch(() => undefined);
+      finish({ signed: false, reason: 'rejected' });
     };
     s.on('payload', onPayload);
   });
-  const timeout = new Promise<SignResult>((resolve) => {
-    window.setTimeout(() => resolve({ signed: false, reason: 'timeout' }), 90_000);
+  const timeout = new Promise<'timeout'>((resolve) => {
+    window.setTimeout(() => resolve('timeout'), 90_000);
   });
-  const closed = s.xapp.openSignRequest({ uuid }).then(async () => {
-    const late = await Promise.race([
-      outcome,
-      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-    ]);
-    return late ?? { signed: false };
-  });
-  const result = await Promise.race([outcome, timeout, closed]);
-  if (!settled) abortXappSign?.();
-  return result;
+  // One native sheet. Its promise means the sheet closed, not that the payload expired.
+  const closed = s.xapp.openSignRequest({ uuid }).then(() => 'closed' as const);
+  const first = await Promise.race([
+    outcome.then((result) => ({ kind: 'done' as const, result })),
+    closed.then((kind) => ({ kind })),
+    timeout.then((kind) => ({ kind })),
+  ]);
+  if (first.kind === 'done') return first.result;
+  if (first.kind === 'timeout') {
+    if (!sawSigned) abortXappSign?.();
+    return { signed: false, reason: 'timeout' };
+  }
+  const grace = await Promise.race([
+    outcome,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2_000)),
+  ]);
+  if (grace) return grace;
+  if (!sawSigned) return { signed: false, reason: 'rejected' };
+  const rest = await Promise.race([
+    outcome,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 18_000)),
+  ]);
+  return rest ?? { signed: true };
 }
 
 let abortDesktopSign: (() => void) | null = null;

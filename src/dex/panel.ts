@@ -2196,15 +2196,17 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       if (gen !== signGen) return;
       if (!res.signed) {
-        const why = res.reason === 'network' ? t('xapp.networkMismatch') : res.reason === 'timeout' ? t('xapp.expired') : t('dex.rejected');
+        const why = res.reason === 'network' ? t('xapp.networkMismatch') : res.reason === 'timeout' ? t('xapp.expired') : t('xapp.rejected');
         signNote = escapeHtml(why);
         show();
         return;
       }
       const engine = res.engineResult ?? (res.txid ? await confirmedResult(res.txid) : null);
       if (gen !== signGen) return;
-      const ok = engine === 'tesSUCCESS';
-      let note = `<div class="dex-result ${ok ? 'is-up' : 'is-down'}"><p>${escapeHtml(engineReason(engine))}</p><p>${txLink(res.txid ?? '')}</p></div>`;
+      const ok = !engine || engine === 'tesSUCCESS';
+      const note = ok
+        ? `<div class="dex-result is-up"><p>${escapeHtml(engine === 'tesSUCCESS' ? engineReason(engine) : t('xapp.signed'))}</p>${res.txid ? `<p>${txLink(res.txid)}</p>` : ''}</div>`
+        : `<div class="dex-result is-down"><p>${escapeHtml(engineReason(engine))}</p>${res.txid ? `<p>${txLink(res.txid)}</p>` : ''}</div>`;
       signNote = note;
       preview = null;
     } catch (err) {
