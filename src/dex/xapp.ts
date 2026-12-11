@@ -49,8 +49,12 @@ function openLegalOverlay(title: string, href: string): void {
 const XAPP_TAB_KEY = 'opencharts:xapp-tab';
 type XappPanel = 'trade' | 'chart' | 'tokens' | 'stars' | 'activity';
 
-/** Every launch opens Trade. Activity, the chart, and the lists fill in after that. */
+let tradeStarted = false;
+
+/** The first paint is Trade. A later account hydrate must not pull the user off the tab they chose. */
 function startOnTrade(): void {
+  if (tradeStarted) return;
+  tradeStarted = true;
   setXappPanel('trade');
   window.setTimeout(() => {
     if (!xappActive() || document.documentElement.dataset.xappTab !== 'trade') return;
