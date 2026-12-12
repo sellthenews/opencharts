@@ -8014,6 +8014,47 @@ html.xapp .dex-preview {
   font-size: 16px;
 }
 
+/* xApp body text. Badges, pills, and tab captions keep their own sizes. */
+html.xapp .pay-label,
+html.xapp .pay-bal,
+html.xapp .dex-form label,
+html.xapp .dex-est,
+html.xapp .dex-issuer,
+html.xapp .hold-main,
+html.xapp .hold-main strong,
+html.xapp .hold-main p,
+html.xapp .watch-sym,
+html.xapp .watch-last,
+html.xapp .acct-addr,
+html.xapp .dex-spread,
+html.xapp .book-card h3 {
+  font-size: 16px;
+}
+
+html.xapp .dex-lvl {
+  font-size: 16px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  line-height: 28px;
+}
+
+html.xapp .home-legal {
+  font-size: 11px;
+}
+
+html.xapp .home-legal a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
 html.xapp .watch-del,
 html.xapp .wallet-share,
 html.xapp .alert-toggle,
@@ -8710,8 +8751,8 @@ html.xapp #app .site-foot {
   justify-content: center;
   align-items: center;
   margin: 0;
-  padding: 6px 10px;
-  min-height: 28px;
+  padding: 0 8px;
+  min-height: 40px;
   background: var(--bar);
   border-top: 1px solid var(--border);
 }
@@ -8730,7 +8771,7 @@ html.xapp[data-xapp-tab="trade"] #app #dex-panel,
 html.xapp[data-xapp-tab="activity"] #app #dex-panel,
 html.xapp[data-xapp-tab="tokens"] #app #sidebar #side-watch,
 html.xapp[data-xapp-tab="stars"] #app #sidebar #side-watch {
-  bottom: calc(var(--xapp-bottom) + 32px);
+  bottom: calc(var(--xapp-bottom) + 44px);
 }
 
 html.xapp[data-xapp-tab="tokens"] #app #watchlist,
@@ -8819,14 +8860,14 @@ html.xapp .dex-watch label {
 html.xapp .dex-form.dex-watch input[name="addr"] {
   width: 100%;
   min-width: 0;
-  font-size: 10px;
+  font-size: 16px;
   letter-spacing: -0.04em;
   padding-left: 6px;
   padding-right: 6px;
 }
 
 html.xapp[data-xapp-tab="trade"] #app #dex-panel {
-  bottom: calc(var(--xapp-bottom) + 32px) !important;
+  bottom: calc(var(--xapp-bottom) + 44px) !important;
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
