@@ -2892,7 +2892,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (swap) paintSwapQuote(swap);
     const form = target.closest<HTMLFormElement>('form');
     const kind = form?.dataset.dexForm;
-    if (kind === 'amm-withdraw' && target instanceof HTMLInputElement && target.name === 'lp') delete form.dataset.withdrawAll;
+    if (form && kind === 'amm-withdraw' && target instanceof HTMLInputElement && target.name === 'lp') delete form.dataset.withdrawAll;
     if (kind && kind !== 'watch' && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement)) invalidatePreview();
   });
 
