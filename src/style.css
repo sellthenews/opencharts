@@ -135,6 +135,13 @@ html.xapp .xapp-shell { display: contents; }
   margin: 0 0.45em;
 }
 
+/* Desktop already lists Privacy and Support on one line. Terms joins that line. */
+@media (min-width: 901px) {
+  .site-foot > .home-legal {
+    display: none;
+  }
+}
+
 .toolbar {
   display: flex;
   flex-wrap: nowrap;
