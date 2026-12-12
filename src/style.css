@@ -106,6 +106,42 @@ html.xapp .xapp-shell { display: contents; }
   margin: 0 0.55em;
 }
 
+.home-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15em 0.15em;
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.home-legal a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.home-legal a:hover,
+.home-legal a:focus-visible {
+  color: var(--heading);
+  text-decoration: underline;
+}
+
+.home-legal span {
+  margin: 0 0.45em;
+}
+
+/* Desktop already lists Privacy and Support on one line. Terms joins that line. */
+@media (min-width: 901px) {
+  .site-foot > .home-legal {
+    display: none;
+  }
+}
+
 .toolbar {
   display: flex;
   flex-wrap: nowrap;
@@ -3297,7 +3333,7 @@ label,
     text-align: center;
   }
 
-  .site-foot > :not(.site-foot-source):not(#visit-count):not(#visit-sep) {
+  .site-foot > :not(.site-foot-source):not(#visit-count):not(#visit-sep):not(.home-legal) {
     display: none !important;
   }
 
@@ -6671,6 +6707,24 @@ html[dir="rtl"] #intro-lang-menu {
   text-decoration: underline;
 }
 
+/* Last row of the landing page, under the scroll, not in the page body. */
+#intro > .home-legal {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15em 0.15em;
+  margin: 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
 .chart-readout {
   display: flex;
   align-items: center;
@@ -8283,6 +8337,31 @@ html.xapp[data-xapp-tab="chart"] #dex-panel {
     display: none !important;
   }
 
+  /* Phones hide the long footer. Keep only the policy row, just above the tab bar. */
+  html:not(.xapp) .site-foot {
+    display: flex !important;
+    position: fixed;
+    z-index: 61;
+    left: 0;
+    right: 0;
+    bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 6px 8px;
+    background: var(--bar);
+    border-top: 1px solid var(--border);
+  }
+
+  html:not(.xapp) .site-foot > :not(.home-legal) {
+    display: none !important;
+  }
+
+  html:not(.xapp) .site-foot > .home-legal {
+    display: flex !important;
+    flex-basis: auto;
+  }
+
   html.xapp #app {
     padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
@@ -8620,6 +8699,40 @@ html.xapp[data-xapp-tab="stars"] #app #sidebar #side-watch {
   pointer-events: auto;
 }
 
+/* The policy row sits on top of the tab bar, and the open panel stops above it. */
+html.xapp #app .site-foot {
+  display: flex !important;
+  position: fixed;
+  z-index: 56;
+  left: 0;
+  right: 0;
+  bottom: var(--xapp-bottom);
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  padding: 6px 10px;
+  min-height: 28px;
+  background: var(--bar);
+  border-top: 1px solid var(--border);
+}
+
+html.xapp #app .site-foot > :not(.home-legal) {
+  display: none !important;
+}
+
+html.xapp #app .site-foot > .home-legal {
+  display: flex !important;
+  flex-basis: auto;
+}
+
+html.xapp[data-xapp-tab="chart"] #app .chart-column,
+html.xapp[data-xapp-tab="trade"] #app #dex-panel,
+html.xapp[data-xapp-tab="activity"] #app #dex-panel,
+html.xapp[data-xapp-tab="tokens"] #app #sidebar #side-watch,
+html.xapp[data-xapp-tab="stars"] #app #sidebar #side-watch {
+  bottom: calc(var(--xapp-bottom) + 32px);
+}
+
 html.xapp[data-xapp-tab="tokens"] #app #watchlist,
 html.xapp[data-xapp-tab="stars"] #app #watchlist {
   display: flex !important;
@@ -8713,7 +8826,7 @@ html.xapp .dex-form.dex-watch input[name="addr"] {
 }
 
 html.xapp[data-xapp-tab="trade"] #app #dex-panel {
-  bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(var(--xapp-bottom) + 32px) !important;
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
