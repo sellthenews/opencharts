@@ -996,6 +996,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     <form class="dex-form" data-dex-form="amm-withdraw" novalidate>
       <h3>${escapeHtml(t('dex.withdraw'))}</h3>
       <label>LP <input name="lp" inputmode="decimal" autocomplete="off" placeholder="${escapeHtml(t('dex.allLp'))}" /></label>
+      <div class="pay-chips">${[25, 50, 100].map((n) => `<button type="button" data-lp-pct="${n}" class="${n === 100 ? 'is-max' : ''}">${n}%</button>`).join('')}</div>
       <button type="submit" class="dex-go">${escapeHtml(t('xapp.reviewTx'))}</button>
     </form>${previewHtml()}`;
   }
@@ -2339,6 +2340,11 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     }
   }
 
+  function lpHeld(): number {
+    if (!amm || !account) return 0;
+    return account.lines.find((l) => l.issuer === amm!.account && l.currency === amm!.lpCurrency)?.value ?? 0;
+  }
+
   function previewWithdraw(form: HTMLFormElement): void {
     const addr = requireAccount();
     if (!addr || !amm) return;
@@ -2348,11 +2354,14 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       return;
     }
     const lp = num(form.querySelector('[name="lp"]'));
-    const tx = lp > 0 ? buildAmmWithdraw(addr, base, quote, { lpTokens: lp, lpCurrency: amm.lpCurrency, lpIssuer: amm.lpIssuer }) : buildAmmWithdraw(addr, base, quote, { all: true });
-    const signLine = lp > 0
-      ? t('dex.signAmmWithdraw', { detail: `${shownQty(lp)} LP`, fee: networkFeeShown(), native: NATIVE[ledger] })
-      : t('dex.signAmmWithdrawAll', { fee: networkFeeShown(), native: NATIVE[ledger] });
-    setPreview(tx, [lp > 0 ? `${t('dex.withdraw')}: ${fmt(lp)} LP` : t('dex.withdrawAll'), t('xapp.oneSign')], [], 'other', undefined, signLine);
+    const all = form.dataset.withdrawAll === '1' || !(lp > 0);
+    const tx = all
+      ? buildAmmWithdraw(addr, base, quote, { all: true })
+      : buildAmmWithdraw(addr, base, quote, { lpTokens: lp, lpCurrency: amm.lpCurrency, lpIssuer: amm.lpIssuer });
+    const signLine = all
+      ? t('dex.signAmmWithdrawAll', { fee: networkFeeShown(), native: NATIVE[ledger] })
+      : t('dex.signAmmWithdraw', { detail: `${shownQty(lp)} LP`, fee: networkFeeShown(), native: NATIVE[ledger] });
+    setPreview(tx, [all ? t('dex.withdrawAll') : `${t('dex.withdraw')}: ${fmt(lp)} LP`, t('xapp.oneSign')], [], 'other', undefined, signLine);
   }
 
   function txLink(hash: string): string {
@@ -2748,6 +2757,22 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
       }
       return;
     }
+    const lpPct = el.closest<HTMLButtonElement>('button[data-lp-pct]');
+    if (lpPct?.dataset.lpPct) {
+      const form = lpPct.closest<HTMLFormElement>('form');
+      const input = form?.querySelector<HTMLInputElement>('[name="lp"]');
+      const pct = Number(lpPct.dataset.lpPct);
+      if (input && (pct === 25 || pct === 50 || pct === 100)) {
+        const held = lpHeld();
+        input.value = formatAmountInput((held * pct) / 100, 8);
+        if (form) {
+          if (pct === 100) form.dataset.withdrawAll = '1';
+          else delete form.dataset.withdrawAll;
+        }
+        invalidatePreview();
+      }
+      return;
+    }
     const chip = el.closest<HTMLButtonElement>('[data-chip]');
     if (chip?.dataset.chip) {
       const form = chip.closest<HTMLFormElement>('form');
@@ -2867,6 +2892,7 @@ export function initDexPanel(root: HTMLElement, opts: { onNetwork: (ledger: Ledg
     if (swap) paintSwapQuote(swap);
     const form = target.closest<HTMLFormElement>('form');
     const kind = form?.dataset.dexForm;
+    if (kind === 'amm-withdraw' && target instanceof HTMLInputElement && target.name === 'lp') delete form.dataset.withdrawAll;
     if (kind && kind !== 'watch' && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement)) invalidatePreview();
   });
 
