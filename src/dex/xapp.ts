@@ -46,6 +46,26 @@ function openLegalOverlay(title: string, href: string): void {
   root.hidden = false;
 }
 
+/** Legal pages leave the xApp. The website still opens them in the overlay. */
+const XAPP_LEGAL_URL: Record<string, string> = {
+  support: 'https://swapwick.com/support/',
+  privacy: 'https://swapwick.com/privacy.html',
+  terms: 'https://swapwick.com/terms.html',
+};
+
+function legalKind(url: URL): keyof typeof XAPP_LEGAL_URL | null {
+  if (url.pathname.endsWith('/privacy.html')) return 'privacy';
+  if (url.pathname.endsWith('/terms.html')) return 'terms';
+  if (url.pathname.endsWith('/support') || url.pathname.endsWith('/support/')) return 'support';
+  return null;
+}
+
+function openLegalInBrowser(kind: string): void {
+  const url = XAPP_LEGAL_URL[kind];
+  if (!url) return;
+  void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(url));
+}
+
 const XAPP_TAB_KEY = 'opencharts:xapp-tab';
 type XappPanel = 'trade' | 'chart' | 'tokens' | 'stars' | 'activity';
 
@@ -185,9 +205,8 @@ export function initXappChrome(): void {
     const hit = (ev.target as HTMLElement).closest<HTMLElement>('[data-xapp-legal]');
     const kind = hit?.dataset.xappLegal;
     if (!kind) return;
-    if (kind === 'privacy') openLegalOverlay('Privacy', new URL('./privacy.html', location.href).href);
-    else if (kind === 'terms') openLegalOverlay('Terms', new URL('./terms.html', location.href).href);
-    else if (kind === 'support') openLegalOverlay('Support', new URL('./support/', location.href).href);
+    ev.preventDefault();
+    openLegalInBrowser(kind);
   });
   document.addEventListener(
     'click',
@@ -202,13 +221,13 @@ export function initXappChrome(): void {
         return;
       }
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-      const sameHost = url.host === location.host;
-      if (sameHost && (url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/terms.html') || url.pathname.endsWith('/support') || url.pathname.endsWith('/support/'))) {
+      const kind = legalKind(url);
+      if (kind) {
         ev.preventDefault();
-        const title = url.pathname.endsWith('/terms.html') ? 'Terms' : url.pathname.includes('/support') ? 'Support' : 'Privacy';
-        openLegalOverlay(title, url.href);
+        openLegalInBrowser(kind);
         return;
       }
+      const sameHost = url.host === location.host;
       if (sameHost && link.target !== '_blank') return;
       ev.preventDefault();
       void import('./xaman').then(({ openXappBrowser }) => openXappBrowser(url.href));

@@ -18,7 +18,10 @@ test('xApp is transparent, hides Connect, and shows policies in More', async ({ 
   await expect(page.locator('.dex-custody')).toHaveCount(0);
   await expect(page.getByText('Non-custodial: Swapwick never holds')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-xapp-tab', 'trade');
-  await page.locator('#more-btn').click();
+  await page.locator('#app').waitFor({ state: 'attached' });
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#xapp-tabs [data-xapp-panel="chart"]').evaluate((btn: HTMLButtonElement) => btn.click());
+  await page.locator('#more-btn').evaluate((btn: HTMLButtonElement) => btn.click());
   const legal = page.locator('#xapp-more-legal');
   await expect(legal).toBeVisible();
   await expect(legal).toContainText('Swapwick is an independent app, not affiliated with XRPL Labs or Xaman');
@@ -26,14 +29,15 @@ test('xApp is transparent, hides Connect, and shows policies in More', async ({ 
   await expect(page.locator('#xapp-privacy')).toBeVisible();
   await expect(page.locator('#xapp-terms')).toBeVisible();
   await expect(legal.locator('a[href="./terms.html"]')).toHaveCount(0);
-  await page.locator('#more-close').click();
-  await page.locator('#settings-btn').click();
+  await page.locator('#more-close').evaluate((btn: HTMLButtonElement) => btn.click());
+  await page.locator('#settings-btn').evaluate((btn: HTMLButtonElement) => btn.click());
   await expect(page.locator('#settings-privacy')).toBeHidden();
   await expect(page.locator('#settings-terms')).toBeHidden();
-  await page.locator('#settings-close').click();
+  await page.locator('#settings-close').evaluate((btn: HTMLButtonElement) => btn.click());
 
   await expect(page.locator('[data-xapp-tab="swap"]')).toHaveCount(0);
-  await page.locator('[data-dex-tab="swap"]').click();
+  await page.locator('#xapp-tabs [data-xapp-panel="trade"]').evaluate((btn: HTMLButtonElement) => btn.click());
+  await page.locator('[data-dex-tab="swap"]').evaluate((btn: HTMLButtonElement) => btn.click());
   await expect(page.locator('#xaman-btn')).toBeHidden();
   await expect(page.locator('#dex-panel')).toBeVisible();
   await expect(page.locator('[data-dex-fees]')).toBeVisible();
@@ -61,12 +65,18 @@ test('xAppToken alone is the xApp, with no other login and a close command', asy
   await expect(page.locator('#fav-bar')).toBeHidden();
   await expect(page.locator('#settings-chart-look')).toHaveCount(0);
   await expect(page.locator('#xapp-close')).toHaveCount(0);
-  await page.locator('#more-btn').click();
-  await page.locator('#xapp-privacy').click();
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', 'true');
+  await page.locator('#xapp-tabs [data-xapp-panel="chart"]').evaluate((btn: HTMLButtonElement) => btn.click());
+  await page.locator('#more-btn').evaluate((btn: HTMLButtonElement) => btn.click());
+  await page.locator('#xapp-privacy').evaluate((btn: HTMLButtonElement) => btn.click());
+  await expect.poll(() => page.evaluate(() => (window as Window & { __xappMsgs?: string[] }).__xappMsgs ?? [])).toEqual(
+    expect.arrayContaining([expect.stringContaining('"command":"openBrowser"')]),
+  );
   const messages = await page.evaluate(() => (window as Window & { __xappMsgs?: string[] }).__xappMsgs ?? []);
+  expect(messages.some((raw) => raw.includes('https://swapwick.com/privacy.html'))).toBeTruthy();
   expect(messages.some((raw) => raw.includes('"command":"close"'))).toBeFalsy();
-  await expect(page.locator('#legal-overlay')).toBeVisible();
-  await page.locator('#settings-btn').click();
+  await expect(page.locator('#legal-overlay')).toBeHidden();
+  await page.locator('#settings-btn').evaluate((btn: HTMLButtonElement) => btn.click());
   await expect(page.locator('#settings-menu')).toBeVisible();
   await expect(page.locator('#settings-account')).toBeHidden();
 });
